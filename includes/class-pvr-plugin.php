@@ -1,0 +1,122 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+
+class PVREV_Plugin {
+
+	/** @var bool Whether the shared SVG sprite has been rendered. */
+	private static $svg_icons_rendered = false;
+
+	/**
+	 * Render the shared SVG sprite once per request.
+	 */
+	public static function render_svg_icons() {
+		if ( self::$svg_icons_rendered ) {
+			return;
+		}
+		self::$svg_icons_rendered = true;
+		$file = PVREV_PLUGIN_DIR . 'frontend/templates/review-icons.php';
+		if ( file_exists( $file ) ) {
+			require $file;
+		}
+	}
+
+	/**
+	 * Custom database tables registered in $wpdb.
+	 */
+	const TABLES = [
+		'pvr_review_meta',
+		'pvr_media',
+		'pvr_votes',
+		'pvr_replies',
+		'pvr_email_queue',
+		'pvr_criteria',
+		'pvr_criteria_meta',
+		'pvr_criteria_category',
+		'pvr_criteria_ratings',
+	];
+
+	public static function init() {
+		self::register_tables();
+		self::load_includes();
+		PVREV_I18n::init();
+		self::init_hooks();
+		self::init_admin();
+		self::init_cron();
+	}
+
+	/**
+	 * Register custom table names in $wpdb so they can be used as $wpdb->pvr_*.
+	 */
+	public static function register_tables() {
+		global $wpdb;
+		foreach ( self::TABLES as $table ) {
+			$wpdb->$table = $wpdb->prefix . $table;
+		}
+	}
+
+	private static function load_includes() {
+		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-i18n.php';
+		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-media.php';
+
+		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-avatar.php';
+		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-review.php';
+		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-votes.php';
+		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-replies.php';
+		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-notifications.php';
+		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-schema.php';
+		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-hooks.php';
+		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-upload-limits.php';
+		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-email-template.php';
+	}
+
+	private static function init_hooks() {
+		PVREV_Hooks::init();
+		PVREV_Media::init();
+
+		$schema = new PVREV_Schema();
+		$schema->init();
+
+		$from = PVREV_Notifications::get_email_from();
+		add_filter(
+			'wp_mail_from',
+			function() use ( $from ) {
+				return ! empty( $from['from_email'] ) ? $from['from_email'] : get_option( 'admin_email' );
+			}
+		);
+		add_filter(
+			'wp_mail_from_name',
+			function() use ( $from ) {
+				return ! empty( $from['from_name'] ) ? $from['from_name'] : get_bloginfo( 'name' );
+			}
+		);
+	}
+
+	private static function init_admin() {
+		if ( ! is_admin() ) {
+			return;
+		}
+
+		require_once PVREV_PLUGIN_DIR . 'admin/class-pvr-admin.php';
+		require_once PVREV_PLUGIN_DIR . 'admin/class-pvr-settings.php';
+		PVREV_Admin::init();
+		PVREV_Settings::init();
+	}
+
+	private static function init_cron() {
+		add_action( 'pvrev_cleanup_orphans', [ 'PVREV_Media', 'cleanup_orphans' ] );
+		add_action( PVREV_Upload_Limits::CRON_HOOK, [ 'PVREV_Upload_Limits', 'cron_verify_limits' ] );
+
+		if ( ! wp_next_scheduled( 'pvrev_cleanup_orphans' ) ) {
+			wp_schedule_event( time(), 'daily', 'pvrev_cleanup_orphans' );
+		}
+
+		if ( is_callable( [ 'Protect', 'refresh_if_needed' ] ) ) {
+			add_action( 'pvrev_license_check', [ 'Protect', 'refresh_if_needed' ] );
+
+			$local_key = get_option( 'pvr_license_local_key', '' );
+			if ( ! empty( $local_key ) && ! wp_next_scheduled( 'pvrev_license_check' ) ) {
+				wp_schedule_event( time(), 'daily', 'pvrev_license_check' );
+			}
+		}
+	}
+}

@@ -1,0 +1,1172 @@
+(function(window) {
+    'use strict';
+
+    var state = {
+        mediaIds: [],
+        items: [],
+        photoCount: 0,
+        videoCount: 0,
+        uploading: false
+    };
+
+    var elements = {
+        dropZone: null,
+        fileInput: null,
+        preview: null,
+        progressBar: null,
+        progressText: null,
+        progressWrap: null,
+        mediaIdsInput: null
+    };
+
+    var activeUploads = 0;
+    var isInitialized = false;
+    var watermarkImagePromise = null;
+
+    function getText(key, fallback) {
+        if (window.PVREV && window.PVREV.i18n && window.PVREV.i18n[key]) {
+            return window.PVREV.i18n[key];
+        }
+        return fallback;
+    }
+
+    function getMaxPhotos() {
+        if (window.PVREV && window.PVREV.max_photos) {
+            return parseInt(window.PVREV.max_photos, 10) || 5;
+        }
+        return 5;
+    }
+
+    function getMaxVideos() {
+        if (window.PVREV && typeof window.PVREV.max_videos !== 'undefined') {
+            return Math.max(0, parseInt(window.PVREV.max_videos, 10) || 0);
+        }
+        return 1;
+    }
+
+    function getMaxPhotoMb() {
+        if (window.PVREV && window.PVREV.max_photo_mb) {
+            return parseFloat(window.PVREV.max_photo_mb) || 5;
+        }
+        return 5;
+    }
+
+    function getMinPhotoMb() {
+        if (window.PVREV && typeof window.PVREV.min_photo_mb !== 'undefined') {
+            return Math.max(0, parseFloat(window.PVREV.min_photo_mb) || 0);
+        }
+        return 0;
+    }
+
+    function getMaxVideoMb() {
+        if (window.PVREV && window.PVREV.max_video_mb) {
+            return parseFloat(window.PVREV.max_video_mb) || 50;
+        }
+        return 50;
+    }
+
+    function getMinVideoMb() {
+        if (window.PVREV && typeof window.PVREV.min_video_mb !== 'undefined') {
+            return Math.max(0, parseFloat(window.PVREV.min_video_mb) || 0);
+        }
+        return 0;
+    }
+
+    function getServerMaxUploadMb() {
+        if (window.PVREV && typeof window.PVREV.server_max_upload_mb !== 'undefined') {
+            return parseFloat(window.PVREV.server_max_upload_mb) || 0;
+        }
+        return 0;
+    }
+
+    function getMaxVideoNoCompressMb() {
+        if (window.PVREV && window.PVREV.video_compress_above_mb) {
+            return parseFloat(window.PVREV.video_compress_above_mb) || getMaxVideoMb();
+        }
+        return getMaxVideoMb();
+    }
+
+    function getMinVideoDurationSec() {
+        if (window.PVREV && typeof window.PVREV.min_video_duration_sec !== 'undefined') {
+            return Math.max(0, parseInt(window.PVREV.min_video_duration_sec, 10) || 0);
+        }
+        return 0;
+    }
+
+    function getMaxVideoDurationSec() {
+        if (window.PVREV && typeof window.PVREV.max_video_duration_sec !== 'undefined') {
+            return Math.max(1, parseInt(window.PVREV.max_video_duration_sec, 10) || 120);
+        }
+        return 120;
+    }
+
+    function getImageCompressMaxWidth() {
+        if (window.PVREV && window.PVREV.image_compress_max_width) {
+            return Math.max(320, parseInt(window.PVREV.image_compress_max_width, 10) || 1920);
+        }
+        return 1920;
+    }
+
+    function getImageCompressMaxHeight() {
+        if (window.PVREV && window.PVREV.image_compress_max_height) {
+            return Math.max(320, parseInt(window.PVREV.image_compress_max_height, 10) || 1920);
+        }
+        return 1920;
+    }
+
+    function getImageCompressQuality() {
+        if (window.PVREV && window.PVREV.image_compress_quality) {
+            var quality = parseInt(window.PVREV.image_compress_quality, 10) || 85;
+            return Math.max(40, Math.min(100, quality)) / 100;
+        }
+        return 0.85;
+    }
+
+    function getWatermarkImageUrl() {
+        if (window.PVREV && window.PVREV.watermark_image_url) {
+            return String(window.PVREV.watermark_image_url);
+        }
+        return '';
+    }
+
+    function getWatermarkPosition() {
+        var allowed = {
+            bottomright: true,
+            topright: true,
+            middleright: true,
+            bottomleft: true,
+            topleft: true,
+            middleleft: true,
+            bottomcenter: true,
+            topcenter: true,
+            middlecenter: true
+        };
+        var position = window.PVREV && window.PVREV.watermark_position ? String(window.PVREV.watermark_position) : '';
+        return allowed[position] ? position : '';
+    }
+
+    function getWatermarkWidthPercent() {
+        if (window.PVREV && typeof window.PVREV.watermark_width_percent !== 'undefined') {
+            return Math.max(1, Math.min(100, parseInt(window.PVREV.watermark_width_percent, 10) || 20));
+        }
+        return 20;
+    }
+
+    function hasWatermarkEnabled() {
+        return !!getWatermarkImageUrl() && !!getWatermarkPosition();
+    }
+
+    function getAjaxUrl() {
+        if (window.PVREV && window.PVREV.ajax_url) {
+            return String(window.PVREV.ajax_url);
+        }
+        return '';
+    }
+
+    function getUploadNonce() {
+        if (window.PVREV && window.PVREV.nonces && window.PVREV.nonces.upload_media) {
+            return String(window.PVREV.nonces.upload_media);
+        }
+        if (window.PVREV && window.PVREV.nonce) {
+            return String(window.PVREV.nonce);
+        }
+        return '';
+    }
+
+    function getUploadToken() {
+        if (window.PVREV && window.PVREV.upload_token) {
+            return String(window.PVREV.upload_token);
+        }
+        return '';
+    }
+
+    function getProductId() {
+        if (window.PVREV && window.PVREV.product_id) {
+            return parseInt(window.PVREV.product_id, 10) || 0;
+        }
+        return 0;
+    }
+
+    function showError(message) {
+        if (typeof window.pvrShowError === 'function') {
+            window.pvrShowError(message);
+        } else if (typeof window.pvrNotify === 'function') {
+            window.pvrNotify('error', message);
+        } else if (window.console && typeof window.console.error === 'function') {
+            window.console.error(message);
+        }
+    }
+
+    function showSuccess(message) {
+        if (typeof window.pvrShowSuccess === 'function') {
+            window.pvrShowSuccess(message);
+        } else if (typeof window.pvrNotify === 'function') {
+            window.pvrNotify('success', message);
+        }
+    }
+
+    function syncMediaIdsInput() {
+        if (elements.mediaIdsInput) {
+            elements.mediaIdsInput.value = state.mediaIds.join(',');
+        }
+    }
+
+    function beginUpload() {
+        activeUploads += 1;
+        state.uploading = activeUploads > 0;
+        if (state.uploading) {
+            document.querySelectorAll('.pvr-media-item__controls .pvr-media-action').forEach(function(btn) {
+                btn.style.pointerEvents = 'none';
+                btn.style.opacity = '0.5';
+            });
+        }
+    }
+
+    function endUpload() {
+        activeUploads = Math.max(0, activeUploads - 1);
+        state.uploading = activeUploads > 0;
+        if (!state.uploading) {
+            document.querySelectorAll('.pvr-media-item__controls .pvr-media-action').forEach(function(btn) {
+                btn.style.pointerEvents = '';
+                btn.style.opacity = '';
+            });
+        }
+    }
+
+    function showProgress() {
+        if (elements.progressWrap) {
+            elements.progressWrap.style.display = 'block';
+        }
+    }
+
+    function hideProgress() {
+        if (elements.progressWrap) {
+            elements.progressWrap.style.display = 'none';
+        }
+        if (elements.progressBar) {
+            elements.progressBar.style.width = '0%';
+        }
+        if (elements.progressText) {
+            elements.progressText.textContent = '';
+        }
+    }
+
+    function updateProgress(percent, message) {
+        var safePercent = Math.max(0, Math.min(100, Math.round(percent || 0)));
+        if (elements.progressBar) {
+            elements.progressBar.style.width = safePercent + '%';
+        }
+        if (elements.progressText) {
+            elements.progressText.textContent = message || '';
+        }
+    }
+
+    function validateFile(file) {
+        var ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        var ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
+
+        var isPhoto = ALLOWED_PHOTO_TYPES.indexOf(file.type) !== -1;
+        var isVideo = ALLOWED_VIDEO_TYPES.indexOf(file.type) !== -1;
+
+        if (!isPhoto && !isVideo) {
+            return getText('upload_type_not_supported', 'File type not supported: ') + file.type;
+        }
+
+        var serverMaxMb = getServerMaxUploadMb();
+        if (serverMaxMb > 0 && file.size > serverMaxMb * 1024 * 1024) {
+            return getText('upload_exceeds_server_limit', 'File exceeds server upload limit') + ' (' + serverMaxMb + ' MB)';
+        }
+
+        if (isPhoto && state.photoCount >= getMaxPhotos()) {
+            return getText('upload_max_photos', 'Maximum ') + getMaxPhotos() + getText('upload_max_photos_suffix', ' photos allowed');
+        }
+        if (isPhoto && file.size < getMinPhotoMb() * 1024 * 1024) {
+            return getText('upload_photo_too_small', 'Photo is too small. Minimum') + ' ' + getMinPhotoMb() + 'MB';
+        }
+        if (isPhoto && file.size > getMaxPhotoMb() * 1024 * 1024) {
+            return getText('upload_photo_too_large', 'Photo is too large. Maximum') + ' ' + getMaxPhotoMb() + 'MB';
+        }
+        if (isVideo && state.videoCount >= getMaxVideos()) {
+            return getText('upload_videos_limit', 'Maximum videos allowed per review:') + ' ' + getMaxVideos();
+        }
+        if (isVideo && file.size < getMinVideoMb() * 1024 * 1024) {
+            return getText('upload_video_too_small', 'Video is too small. Minimum') + ' ' + getMinVideoMb() + 'MB';
+        }
+        if (isVideo && file.size > getMaxVideoMb() * 1024 * 1024) {
+            return getText('upload_video_too_large', 'Video is too large. Maximum') + ' ' + getMaxVideoMb() + 'MB';
+        }
+
+        return null;
+    }
+
+    function getStatusText(status) {
+        if (status === 'uploading') {
+            return getText('upload_status_uploading', 'Uploading...');
+        }
+        if (status === 'processing') {
+            return getText('upload_status_processing', 'Preparing...');
+        }
+        if (status === 'uploaded') {
+            return getText('upload_status_uploaded', 'Uploaded');
+        }
+        return getText('upload_status_ready', 'Ready');
+    }
+
+    function createMediaItem(file, type) {
+        return {
+            localId: 'pvr-media-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+            type: type,
+            file: file,
+            name: file && file.name ? file.name : (type === 'video' ? getText('upload_video', 'Video') : getText('upload_photo', 'Photo')),
+            previewUrl: URL.createObjectURL(file),
+            rotation: 0,
+            status: 'ready',
+            uploaded: false,
+            mediaId: '',
+            preparedFile: null,
+            preparedThumbnail: null,
+            preparePromise: null
+        };
+    }
+
+    function getItemByLocalId(localId) {
+        var i;
+        for (i = 0; i < state.items.length; i += 1) {
+            if (state.items[i].localId === localId) {
+                return state.items[i];
+            }
+        }
+        return null;
+    }
+
+    function updateDerivedState() {
+        state.photoCount = 0;
+        state.videoCount = 0;
+
+        state.items.forEach(function(item) {
+            if (item.type === 'photo') {
+                state.photoCount += 1;
+            }
+            if (item.type === 'video') {
+                state.videoCount += 1;
+            }
+        });
+    }
+
+    function setPreviewRotation(item) {
+        var previewEl;
+        var imageEl;
+
+        if (!elements.preview || !item) {
+            return;
+        }
+
+        previewEl = elements.preview.querySelector('.pvr-media-item[data-local-id="' + item.localId + '"]');
+        if (!previewEl) {
+            return;
+        }
+
+        imageEl = previewEl.querySelector('img');
+        if (imageEl) {
+            imageEl.style.transform = 'rotate(' + item.rotation + 'deg)';
+        }
+
+        previewEl.dataset.rotation = String(item.rotation);
+    }
+
+    function setItemStatus(item, status) {
+        var previewEl;
+        var statusEl;
+
+        if (!item) {
+            return;
+        }
+
+        item.status = status;
+        previewEl = elements.preview ? elements.preview.querySelector('.pvr-media-item[data-local-id="' + item.localId + '"]') : null;
+        if (!previewEl) {
+            return;
+        }
+
+        previewEl.dataset.status = status;
+        previewEl.dataset.uploaded = item.uploaded ? '1' : '0';
+        statusEl = previewEl.querySelector('.pvr-media-item__status');
+        if (statusEl) {
+            statusEl.textContent = getStatusText(status);
+        }
+    }
+
+    function createActionButton(action, text, label) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'pvr-media-action';
+        button.dataset.action = action;
+        button.setAttribute('aria-label', label);
+        button.textContent = text;
+        return button;
+    }
+
+    function createPreviewEl(item) {
+        var wrapper;
+        var mediaWrap;
+        var mediaEl;
+        var statusEl;
+        var controls;
+
+        if (!elements.preview || !item) {
+            return null;
+        }
+
+        wrapper = document.createElement('div');
+        wrapper.className = 'pvr-media-thumb pvr-media-item';
+        wrapper.dataset.type = item.type;
+        wrapper.dataset.localId = item.localId;
+        wrapper.dataset.uploaded = item.uploaded ? '1' : '0';
+        wrapper.dataset.status = item.status;
+        wrapper.dataset.rotation = String(item.rotation);
+
+        if (item.type === 'video') {
+            wrapper.className += ' pvr-media-item--video';
+        }
+
+        mediaWrap = document.createElement('div');
+        mediaWrap.className = 'pvr-media-item__media';
+
+        if (item.type === 'video') {
+            mediaEl = document.createElement('video');
+            mediaEl.className = 'pvr-media-item__video';
+            mediaEl.preload = 'metadata';
+            mediaEl.muted = true;
+            mediaEl.playsInline = true;
+            mediaEl.src = item.previewUrl + '#t=0.1';
+        } else {
+            mediaEl = document.createElement('img');
+            mediaEl.loading = 'lazy';
+            mediaEl.alt = item.name || getText('upload_photo', 'Photo');
+            mediaEl.src = item.previewUrl;
+        }
+
+        mediaWrap.appendChild(mediaEl);
+        wrapper.appendChild(mediaWrap);
+
+        statusEl = document.createElement('span');
+        statusEl.className = 'pvr-media-item__status';
+        statusEl.textContent = getStatusText(item.status);
+        wrapper.appendChild(statusEl);
+
+        controls = document.createElement('div');
+        controls.className = 'pvr-media-item__controls';
+
+        if (item.type === 'photo') {
+            // controls.appendChild(createActionButton('rotate-left', '↺', getText('upload_rotate_left', 'Rotate left')));
+            controls.appendChild(createActionButton('rotate-right', '↻', getText('upload_rotate_right', 'Rotate right')));
+        }
+
+        controls.appendChild(createActionButton('remove', '✕', getText('upload_remove', 'Remove media')));
+        wrapper.appendChild(controls);
+
+        elements.preview.appendChild(wrapper);
+        setPreviewRotation(item);
+        return wrapper;
+    }
+
+    function revokeItemPreview(item) {
+        if (item && item.previewUrl) {
+            URL.revokeObjectURL(item.previewUrl);
+            item.previewUrl = '';
+        }
+    }
+
+    function removeQueuedItem(localId) {
+        var item = getItemByLocalId(localId);
+        var previewEl;
+
+        if (!item) {
+            return;
+        }
+
+        if (item.mediaId) {
+            state.mediaIds = state.mediaIds.filter(function(itemId) {
+                return String(itemId) !== String(item.mediaId);
+            });
+            syncMediaIdsInput();
+        }
+
+        previewEl = elements.preview ? elements.preview.querySelector('.pvr-media-item[data-local-id="' + localId + '"]') : null;
+        if (previewEl && previewEl.parentNode) {
+            previewEl.parentNode.removeChild(previewEl);
+        }
+
+        revokeItemPreview(item);
+        state.items = state.items.filter(function(queuedItem) {
+            return queuedItem.localId !== localId;
+        });
+        updateDerivedState();
+    }
+
+    function rotateQueuedPhoto(localId, delta) {
+        var item = getItemByLocalId(localId);
+
+        if (!item || item.type !== 'photo') {
+            return;
+        }
+
+        item.rotation = (((item.rotation || 0) + delta) % 360 + 360) % 360;
+        item.preparedFile = null;
+        setPreviewRotation(item);
+    }
+
+    function handleCompressionCancelled(item) {
+        if (!item) {
+            return;
+        }
+
+        removeQueuedItem(item.localId);
+
+        if (elements.fileInput) {
+            elements.fileInput.value = '';
+        }
+    }
+
+    function updateVideoPreview(item) {
+        var previewEl;
+        var videoEl;
+
+        if (!item || item.type !== 'video' || !elements.preview) {
+            return;
+        }
+
+        previewEl = elements.preview.querySelector('.pvr-media-item[data-local-id="' + item.localId + '"]');
+        if (!previewEl) {
+            return;
+        }
+
+        videoEl = previewEl.querySelector('video');
+        if (!videoEl) {
+            return;
+        }
+
+        if (item.previewUrl) {
+            URL.revokeObjectURL(item.previewUrl);
+        }
+
+        item.previewUrl = URL.createObjectURL(item.preparedFile || item.file);
+        videoEl.src = item.previewUrl;
+        videoEl.load();
+    }
+
+    async function prepareVideoItem(item) {
+        if (!item || item.type !== 'video') {
+            return null;
+        }
+
+        if (item.preparedFile) {
+            return item.preparedFile;
+        }
+
+        if (item.preparePromise) {
+            return item.preparePromise;
+        }
+
+        item.preparePromise = (async function() {
+            setItemStatus(item, 'processing');
+
+            try {
+                if (window.PVREVCompress && typeof window.PVREVCompress.compress === 'function') {
+                    var compressionResult;
+
+                    try {
+                        compressionResult = await window.PVREVCompress.compress(item.file, {
+                            maxSizeMb: getMaxVideoNoCompressMb()
+                        });
+                    } catch (error) {
+                        if (error && error.message === 'compression_cancelled') {
+                            handleCompressionCancelled(item);
+                            throw error;
+                        }
+                        throw error;
+                    }
+
+                    item.preparedFile = compressionResult && compressionResult.file ? compressionResult.file : item.file;
+                    item.preparedThumbnail = compressionResult && compressionResult.thumbnail ? compressionResult.thumbnail : null;
+                } else {
+                    item.preparedFile = item.file;
+                    item.preparedThumbnail = null;
+                }
+
+                if (item.preparedFile && item.preparedFile !== item.file) {
+                    updateVideoPreview(item);
+                }
+
+                setItemStatus(item, 'ready');
+                return item.preparedFile;
+            } finally {
+                item.preparePromise = null;
+            }
+        })();
+
+        return item.preparePromise;
+    }
+
+    function blobToFileData(blob, fileName, mimeType) {
+        return {
+            file: blob,
+            fileName: fileName || 'upload-file',
+            mimeType: mimeType || (blob && blob.type) || 'application/octet-stream'
+        };
+    }
+
+    function loadWatermarkImage() {
+        var watermarkUrl = getWatermarkImageUrl();
+
+        if (!watermarkUrl || !getWatermarkPosition()) {
+            return Promise.resolve(null);
+        }
+
+        if (watermarkImagePromise) {
+            return watermarkImagePromise;
+        }
+
+        watermarkImagePromise = new Promise(function(resolve) {
+            var watermarkImage = new Image();
+
+            watermarkImage.onload = function() {
+                resolve(watermarkImage);
+            };
+            watermarkImage.onerror = function() {
+                resolve(null);
+            };
+            watermarkImage.src = watermarkUrl;
+        });
+
+        return watermarkImagePromise;
+    }
+
+    function getWatermarkDrawPosition(position, canvasWidth, canvasHeight, watermarkWidth, watermarkHeight, margin) {
+        var x = margin;
+        var y = margin;
+
+        if (position.indexOf('right') !== -1) {
+            x = canvasWidth - watermarkWidth - margin;
+        } else if (position.indexOf('center') !== -1) {
+            x = (canvasWidth - watermarkWidth) / 2;
+        }
+
+        if (position.indexOf('bottom') !== -1) {
+            y = canvasHeight - watermarkHeight - margin;
+        } else if (position.indexOf('middle') !== -1) {
+            y = (canvasHeight - watermarkHeight) / 2;
+        }
+
+        return { x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)) };
+    }
+
+    function drawWatermark(context, canvas, watermarkImage) {
+        var position;
+        var targetWidth;
+        var ratio;
+        var targetHeight;
+        var margin;
+        var point;
+
+        if (!context || !canvas || !watermarkImage) {
+            return;
+        }
+
+        position = getWatermarkPosition();
+        if (!position) {
+            return;
+        }
+
+        targetWidth = Math.round((canvas.width * getWatermarkWidthPercent()) / 100);
+        targetWidth = Math.max(1, Math.min(canvas.width, targetWidth));
+        ratio = watermarkImage.naturalWidth > 0 ? (watermarkImage.naturalHeight / watermarkImage.naturalWidth) : 1;
+        targetHeight = Math.max(1, Math.round(targetWidth * ratio));
+
+        if (targetHeight > canvas.height) {
+            targetHeight = canvas.height;
+            targetWidth = Math.max(1, Math.round(targetHeight / Math.max(ratio, 0.0001)));
+        }
+
+        margin = Math.max(8, Math.round(Math.min(canvas.width, canvas.height) * 0.02));
+        point = getWatermarkDrawPosition(position, canvas.width, canvas.height, targetWidth, targetHeight, margin);
+
+        context.drawImage(watermarkImage, point.x, point.y, targetWidth, targetHeight);
+    }
+
+    async function preparePhotoForUpload(item) {
+        var watermarkImage = null;
+
+        try {
+            watermarkImage = await loadWatermarkImage();
+        } catch (error) {
+            watermarkImage = null;
+        }
+
+        return new Promise(function(resolve, reject) {
+            var image = new Image();
+            var radians = ((item.rotation || 0) * Math.PI) / 180;
+            var canvas = document.createElement('canvas');
+            var context = canvas.getContext('2d');
+            var mimeType = (item.file && item.file.type) || 'image/jpeg';
+            var sourceUrl = item.previewUrl;
+            var maxWidth = getImageCompressMaxWidth();
+            var maxHeight = getImageCompressMaxHeight();
+            var quality = getImageCompressQuality();
+            var hasRotation = Math.abs(item.rotation % 360) !== 0;
+
+            image.onload = function() {
+                var width = image.naturalWidth || image.width;
+                var height = image.naturalHeight || image.height;
+                var swapSides = Math.abs(item.rotation % 180) === 90;
+                var drawWidth = width;
+                var drawHeight = height;
+                var baseScale = Math.min(maxWidth / drawWidth, maxHeight / drawHeight, 1);
+                var shouldResize = baseScale < 1;
+                var shouldWatermark = !!watermarkImage && hasWatermarkEnabled();
+
+                if (!hasRotation && !shouldResize && !shouldWatermark) {
+                    resolve(blobToFileData(item.file, item.name, mimeType));
+                    return;
+                }
+
+                drawWidth = Math.max(1, Math.round(drawWidth * baseScale));
+                drawHeight = Math.max(1, Math.round(drawHeight * baseScale));
+
+                canvas.width = swapSides ? drawHeight : drawWidth;
+                canvas.height = swapSides ? drawWidth : drawHeight;
+
+                context.translate(canvas.width / 2, canvas.height / 2);
+                context.rotate(radians);
+                context.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+                context.setTransform(1, 0, 0, 1, 0, 0);
+
+                if (shouldWatermark) {
+                    drawWatermark(context, canvas, watermarkImage);
+                }
+
+                canvas.toBlob(function(blob) {
+                    if (!blob) {
+                        reject(new Error(getText('upload_process_error', 'Failed to process file')));
+                        return;
+                    }
+
+                    resolve(blobToFileData(blob, item.name, mimeType));
+                }, mimeType, quality);
+            };
+
+            image.onerror = function() {
+                reject(new Error(getText('upload_process_error', 'Failed to process file')));
+            };
+
+            image.src = sourceUrl;
+        });
+    }
+
+    async function prepareUploadPayload(item) {
+        if (!item) {
+            throw new Error(getText('upload_process_error', 'Failed to process file'));
+        }
+
+        if (item.type === 'photo') {
+            return preparePhotoForUpload(item);
+        }
+
+        if (item.preparedFile) {
+            return {
+                file: item.preparedFile,
+                fileName: item.preparedFile.name || item.name,
+                mimeType: item.preparedFile.type || 'video/mp4',
+                thumbnail: item.preparedThumbnail || null
+            };
+        }
+
+        await prepareVideoItem(item);
+
+        return {
+            file: item.preparedFile,
+            fileName: item.preparedFile && item.preparedFile.name ? item.preparedFile.name : item.name,
+            mimeType: item.preparedFile && item.preparedFile.type ? item.preparedFile.type : 'video/mp4',
+            thumbnail: item.preparedThumbnail || null
+        };
+    }
+
+    async function uploadPreparedItem(item, payload, commentId) {
+        var ajaxUrl = getAjaxUrl();
+        var nonce = getUploadNonce();
+        var formData;
+        var response;
+        var data;
+        var mediaId;
+
+        if (!ajaxUrl) {
+            throw new Error(getText('upload_ajax_missing', 'Upload endpoint is not configured'));
+        }
+
+        if (!nonce) {
+            throw new Error(getText('upload_nonce_missing', 'Upload security token is not configured'));
+        }
+
+        formData = new FormData();
+        formData.append('action', 'pvrev_upload_media');
+        formData.append('nonce', nonce);
+        formData.append('upload_token', getUploadToken());
+        formData.append('file', payload.file, payload.fileName || item.name || 'upload-file');
+        formData.append('type', item.type);
+        formData.append('product_id', String(getProductId()));
+
+        if (commentId) {
+            formData.append('comment_id', String(commentId));
+        }
+
+        if (payload.thumbnail) {
+            formData.append('thumbnail', payload.thumbnail, 'thumbnail.jpg');
+        }
+
+        beginUpload();
+        setItemStatus(item, 'uploading');
+
+        try {
+            response = await fetch(ajaxUrl, {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!response.ok) {
+                if (response.status === 413) {
+                    throw new Error(getText('upload_413_nginx', 'Server nginx blocks uploading files of this size. Please contact your hosting provider to increase the maximum upload size.'));
+                }
+                var errorMsg = getText('upload_http_error', 'Upload failed with HTTP status ') + response.status;
+                try {
+                    var errorJson = await response.json();
+                    if (errorJson && errorJson.data && errorJson.data.message) {
+                        errorMsg = errorJson.data.message;
+                    }
+                } catch (e) {}
+                throw new Error(errorMsg);
+            }
+
+            data = await response.json();
+            if (!data || !data.success) {
+                throw new Error(data && data.data && data.data.message ? data.data.message : getText('upload_failed', 'Upload failed'));
+            }
+
+            mediaId = data.data ? (data.data.id || data.data.media_id || data.data.attachment_id || null) : null;
+            if (!mediaId) {
+                throw new Error(getText('upload_invalid_id', 'Upload succeeded but media ID is missing'));
+            }
+
+            item.uploaded = true;
+            item.mediaId = String(mediaId);
+
+            if (state.mediaIds.indexOf(item.mediaId) === -1) {
+                state.mediaIds.push(item.mediaId);
+            }
+
+            syncMediaIdsInput();
+            setItemStatus(item, 'uploaded');
+            showSuccess(getText('upload_success', 'Upload completed successfully'));
+        } finally {
+            endUpload();
+        }
+    }
+
+    async function uploadPendingItems(commentId) {
+        var photos;
+        var videos;
+        var total;
+        var completed = 0;
+
+        photos = state.items.filter(function(item) {
+            return !item.uploaded && item.type === 'photo';
+        });
+
+        videos = state.items.filter(function(item) {
+            return !item.uploaded && item.type === 'video';
+        });
+
+        var queue = photos.concat(videos);
+        total = queue.length;
+
+        if (!total) {
+            syncMediaIdsInput();
+            return state.mediaIds.slice();
+        }
+
+        showProgress();
+
+        try {
+            for (var i = 0; i < queue.length; i += 1) {
+                var item = queue[i];
+                var payload;
+
+                try {
+                    updateProgress(Math.round((completed / total) * 100), getText('uploading', 'Uploading...') + ' ' + (completed + 1) + '/' + total);
+                    payload = await prepareUploadPayload(item);
+                    await uploadPreparedItem(item, payload, commentId);
+                } catch (error) {
+                    if (error && error.message === 'compression_cancelled') {
+                        return state.mediaIds.slice();
+                    }
+                    if (!item.uploaded) {
+                        setItemStatus(item, 'ready');
+                    }
+                    var fileLabel = item.name || getText('upload_file', 'file');
+                    var errMsg = (error && error.message) ? error.message : getText('upload_failed', 'Upload failed');
+                    showError(fileLabel + ': ' + errMsg);
+                }
+
+                completed += 1;
+                updateProgress(Math.round((completed / total) * 100), getText('uploading', 'Uploading...') + ' ' + completed + '/' + total);
+            }
+        } finally {
+            hideProgress();
+        }
+        return state.mediaIds.slice();
+    }
+
+    function getVideoDuration(file) {
+        return new Promise(function(resolve, reject) {
+            var video = document.createElement('video');
+            var url = URL.createObjectURL(file);
+
+            video.preload = 'metadata';
+            video.muted = true;
+            video.playsInline = true;
+            video.onloadedmetadata = function() {
+                var duration = Number(video.duration || 0);
+                video.onloadedmetadata = null;
+                video.onerror = null;
+                URL.revokeObjectURL(url);
+                video.src = '';
+                resolve(duration);
+            };
+            video.onerror = function() {
+                video.onloadedmetadata = null;
+                video.onerror = null;
+                URL.revokeObjectURL(url);
+                video.src = '';
+                reject(new Error(getText('upload_process_error', 'Failed to process file')));
+            };
+            video.src = url;
+        });
+    }
+
+    async function queueFile(file) {
+        var type = file.type.indexOf('video/') === 0 ? 'video' : 'photo';
+        var minDuration;
+        var maxDuration;
+        var duration;
+
+        if (type === 'photo') {
+            if (file.size < getMinPhotoMb() * 1024 * 1024) {
+                showError(getText('upload_photo_too_small', 'Photo is too small. Minimum') + ' ' + getMinPhotoMb() + 'MB');
+                return;
+            }
+            if (file.size > getMaxPhotoMb() * 1024 * 1024) {
+                showError(getText('upload_photo_too_large', 'Photo is too large. Maximum') + ' ' + getMaxPhotoMb() + 'MB');
+                return;
+            }
+        }
+
+        if (type === 'video') {
+            minDuration = getMinVideoDurationSec();
+            maxDuration = getMaxVideoDurationSec();
+            duration = await getVideoDuration(file);
+
+            if (minDuration > 0 && duration < minDuration) {
+                showError(getText('upload_video_too_short', 'Video is too short. Minimum duration is') + ' ' + minDuration + 's');
+                return;
+            }
+            if (maxDuration > 0 && duration > maxDuration) {
+                showError(getText('upload_video_too_long', 'Video is too long. Maximum duration is') + ' ' + maxDuration + 's');
+                return;
+            }
+            if (file.size < getMinVideoMb() * 1024 * 1024) {
+                showError(getText('upload_video_too_small', 'Video is too small. Minimum') + ' ' + getMinVideoMb() + 'MB');
+                return;
+            }
+            if (file.size > getMaxVideoMb() * 1024 * 1024) {
+                showError(getText('upload_video_too_large', 'Video is too large. Maximum') + ' ' + getMaxVideoMb() + 'MB');
+                return;
+            }
+        }
+
+        var item = createMediaItem(file, type);
+
+        state.items.push(item);
+        updateDerivedState();
+        createPreviewEl(item);
+
+        if (type === 'video') {
+            prepareVideoItem(item).catch(function(error) {
+                if (error && error.message === 'compression_cancelled') {
+                    return;
+                }
+                item.preparedFile = item.file;
+                item.preparedThumbnail = null;
+                setItemStatus(item, 'ready');
+            });
+        }
+    }
+
+    async function handleFiles(files) {
+        if (!files || !files.length) {
+            return;
+        }
+
+        if (state.uploading) {
+            showError(getText('review_wait_upload', 'Please wait until all media uploads are finished'));
+            return;
+        }
+
+        var list = Array.prototype.slice.call(files);
+        for (var i = 0; i < list.length; i += 1) {
+            var file = list[i];
+            var validationError = validateFile(file);
+
+            if (validationError) {
+                showError(validationError);
+                continue;
+            }
+
+            try {
+                await queueFile(file);
+            } catch (error) {
+                showError(error && error.message ? error.message : getText('upload_process_error', 'Failed to process file'));
+            }
+        }
+    }
+
+    function handlePreviewActions(event) {
+        var button = event.target.closest('.pvr-media-action');
+        var itemEl;
+        var localId;
+
+        if (!button || !elements.preview || !elements.preview.contains(button)) {
+            return;
+        }
+
+        event.preventDefault();
+
+        if (state.uploading) {
+            return;
+        }
+
+        itemEl = button.closest('.pvr-media-item');
+        localId = itemEl && itemEl.dataset ? itemEl.dataset.localId : '';
+
+        if (!localId) {
+            return;
+        }
+
+        if (button.dataset.action === 'remove') {
+            removeQueuedItem(localId);
+            return;
+        }
+
+        if (button.dataset.action === 'rotate-left') {
+            rotateQueuedPhoto(localId, -90);
+            return;
+        }
+
+        if (button.dataset.action === 'rotate-right') {
+            rotateQueuedPhoto(localId, 90);
+        }
+    }
+
+    function bindEvents() {
+        if (!elements.dropZone || !elements.fileInput || !elements.preview) {
+            return;
+        }
+
+        elements.dropZone.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            elements.dropZone.classList.add('pvr-upload-zone--dragover');
+        });
+
+        elements.dropZone.addEventListener('dragleave', function() {
+            elements.dropZone.classList.remove('pvr-upload-zone--dragover');
+        });
+
+        elements.dropZone.addEventListener('drop', function(e) {
+            e.preventDefault();
+            elements.dropZone.classList.remove('pvr-upload-zone--dragover');
+            if (e.dataTransfer && e.dataTransfer.files) {
+                handleFiles(e.dataTransfer.files);
+            }
+        });
+
+        elements.fileInput.addEventListener('change', function() {
+            if (elements.fileInput.files && elements.fileInput.files.length) {
+                handleFiles(elements.fileInput.files);
+            }
+            elements.fileInput.value = '';
+        });
+
+        elements.preview.addEventListener('click', handlePreviewActions);
+    }
+
+    function resetState() {
+        state.mediaIds = [];
+        state.items.forEach(revokeItemPreview);
+        state.items = [];
+        state.photoCount = 0;
+        state.videoCount = 0;
+        state.uploading = false;
+        activeUploads = 0;
+        syncMediaIdsInput();
+        hideProgress();
+    }
+
+    window.PVREVUpload = {
+        init: function(options) {
+            var opts = options || {};
+            elements.dropZone = opts.dropZone || null;
+            elements.fileInput = opts.fileInput || null;
+            elements.preview = opts.preview || null;
+            elements.progressBar = opts.progressBar || null;
+            elements.progressText = opts.progressText || null;
+            elements.progressWrap = opts.progressWrap || null;
+            elements.mediaIdsInput = opts.mediaIdsInput || null;
+
+            if (!isInitialized) {
+                bindEvents();
+                isInitialized = true;
+            }
+
+            if (elements.progressWrap && elements.progressWrap.style.display === '') {
+                elements.progressWrap.style.display = 'none';
+            }
+            syncMediaIdsInput();
+        },
+
+        getMediaIds: function() {
+            return state.mediaIds.slice();
+        },
+
+        uploadPending: function(commentId) {
+            return uploadPendingItems(commentId);
+        },
+
+        reset: function() {
+            resetState();
+            if (elements.preview) {
+                elements.preview.innerHTML = '';
+            }
+            if (elements.fileInput) {
+                elements.fileInput.value = '';
+            }
+        },
+
+        isUploading: function() {
+            return state.uploading;
+        },
+
+        hasPendingItems: function() {
+            return state.items.some(function(item) {
+                return !item.uploaded;
+            });
+        }
+    };
+})(window);

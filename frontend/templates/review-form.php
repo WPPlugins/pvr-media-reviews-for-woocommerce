@@ -1,0 +1,250 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$is_logged_in  = is_user_logged_in();
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$current_user  = wp_get_current_user();
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$product_id    = get_the_ID();
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$use_criteria  = (bool) apply_filters( 'pvrev_review_form_use_criteria', false, $product_id );
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$max_photos    = max( 0, absint( get_option( 'pvr_max_photos', 5 ) ) );
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$max_videos    = max( 0, absint( get_option( 'pvr_max_videos', 3 ) ) );
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$max_photo_mb  = max( 1, (float) get_option( 'pvr_max_photo_size_mb', 8 ) );
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$max_video_mb  = max( 0.01, (float) get_option( 'pvr_max_video_size_mb', 50 ) );
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$max_photo_mb_label = rtrim( rtrim( number_format_i18n( $max_photo_mb, 0 ), '0' ), '.' );
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$max_video_mb_label = rtrim( rtrim( number_format_i18n( $max_video_mb, 0 ), '0' ), '.' );
+
+// Permission check in template as a fallback in case JS did not hide the form
+if ( ! PVREV_Hooks::check_permission( 'review' ) ) {
+    return;
+}
+?>
+
+<form id="pvr-review-form" class="pvr-form" novalidate>
+    <?php wp_nonce_field( 'pvr_nonce', 'pvr_nonce_field' ); ?>
+    <input type="hidden" name="product_id" value="<?php echo esc_attr( $product_id ); ?>">
+    <input type="hidden" name="rating" id="pvr-rating-value" value="0">
+    <input type="hidden" name="pvr_use_criteria" value="<?php echo $use_criteria ? '1' : '0'; ?>">
+    <?php echo wp_kses_post( PVREV_Hooks::render_honeypot() ); ?>
+
+    <div class="pvr-form__hero">
+        <div class="pvr-form__intro">
+            <h3 class="pvr-form__title"><?php esc_html_e( 'Share your experience with this product', 'pvr-media-reviews-for-woocommerce' ); ?></h3>
+            <p class="pvr-form__description">
+                <?php esc_html_e( 'Your review helps other buyers make a confident decision.', 'pvr-media-reviews-for-woocommerce' ); ?>
+            </p>
+            <?php do_action( 'pvrev_review_form_before_fields' ); ?>
+        </div>
+    </div>
+
+    <div class="pvr-avatar-upload">
+        <div class="pvr-avatar-upload__media">
+            <div class="pvr-avatar-preview" id="pvr-avatar-preview">
+                <img id="pvr-avatar-img" src="" alt="<?php esc_attr_e( 'Avatar', 'pvr-media-reviews-for-woocommerce' ); ?>" style="display:none;">
+                <span class="pvr-avatar-placeholder">👤</span>
+            </div>
+            <label class="pvr-avatar-label" for="pvr-avatar-input">
+                <?php esc_html_e( 'Change photo', 'pvr-media-reviews-for-woocommerce' ); ?>
+            </label>
+            <input type="file" id="pvr-avatar-input" accept="image/jpeg,image/png,image/webp" style="display:none;">
+        </div>
+        <div class="pvr-avatar-upload__user">
+            <span class="pvr-avatar-upload__name"><?php echo esc_html( $is_logged_in ? $current_user->display_name : __( 'Guest review', 'pvr-media-reviews-for-woocommerce' ) ); ?></span>
+        </div>
+    </div>
+
+    <?php include PVREV_PLUGIN_DIR . 'frontend/templates/avatar-crop-modal.php'; ?>
+
+    <?php if ( ! $use_criteria ) : ?>
+    <div class="pvr-form__group">
+        <label class="pvr-form__label">
+            <?php esc_html_e( 'Rating', 'pvr-media-reviews-for-woocommerce' ); ?>
+            <span class="pvr-required">*</span>
+        </label>
+        <div class="pvr-rating-input" id="pvr-rating-input">
+            <?php // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable. ?>
+            <?php for ( $i = 1; $i <= 5; $i++ ) : ?>
+                <span class="pvr-rating-star" data-value="<?php echo esc_attr( $i ); ?>">
+                    <svg><use href="#ex-star" xlink:href="#ex-star"></use></svg>
+                </span>
+            <?php endfor; ?>
+        </div>
+        <span class="pvr-form__hint"><?php esc_html_e( 'Tap the stars to rate the product.', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+    </div>
+    <?php endif; ?>
+
+    <?php if ( $use_criteria ) : ?>
+        <?php echo wp_kses_post( apply_filters( 'pvrev_review_form_fields', '', $product_id ) ); ?>
+    <?php endif; ?>
+
+    <?php if ( ! $is_logged_in ) : ?>
+    <div class="pvr-form__row">
+        <div class="pvr-form__group">
+            <label class="pvr-form__label" for="pvr-author">
+                <?php esc_html_e( 'Name', 'pvr-media-reviews-for-woocommerce' ); ?>
+                <span class="pvr-required">*</span>
+            </label>
+            <input type="text" id="pvr-author" name="author"
+                   class="pvr-form__input" required>
+        </div>
+        <div class="pvr-form__group">
+            <label class="pvr-form__label" for="pvr-email">
+                <?php esc_html_e( 'Email', 'pvr-media-reviews-for-woocommerce' ); ?>
+                <span class="pvr-required">*</span>
+            </label>
+            <input type="email" id="pvr-email" name="email"
+                   class="pvr-form__input" required>
+        </div>
+    </div>
+    <?php else : ?>
+    <input type="hidden" name="author" value="<?php echo esc_attr( $current_user->display_name ); ?>">
+    <input type="hidden" name="email" value="<?php echo esc_attr( $current_user->user_email ); ?>">
+    <?php endif; ?>
+
+    <div class="pvr-form__row">
+        <?php if ( 'yes' === get_option( 'pvr_show_phone', 'no' ) ) : ?>
+        <div class="pvr-form__group">
+            <label class="pvr-form__label" for="pvr-phone">
+                <?php esc_html_e( 'Phone', 'pvr-media-reviews-for-woocommerce' ); ?>
+            </label>
+            <input type="tel" id="pvr-phone" name="phone"
+                   class="pvr-form__input" placeholder="+1 (___) ___-____">
+        </div>
+        <?php endif; ?>
+
+        <?php if ( 'yes' === get_option( 'pvr_show_city', 'no' ) ) : ?>
+        <div class="pvr-form__group">
+            <label class="pvr-form__label" for="pvr-city">
+                <?php esc_html_e( 'City', 'pvr-media-reviews-for-woocommerce' ); ?>
+            </label>
+            <input type="text" id="pvr-city" name="city"
+                   class="pvr-form__input" placeholder="<?php esc_attr_e( 'New York', 'pvr-media-reviews-for-woocommerce' ); ?>">
+        </div>
+        <?php endif; ?>
+    </div>
+
+    <?php if ( 'yes' === get_option( 'pvrev_show_pros_cons', 'yes' ) ) : ?>
+    <div class="pvr-form__group">
+        <label class="pvr-form__label" for="pvr-pros">
+            <?php esc_html_e( 'Pros', 'pvr-media-reviews-for-woocommerce' ); ?>
+        </label>
+        <textarea id="pvr-pros" name="pros"
+                  class="pvr-form__textarea pvr-form__limitations" rows="1"
+                  placeholder="<?php esc_attr_e( 'What did you like?', 'pvr-media-reviews-for-woocommerce' ); ?>"></textarea>
+    </div>
+
+    <div class="pvr-form__group">
+        <label class="pvr-form__label" for="pvr-cons">
+            <?php esc_html_e( 'Cons', 'pvr-media-reviews-for-woocommerce' ); ?>
+        </label>
+        <textarea id="pvr-cons" name="cons"
+                  class="pvr-form__textarea pvr-form__limitations" rows="1"
+                  placeholder="<?php esc_attr_e( 'What could be better?', 'pvr-media-reviews-for-woocommerce' ); ?>"></textarea>
+    </div>
+    <?php endif; ?>
+
+    <div class="pvr-form__group">
+        <label class="pvr-form__label" for="pvr-content">
+            <?php esc_html_e( 'Review', 'pvr-media-reviews-for-woocommerce' ); ?>
+            <span class="pvr-required">*</span>
+        </label>
+        <textarea id="pvr-content" name="content"
+                  class="pvr-form__textarea" rows="4" required
+                  placeholder="<?php esc_attr_e( 'Share your experience...', 'pvr-media-reviews-for-woocommerce' ); ?>"></textarea>
+    </div>
+
+    <div class="pvr-form__group">
+        <div class="pvr-form__label-row">
+            <label class="pvr-form__label">
+                <?php esc_html_e( 'Photos & Videos', 'pvr-media-reviews-for-woocommerce' ); ?>
+            </label>
+            <span class="pvr-form__hint">
+                <?php printf(
+                    /* translators: %d is the maximum number of photos allowed */
+                    esc_html__( 'Up to %d photos', 'pvr-media-reviews-for-woocommerce' ),
+                    esc_html( get_option( 'pvr_max_photos', 5 ) )
+                ); ?>
+            </span>
+        </div>
+        <div class="pvr-upload-zone" id="pvr-upload-zone">
+            <input type="file" id="pvr-file-input"
+                   accept="image/*,video/*" multiple
+                   class="pvr-file-input">
+            <div class="pvr-upload-zone__inner">
+                <span class="pvr-upload-zone__text">
+                    <?php esc_html_e( 'Click or drag files here', 'pvr-media-reviews-for-woocommerce' ); ?>
+                </span>
+                <div class="pvr-upload-zone__limits">
+                    <span class="pvr-upload-zone__hint">
+                        <?php printf(
+                            /* translators: 1: maximum number of photos, 2: maximum photo size in MB */
+                            esc_html__( 'Maximum %1$d photos, JPG/PNG/WEBP/GIF, up to %2$s MB each', 'pvr-media-reviews-for-woocommerce' ), esc_html( $max_photos ), esc_html( $max_photo_mb_label ) ); ?>
+                    </span>
+                    <span class="pvr-upload-zone__hint">
+                        <?php printf(
+                            /* translators: 1: maximum number of videos, 2: maximum video size in MB */
+                            esc_html__( 'Maximum %1$d videos, MP4/WebM/MOV, up to %2$s MB each', 'pvr-media-reviews-for-woocommerce' ), esc_html( $max_videos ), esc_html( $max_video_mb_label ) ); ?>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="pvr-media-preview" id="pvr-media-preview"></div>
+        <span class="pvr-form__hint pvr-form__hint--media">
+            <?php esc_html_e( 'You can remove files or rotate photos before submitting the review.', 'pvr-media-reviews-for-woocommerce' ); ?>
+        </span>
+
+        <div class="pvr-upload-progress" id="pvr-upload-progress" style="display:none;">
+            <div class="pvr-progress-bar">
+                <div class="pvr-progress-fill" id="pvr-progress-fill"></div>
+            </div>
+            <span class="pvr-progress-text" id="pvr-progress-text"></span>
+        </div>
+    </div>
+
+    <input type="hidden" name="media_ids" id="pvr-media-ids" value="">
+
+
+    <?php 
+    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+    $privacy_url = get_option( 'pvr_privacy_policy_url', '' );
+    if ( ! empty( $privacy_url ) ) : 
+    ?>
+    <div class="pvr-form__group pvr-privacy-group">
+        <label class="pvr-privacy-label">
+            <input type="checkbox" name="privacy_consent" id="pvr-privacy-consent" required>
+            <span class="pvr-privacy-text">
+                <?php 
+                // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+                $privacy_text = sprintf(
+                    // Translators: %s is the link to privacy policy
+                    __( 'I have read and agree to the %s', 'pvr-media-reviews-for-woocommerce' ),
+                    '<a href="' . esc_url( $privacy_url ) . '" target="_blank">' . esc_html__( 'privacy policy', 'pvr-media-reviews-for-woocommerce' ) . '</a>'
+                );
+                echo wp_kses_post( $privacy_text );
+                ?>
+            </span>
+            <span class="pvr-required">*</span>
+        </label>
+    </div>
+    <?php endif; ?>
+
+    <div class="pvr-form__submit">
+        <div class="pvr-form__submit-meta">
+            <button type="submit" class="pvr-btn pvr-submit-btn" id="pvr-submit-btn">
+                <?php esc_html_e( 'Submit Review', 'pvr-media-reviews-for-woocommerce' ); ?>
+            </button>
+            <span class="pvr-form__hint"><?php esc_html_e( 'Your review will appear after moderation if approval is required.', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+        </div>
+        <span class="pvr-form__message" id="pvr-form-message"></span>
+    </div>
+
+</form>

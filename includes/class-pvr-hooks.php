@@ -1,0 +1,931 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+
+class PVREV_Hooks {
+
+    /**
+     * Determine whether frontend assets are needed on the current request.
+     *
+     * @return bool
+     */
+    private static function should_load_frontend_assets() {
+        if ( function_exists( 'is_product' ) && is_product() ) {
+            return true;
+        }
+
+        // Load on WooCommerce account pages with our endpoints
+        if ( function_exists( 'is_account_page' ) && is_account_page() ) {
+            global $wp;
+            if ( isset( $wp->query_vars ) ) {
+                $pvr_endpoints = [ 'my-avatar', 'my-reviews' ];
+                foreach ( $pvr_endpoints as $endpoint ) {
+                    if ( isset( $wp->query_vars[ $endpoint ] ) ) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        if ( ! is_singular() ) {
+            return false;
+        }
+
+        $post = get_post();
+        if ( ! $post || empty( $post->post_content ) ) {
+            return false;
+        }
+
+        return has_shortcode( $post->post_content, 'pvr_reviews_grid' ) || has_shortcode( $post->post_content, 'pvr_reviews_carousel' );
+    }
+
+    /**
+     * Get the video compression threshold with one-time legacy migration.
+     *
+     * @return float
+     */
+    private static function get_video_compress_above_mb() {
+        $current = get_option( 'pvr_video_compress_above_mb', null );
+
+        if ( false === $current || null === $current || '' === $current ) {
+            $legacy = get_option( 'pvr_max_video_size_no_compress_mb', get_option( 'pvr_max_video_size_mb', 50 ) );
+            $legacy = max( 0.01, (float) $legacy );
+            update_option( 'pvr_video_compress_above_mb', $legacy );
+
+            return $legacy;
+        }
+
+        return max( 0.01, (float) $current );
+    }
+
+    public static function init() {
+
+        // Подключаем скрипты и стили на фронтенде
+        add_action( 'wp_enqueue_scripts', [ __CLASS__, 'enqueue_frontend_assets' ] );
+
+        // Заменяем стандартный блок отзывов WooCommerce
+        add_filter( 'comments_template', [ __CLASS__, 'override_reviews_template' ], 999 );
+
+        // Обработка отправки отзыва
+        add_action( 'wp_ajax_pvrev_submit_review',        [ __CLASS__, 'handle_submit_review' ] );
+        add_action( 'wp_ajax_nopriv_pvrev_submit_review', [ __CLASS__, 'handle_submit_review' ] );
+
+        // Обработка загрузки медиа
+        add_action( 'wp_ajax_pvrev_upload_media',        [ __CLASS__, 'handle_upload_media' ] );
+        add_action( 'wp_ajax_nopriv_pvrev_upload_media', [ __CLASS__, 'handle_upload_media' ] );
+        add_action( 'wp_ajax_pvrev_upload_avatar',        [ 'PVREV_Avatar', 'upload' ] );
+        add_action( 'wp_ajax_nopriv_pvrev_upload_avatar', [ 'PVREV_Avatar', 'upload' ] );
+
+        // Завершение загрузки (триггер уведомлений)
+        add_action( 'wp_ajax_pvrev_finish_uploads',        [ __CLASS__, 'handle_finish_uploads' ] );
+        add_action( 'wp_ajax_nopriv_pvrev_finish_uploads', [ __CLASS__, 'handle_finish_uploads' ] );
+
+        // Голосование за отзыв
+        add_action( 'wp_ajax_pvrev_vote',        [ __CLASS__, 'handle_vote' ] );
+        add_action( 'wp_ajax_nopriv_pvrev_vote', [ __CLASS__, 'handle_vote' ] );
+
+        // Ответ на отзыв
+        add_action( 'wp_ajax_pvrev_add_reply',        [ __CLASS__, 'handle_add_reply' ] );
+        add_action( 'wp_ajax_nopriv_pvrev_add_reply', [ __CLASS__, 'handle_add_reply' ] );
+
+        // Email уведомления при публикации отзыва
+        add_action( 'comment_post', [ __CLASS__, 'notify_on_review_post' ], 10, 3 );
+        add_action( 'pvrev_review_media_uploaded', [ __CLASS__, 'notify_on_review_post' ], 10, 1 );
+
+        // Disable WooCommerce's own review notification email to avoid duplicates
+        add_filter( 'woocommerce_email_enabled_new_review', function( $enabled ) {
+            if ( 'yes' === (string) get_option( 'pvr_notify_admin_new_review', 'yes' ) ) {
+                return false;
+            }
+            return $enabled;
+        } );
+
+        // Trigger events for Pro or other extensions
+        add_action( 'comment_post', function( $comment_id, $approved ) {
+            if ( 1 === (int) $approved ) {
+                do_action( 'pvrev_review_approved', (int) $comment_id );
+            }
+        }, 10, 2 );
+
+        add_action( 'wp_set_comment_status', function( $comment_id, $status ) {
+            if ( 'approve' === $status ) {
+                do_action( 'pvrev_review_approved', (int) $comment_id );
+            }
+        }, 10, 2 );
+
+        // Дополнительные данные в объект PVR
+        add_filter( 'pvrev_frontend_data', [ __CLASS__, 'add_permissions_to_frontend_data' ] );
+
+        // WooCommerce My Account endpoints
+        add_action( 'init', [ __CLASS__, 'add_account_endpoints' ] );
+        add_filter( 'woocommerce_account_menu_items', [ __CLASS__, 'add_account_menu_items' ], 10, 1 );
+        add_action( 'woocommerce_account_my-avatar_endpoint', [ __CLASS__, 'render_my_avatar_page' ] );
+        add_action( 'woocommerce_account_my-reviews_endpoint', [ __CLASS__, 'render_my_reviews_page' ] );
+
+        // Хуки для платного аддона
+        do_action( 'pvrev_init_hooks' );
+    }
+
+    public static function add_permissions_to_frontend_data( $data ) {
+        $data['can_review'] = self::check_permission( 'review' );
+        $data['can_reply']  = self::check_permission( 'reply' );
+        $data['can_vote']   = self::check_permission( 'vote' );
+        return $data;
+    }
+
+    public static function check_permission( $action ) {
+        $option_name = 'pvr_can_' . $action;
+        $permission  = get_option( $option_name, 'all' );
+
+        if ( 'all' === $permission ) {
+            return true;
+        }
+
+        if ( ! is_user_logged_in() ) {
+            return false;
+        }
+
+        if ( 'registered' === $permission ) {
+            return true;
+        }
+
+        if ( 'buyers' === $permission ) {
+            global $product;
+            $product_id = ( $product instanceof WC_Product ) ? $product->get_id() : get_the_ID();
+            
+            if ( ! $product_id ) {
+                return false;
+            }
+
+            return wc_customer_bought_product( '', get_current_user_id(), $product_id );
+        }
+
+        return false;
+    }
+
+    public static function add_account_endpoints() {
+        add_rewrite_endpoint( 'my-avatar', EP_ROOT | EP_PAGES );
+        add_rewrite_endpoint( 'my-reviews', EP_ROOT | EP_PAGES );
+
+        // One-time flush if our endpoints are not yet in the rewrite rules
+        if ( ! get_option( 'pvr_endpoints_flushed' ) ) {
+            add_action( 'wp_loaded', function() {
+                if ( function_exists( 'wc_flush_rewrite_rules' ) ) {
+                    wc_flush_rewrite_rules();
+                } else {
+                    flush_rewrite_rules();
+                }
+                update_option( 'pvr_endpoints_flushed', 1 );
+            } );
+        }
+    }
+
+    public static function add_account_menu_items( $items ) {
+        $avatar = [ 'my-avatar' => __( 'Avatar', 'pvr-media-reviews-for-woocommerce' ) ];
+        $reviews = [ 'my-reviews' => __( 'My Reviews', 'pvr-media-reviews-for-woocommerce' ) ];
+
+        $items = self::array_insert_before_key( $items, 'customer-logout', $avatar );
+        $items = self::array_insert_before_key( $items, 'customer-logout', $reviews );
+
+        return $items;
+    }
+
+    private static function array_insert_before_key( $array, $target_key, $new_items ) {
+        $result = [];
+        $inserted = false;
+        foreach ( $array as $key => $value ) {
+            if ( $key === $target_key && ! $inserted ) {
+                foreach ( $new_items as $nk => $nv ) {
+                    $result[ $nk ] = $nv;
+                }
+                $inserted = true;
+            }
+            $result[ $key ] = $value;
+        }
+        if ( ! $inserted ) {
+            foreach ( $new_items as $nk => $nv ) {
+                $result[ $nk ] = $nv;
+            }
+        }
+        return $result;
+    }
+
+    public static function render_my_avatar_page() {
+        if ( ! is_user_logged_in() ) {
+            echo '<p>' . esc_html__( 'You must be logged in to manage your avatar.', 'pvr-media-reviews-for-woocommerce' ) . '</p>';
+            return;
+        }
+
+        // Render SVG sprite for the star icons used in crop modal
+        PVREV_Plugin::render_svg_icons();
+
+        $user_id = get_current_user_id();
+        $avatar_url = '';
+        if ( class_exists( 'PVREV_Avatar' ) ) {
+            $avatar_url = PVREV_Avatar::get_for_user( $user_id );
+        }
+        ?>
+        <div class="pvr-my-avatar">
+            <h2><?php esc_html_e( 'My Avatar', 'pvr-media-reviews-for-woocommerce' ); ?></h2>
+            <div class="pvr-my-avatar__preview">
+                <img id="pvr-account-avatar-img"
+                     src="<?php echo ! empty( $avatar_url ) ? esc_url( $avatar_url ) : ''; ?>"
+                     alt="<?php esc_attr_e( 'Avatar', 'pvr-media-reviews-for-woocommerce' ); ?>"
+                     style="<?php echo empty( $avatar_url ) ? 'display:none;' : 'display:block;'; ?>">
+                <div class="pvr-account-avatar-placeholder" style="<?php echo empty( $avatar_url ) ? '' : 'display:none;'; ?>">👤</div>
+            </div>
+            <div class="pvr-my-avatar__upload">
+                <label class="pvr-btn pvr-btn--secondary" for="pvr-account-avatar-input">
+                    <?php esc_html_e( 'Choose an image', 'pvr-media-reviews-for-woocommerce' ); ?>
+                </label>
+                <input type="file" id="pvr-account-avatar-input" accept="image/jpeg,image/png,image/webp" style="display:none;">
+                <p class="pvr-form__hint">
+                    <?php
+                    $avatar_max_mb = max( 0.1, (float) get_option( 'pvr_max_avatar_size_mb', 5 ) );
+                    printf(
+                        /* translators: %s: maximum upload size in megabytes */
+                        esc_html__( 'JPEG, PNG or WEBP. Max %s MB.', 'pvr-media-reviews-for-woocommerce' ),
+                        esc_html( rtrim( rtrim( number_format_i18n( $avatar_max_mb, 1 ), '0' ), '.' ) )
+                    );
+                    ?>
+                </p>
+            </div>
+        </div>
+
+        <?php
+        // The same crop modal HTML used on the review form — injected for the account page
+        require PVREV_PLUGIN_DIR . 'frontend/templates/avatar-crop-modal.php';
+    }
+
+    public static function render_my_reviews_page() {
+        if ( ! is_user_logged_in() ) {
+            echo '<p>' . esc_html__( 'You must be logged in to see your reviews.', 'pvr-media-reviews-for-woocommerce' ) . '</p>';
+            return;
+        }
+
+        // Render SVG sprite for star icons
+        PVREV_Plugin::render_svg_icons();
+
+        // Render JS DOM templates used by the media lightbox modal
+        include PVREV_PLUGIN_DIR . 'frontend/templates/js-dom-templates.php';
+
+        // Render media modal templates
+        include PVREV_PLUGIN_DIR . 'frontend/templates/media-review-modal.php';
+        include PVREV_PLUGIN_DIR . 'frontend/templates/media-grid-modal.php';
+
+        $user_id = get_current_user_id();
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Pagination parameter, no security impact.
+        $page = isset( $_GET['pvr_page'] ) ? max( 1, absint( $_GET['pvr_page'] ) ) : 1;
+        $per_page = 10;
+
+        global $wpdb;
+
+        $comment_table = $wpdb->comments;
+        $meta_table    = $wpdb->pvr_review_meta;
+        $media_table   = $wpdb->pvr_media;
+
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Table names from $wpdb->prefix are safe.
+        $total = (int) $wpdb->get_var(
+            $wpdb->prepare(
+                // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table names from $wpdb->prefix are safe.
+                "SELECT COUNT(DISTINCT c.comment_ID)
+                FROM {$comment_table} c
+                INNER JOIN {$meta_table} rm ON rm.comment_id = c.comment_ID
+                WHERE c.user_id = %d AND c.comment_type = 'review'",
+                // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                $user_id
+            )
+        );
+
+        $offset = ( $page - 1 ) * $per_page;
+        $pages = $per_page > 0 ? (int) ceil( $total / $per_page ) : 0;
+
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Table names from $wpdb->prefix are safe.
+        $comments = $wpdb->get_results(
+            $wpdb->prepare(
+                // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table names from $wpdb->prefix are safe.
+                "SELECT c.*
+                FROM {$comment_table} c
+                INNER JOIN {$meta_table} rm ON rm.comment_id = c.comment_ID
+                WHERE c.user_id = %d AND c.comment_type = 'review'
+                ORDER BY c.comment_date_gmt DESC
+                LIMIT %d OFFSET %d",
+                // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                $user_id,
+                $per_page,
+                $offset
+            )
+        );
+
+        $comment_ids = array_map( 'absint', wp_list_pluck( (array) $comments, 'comment_ID' ) );
+
+        // Batch-load media
+        $media_by_comment = [];
+        if ( ! empty( $comment_ids ) ) {
+            if ( ! class_exists( 'PVREV_Media' ) ) {
+                require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-media.php';
+            }
+            $media_by_comment = PVREV_Media::get_by_comments( $comment_ids );
+        }
+
+        // Batch-load helpful counts
+        $helpful_by_comment = [];
+        if ( ! empty( $comment_ids ) ) {
+            $meta_table = $wpdb->pvr_review_meta;
+            $ids_placeholder = implode( ',', array_fill( 0, count( $comment_ids ), '%d' ) );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name from $wpdb->prefix is safe.
+            $helpful_rows = $wpdb->get_results(
+                $wpdb->prepare(
+                    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+                    "SELECT comment_id, helpful_yes, helpful_no FROM {$meta_table} WHERE comment_id IN ({$ids_placeholder})",
+                    $comment_ids
+                )
+            );
+            foreach ( $helpful_rows as $row ) {
+                $helpful_by_comment[ (int) $row->comment_id ] = [
+                    'yes' => (int) $row->helpful_yes,
+                    'no'  => (int) $row->helpful_no,
+                ];
+            }
+        }
+
+        ?>
+        <div class="pvr-my-reviews">
+            <h2><?php esc_html_e( 'My Reviews', 'pvr-media-reviews-for-woocommerce' ); ?></h2>
+
+            <?php if ( empty( $comments ) ) : ?>
+                <p><?php esc_html_e( 'You have not written any reviews yet.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+            <?php else : ?>
+                <div class="pvr-my-reviews__list">
+                    <?php foreach ( $comments as $comment ) :
+                        $product = wc_get_product( $comment->comment_post_ID );
+                        if ( ! $product ) {
+                            continue;
+                        }
+                        $rating = (int) get_comment_meta( $comment->comment_ID, 'rating', true );
+                        $title = (string) get_comment_meta( $comment->comment_ID, 'title', true );
+                        $pros = (string) get_comment_meta( $comment->comment_ID, 'pvr_pros', true );
+                        $cons = (string) get_comment_meta( $comment->comment_ID, 'pvr_cons', true );
+                        $is_approved = '1' === $comment->comment_approved;
+                        $media = isset( $media_by_comment[ $comment->comment_ID ] ) ? $media_by_comment[ $comment->comment_ID ] : [];
+                        ?>
+                        <div class="pvr-my-review-card pvr-review-item" data-comment-id="<?php echo esc_attr( $comment->comment_ID ); ?>">
+                            <div class="pvr-my-review-card__product">
+                                <a href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>">
+                                    <?php echo wp_kses_post( $product->get_image( 'thumbnail', [ 'class' => 'pvr-my-review-card__product-img' ] ) ); ?>
+                                </a>
+                            </div>
+                            <div class="pvr-my-review-card__body">
+                                <div class="pvr-my-review-card__top">
+                                    <a href="<?php echo esc_url( get_permalink( $product->get_id() ) ); ?>" class="pvr-my-review-card__product-name">
+                                        <?php echo esc_html( $product->get_name() ); ?>
+                                    </a>
+                                    <span class="pvr-my-review-card__date"><?php echo esc_html( date_i18n( get_option( 'date_format' ), strtotime( $comment->comment_date ) ) ); ?></span>
+                                </div>
+                                <div class="pvr-my-review-card__rating">
+                                    <?php for ( $i = 1; $i <= 5; $i++ ) : ?>
+                                        <svg class="pvr-star <?php echo $i <= $rating ? 'pvr-star--full' : 'pvr-star--empty'; ?>" aria-hidden="true" style="width:14px;height:14px;fill:currentColor;">
+                                            <use href="#ex-star" xlink:href="#ex-star"></use>
+                                        </svg>
+                                    <?php endfor; ?>
+                                    <?php if ( ! $is_approved ) : ?>
+                                        <span class="pvr-my-review-card__pending"><?php esc_html_e( 'Pending moderation', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+                                    <?php endif; ?>
+                                </div>
+                                <?php if ( ! empty( $title ) ) : ?>
+                                    <div class="pvr-my-review-card__title"><?php echo esc_html( $title ); ?></div>
+                                <?php endif; ?>
+                                <div class="pvr-my-review-card__content"><?php echo esc_html( $comment->comment_content ); ?></div>
+                                <?php if ( ! empty( $pros ) || ! empty( $cons ) ) : ?>
+                                    <div class="pvr-my-review-card__extra">
+                                        <?php if ( ! empty( $pros ) ) : ?>
+                                            <span class="pvr-my-review-card__pros"><?php echo esc_html( sprintf(
+                                                /* translators: %s: pros text */
+                                                __( 'Pros: %s', 'pvr-media-reviews-for-woocommerce' ), $pros ) ); ?></span>
+                                        <?php endif; ?>
+                                        <?php if ( ! empty( $cons ) ) : ?>
+                                            <span class="pvr-my-review-card__cons"><?php echo esc_html( sprintf(
+                                                /* translators: %s: cons text */
+                                                __( 'Cons: %s', 'pvr-media-reviews-for-woocommerce' ), $cons ) ); ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php endif; ?>
+                                <?php if ( ! empty( $media ) ) : ?>
+                                    <?php do_action( 'pvrev_before_my_review_media', $comment->comment_ID, $media ); ?>
+                                    <div class="pvr-review__media">
+                                        <?php foreach ( $media as $item ) : ?>
+                                            <?php if ( 'photo' === $item->type ) : ?>
+                                                <div class="pvr-media-item pvr-media-item--photo pvr-review-media-trigger" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Open review photo', 'pvr-media-reviews-for-woocommerce' ); ?>">
+                                                    <div class="pvr-media-thumb">
+                                                        <img
+                                                            src="<?php echo esc_url( ! empty( $item->thumbnail_url ) ? $item->thumbnail_url : $item->file_url ); ?>"
+                                                            alt="<?php esc_attr_e( 'Review photo', 'pvr-media-reviews-for-woocommerce' ); ?>"
+                                                            loading="lazy"
+                                                            class="pvr-review-media-image"
+                                                            data-full="<?php echo esc_url( ! empty( $item->popup_url ) ? $item->popup_url : $item->file_url ); ?>"
+                                                            <?php if ( ! empty( $item->large_url ) ) : ?>
+                                                                data-large="<?php echo esc_url( $item->large_url ); ?>"
+                                                            <?php endif; ?>
+                                                        >
+                                                    </div>
+                                                </div>
+                                            <?php elseif ( 'video' === $item->type ) : ?>
+                                                <div class="pvr-media-item pvr-media-item--video pvr-review-media-trigger" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Open review video', 'pvr-media-reviews-for-woocommerce' ); ?>">
+                                                    <div class="pvr-media-thumb pvr-media-thumb--video">
+                                                        <video
+                                                            src="<?php echo esc_url( $item->file_url ); ?>"
+                                                            <?php if ( ! empty( $item->thumbnail_url ) ) : ?>
+                                                                poster="<?php echo esc_url( $item->thumbnail_url ); ?>"
+                                                            <?php endif; ?>
+                                                            preload="metadata"
+                                                            muted
+                                                            playsinline
+                                                            class="pvr-media-video pvr-review-media-video"
+                                                            <?php if ( ! empty( $item->large_url ) ) : ?>
+                                                                data-large-poster="<?php echo esc_url( $item->large_url ); ?>"
+                                                            <?php endif; ?>
+                                                        ></video>
+                                                        <span class="pvr-review-media-play" aria-hidden="true">
+                                                            <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+                                                                <path d="M8 6.5v11l9-5.5-9-5.5z"></path>
+                                                            </svg>
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            <?php endif; ?>
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                            <!-- Hidden blocks for modal aside cloning -->
+                            <div class="pvr-review__header" style="display:none;">
+                                <div class="pvr-review__author-info">
+                                    <div class="pvr-review__meta">
+                                        <div class="pvr-review__meta-top">
+                                            <span class="pvr-review__author"><?php echo esc_html( $comment->comment_author ); ?></span>
+                                        </div>
+                                        <div class="pvr-review__rating pvr-stars">
+                                            <?php for ( $i = 1; $i <= 5; $i++ ) : ?>
+                                                <svg class="pvr-star <?php echo $i <= $rating ? 'pvr-star--full' : 'pvr-star--empty'; ?>" aria-hidden="true" style="width:14px;height:14px;fill:currentColor;">
+                                                    <use href="#ex-star" xlink:href="#ex-star"></use>
+                                                </svg>
+                                            <?php endfor; ?>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="pvr-review__content" style="display:none;">
+                                <?php echo wp_kses_post( wpautop( $comment->comment_content ) ); ?>
+                            </div>
+                            <?php
+                            $h_yes = isset( $helpful_by_comment[ $comment->comment_ID ] ) ? $helpful_by_comment[ $comment->comment_ID ]['yes'] : 0;
+                            $h_no  = isset( $helpful_by_comment[ $comment->comment_ID ] ) ? $helpful_by_comment[ $comment->comment_ID ]['no'] : 0;
+                            $bal   = $h_yes - $h_no;
+                            ?>
+                            <div class="pvr-review__footer" style="display:none;">
+                                <div class="pvr-helpful">
+                                    <span class="pvr-helpful__label">
+                                        <?php esc_html_e( 'Helpful?', 'pvr-media-reviews-for-woocommerce' ); ?>
+                                    </span>
+                                    <button class="pvr-btn pvr-vote-btn pvr-vote-btn--yes"
+                                            data-comment-id="<?php echo esc_attr( $comment->comment_ID ); ?>"
+                                            data-vote="yes" disabled style="pointer-events:none;">
+                                        <?php esc_html_e( 'Yes', 'pvr-media-reviews-for-woocommerce' ); ?>
+                                    </button>
+                                    <span class="pvr-helpful__balance <?php echo $bal > 0 ? 'pvr-helpful__balance--positive' : 'pvr-helpful__balance--negative'; ?>" style="<?php echo $bal === 0 ? 'display:none;' : ''; ?>">
+                                        <?php echo esc_html( $bal > 0 ? '+' . $bal : $bal ); ?>
+                                    </span>
+                                    <button class="pvr-btn pvr-vote-btn pvr-vote-btn--no"
+                                            data-comment-id="<?php echo esc_attr( $comment->comment_ID ); ?>"
+                                            data-vote="no" disabled style="pointer-events:none;">
+                                        <?php esc_html_e( 'No', 'pvr-media-reviews-for-woocommerce' ); ?>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+
+                <?php if ( $pages > 1 ) : ?>
+                    <div class="pvr-my-reviews__pagination">
+                        <?php for ( $i = 1; $i <= $pages; $i++ ) : ?>
+                            <a href="<?php echo esc_url( add_query_arg( 'pvr_page', $i, wc_get_account_endpoint_url( 'my-reviews' ) ) ); ?>" class="pvr-btn <?php echo $i === $page ? 'pvr-btn--active' : ''; ?>">
+                                <?php echo esc_html( $i ); ?>
+                            </a>
+                        <?php endfor; ?>
+                    </div>
+                <?php endif; ?>
+            <?php endif; ?>
+        </div>
+        <?php
+    }
+
+    /**
+     * Render a honeypot field.
+     */
+    public static function render_honeypot() {
+        if ( 'yes' !== get_option( 'pvr_honeypot_enabled', 'yes' ) ) {
+            return '';
+        }
+        return '<div style="display:none !important;" aria-hidden="true">
+            <input type="text" name="pvr_hp_field" tabindex="-1" value="" autocomplete="off">
+        </div>';
+    }
+
+    /**
+     * Verify reCAPTCHA token.
+     *
+     * @param string $token
+     * @param string $action
+     * @return bool
+     */
+    public static function verify_recaptcha( $token, $action ) {
+        if ( get_option( 'pvr_captcha_enabled' ) !== 'yes' ) {
+            return true;
+        }
+
+		$host = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '';
+		$is_local_env = function_exists( 'wp_get_environment_type' ) && 'production' !== wp_get_environment_type();
+		if ( ! $is_local_env && ! empty( $host ) ) {
+			$normalized_host = strtolower( preg_replace( '/:\\d+$/', '', $host ) );
+			$is_local_env = ( 'localhost' === $normalized_host ) || ( false !== strpos( $normalized_host, '.local' ) );
+		}
+
+        $secret = get_option( 'pvr_recaptcha_secret_key', '' );
+        if ( empty( $secret ) ) {
+            return true; // Secret not set, allow
+        }
+        
+        if ( empty( $token ) ) {
+			if ( $is_local_env ) {
+				return true;
+			}
+            return false;
+        }
+
+        $response = wp_remote_post( 'https://www.google.com/recaptcha/api/siteverify', [
+            'body' => [
+                'secret'   => $secret,
+                'response' => $token,
+                'remoteip' => sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) ),
+            ],
+        ] );
+
+        if ( is_wp_error( $response ) ) {
+			if ( $is_local_env ) {
+				return true;
+			}
+            return false;
+        }
+
+        $body = json_decode( wp_remote_retrieve_body( $response ), true );
+        if ( ! is_array( $body ) || ! isset( $body['success'] ) || ! $body['success'] ) {
+            return false;
+        }
+
+        $threshold = (float) get_option( 'pvr_recaptcha_threshold', 0.5 );
+        
+        // Validate score and action
+        if ( isset( $body['score'] ) && (float) $body['score'] < $threshold ) {
+            return false;
+        }
+
+        if ( isset( $body['action'] ) && $body['action'] !== $action ) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public static function enqueue_frontend_assets( $force = false ) {
+        if ( ! $force && ! self::should_load_frontend_assets() ) {
+            return;
+        }
+
+        $parse_resolution = static function( $value, $default_w, $default_h ) {
+            $parts = explode( 'x', (string) $value );
+            $width = isset( $parts[0] ) ? absint( $parts[0] ) : 0;
+            $height = isset( $parts[1] ) ? absint( $parts[1] ) : 0;
+
+            if ( $width < 1 || $height < 1 ) {
+                $width  = $default_w;
+                $height = $default_h;
+            }
+
+            return [
+                'width'  => $width,
+                'height' => $height,
+            ];
+        };
+
+        $image_target_resolution = (string) get_option( 'pvr_image_target_resolution', '1920x1080' );
+        $image_dims = $parse_resolution( $image_target_resolution, 1920, 1080 );
+
+        $video_target_resolution = (string) get_option( 'pvr_video_target_resolution', '1280x720' );
+        $video_dims = $parse_resolution( $video_target_resolution, 1280, 720 );
+        $video_compress_above_mb = self::get_video_compress_above_mb();
+
+        wp_enqueue_style(
+            'pvr-frontend',
+            PVREV_PLUGIN_URL . 'frontend/css/pvr-frontend.css',
+            [],
+            PVREV_VERSION
+        );
+
+        wp_enqueue_script(
+            'pvr-video-compress',
+            PVREV_PLUGIN_URL . 'frontend/js/pvr-video-compress.js',
+            [],
+            PVREV_VERSION,
+            true
+        );
+
+        wp_enqueue_script(
+            'pvr-media-upload',
+            PVREV_PLUGIN_URL . 'frontend/js/pvr-media-upload.js',
+            [ 'pvr-video-compress' ],
+            PVREV_VERSION,
+            true
+        );
+
+        wp_enqueue_script(
+            'pvr-frontend',
+            PVREV_PLUGIN_URL . 'frontend/js/pvr-frontend.js',
+            [ 'pvr-media-upload' ],
+            PVREV_VERSION,
+            true
+        );
+
+        if ( class_exists( 'PVREV_Pro_Loader' ) ) {
+            wp_enqueue_script(
+                'pvr-criteria-form',
+                PVREV_PLUGIN_URL . 'pro/js/criteria-form.js',
+                [],
+                PVREV_VERSION,
+                true
+            );
+        }
+
+        if ( 'yes' === get_option( 'pvr_captcha_enabled', 'no' ) ) {
+            $site_key = get_option( 'pvr_recaptcha_site_key', '' );
+            if ( ! empty( $site_key ) ) {
+                wp_enqueue_script(
+                    'pvr-recaptcha',
+                    'https://www.google.com/recaptcha/api.js?render=' . esc_attr( $site_key ),
+                    [],
+                    PVREV_VERSION,
+                    true
+                );
+            }
+        }
+
+        $frontend_data = [
+            'ajax_url'        => admin_url( 'admin-ajax.php' ),
+            'nonce'           => wp_create_nonce( 'pvrev_nonce' ),
+            'nonces'          => [
+                'submit_review' => wp_create_nonce( 'pvrev_submit_review' ),
+                'upload_media'  => wp_create_nonce( 'pvrev_upload_media' ),
+                'vote'          => wp_create_nonce( 'pvrev_vote' ),
+                'add_reply'     => wp_create_nonce( 'pvrev_add_reply' ),
+            ],
+            'upload_token'    => class_exists( 'PVREV_Media' ) ? PVREV_Media::create_upload_token() : '',
+            'recaptcha_enabled'  => get_option( 'pvr_captcha_enabled' ) === 'yes',
+            'recaptcha_site_key' => get_option( 'pvr_recaptcha_site_key', '' ),
+            'honeypot_enabled'   => 'yes' === get_option( 'pvr_honeypot_enabled', 'yes' ),
+            'product_id'      => get_the_ID(),
+            'max_photos'      => absint( get_option( 'pvr_max_photos', 5 ) ),
+            'max_videos'      => max( 0, min( 10, absint( get_option( 'pvr_max_videos', 3 ) ) ) ),
+            'max_photo_mb'    => max( 1, (float) get_option( 'pvr_max_photo_size_mb', 8 ) ),
+            'min_photo_mb'    => max( 0, (float) get_option( 'pvr_min_photo_size_mb', 0.1 ) ),
+            'max_avatar_mb'   => max( 0.1, (float) get_option( 'pvr_max_avatar_size_mb', 5 ) ),
+            'image_target_resolution'   => $image_target_resolution,
+            'image_compress_max_width'  => max( 320, $image_dims['width'] ),
+            'image_compress_max_height' => max( 320, $image_dims['height'] ),
+            'image_compress_quality'    => max( 40, min( 100, absint( get_option( 'pvr_image_compress_quality', 85 ) ) ) ),
+            'watermark_image_url'       => esc_url_raw( (string) get_option( 'pvr_watermark_image_url', '' ) ),
+            'watermark_position'        => sanitize_key( (string) get_option( 'pvr_watermark_position', '' ) ),
+            'watermark_width_percent'   => max( 1, min( 100, absint( get_option( 'pvr_watermark_width_percent', 20 ) ) ) ),
+            'max_video_mb'    => max( 0.01, (float) get_option( 'pvr_max_video_size_mb', 50 ) ),
+            'min_video_mb'    => max( 0, (float) get_option( 'pvr_min_video_size_mb', 0.1 ) ),
+            'server_max_upload_mb' => round( wp_max_upload_size() / ( 1024 * 1024 ), 1 ),
+            'min_video_duration_sec' => max( 0, absint( get_option( 'pvr_min_video_duration_sec', 3 ) ) ),
+            'max_video_duration_sec' => max( 1, absint( get_option( 'pvr_max_video_duration_sec', 120 ) ) ),
+            'video_compress_above_mb' => $video_compress_above_mb,
+            'video_target_resolution' => $video_target_resolution,
+            'video_target_width'      => $video_dims['width'],
+            'video_target_height'     => $video_dims['height'],
+            'video_bitrate_kbps'      => absint( get_option( 'pvr_video_bitrate_kbps', 5000 ) ),
+            'video_max_fps'           => absint( get_option( 'pvr_video_max_fps', 30 ) ),
+            'thumb_width'     => absint( get_option( 'pvr_thumb_max_width', 100 ) ),
+            'thumb_height'    => absint( get_option( 'pvr_thumb_max_height', 100 ) ),
+            'large_thumb_width'  => absint( get_option( 'pvr_large_thumb_max_width', 400 ) ),
+            'large_thumb_height' => absint( get_option( 'pvr_large_thumb_max_height', 400 ) ),
+            'is_user_logged'  => is_user_logged_in() ? 1 : 0,
+            'limits'          => [
+                'min_name'      => absint( get_option( 'pvr_min_name_len', 3 ) ),
+                'max_name'      => absint( get_option( 'pvr_max_name_len', 64 ) ),
+                'min_review'    => absint( get_option( 'pvr_min_review_len', 10 ) ),
+                'max_review'    => absint( get_option( 'pvr_max_review_len', 5000 ) ),
+                'min_reply'     => absint( get_option( 'pvr_min_reply_len', 10 ) ),
+                'max_reply'     => absint( get_option( 'pvr_max_reply_len', 2000 ) ),
+                'max_pros_cons' => absint( get_option( 'pvr_max_pros_cons_len', 500 ) ),
+            ],
+            'user_avatar'     => is_user_logged_in()
+                ? PVREV_Avatar::get_for_user( get_current_user_id() )
+                : '',
+            'nonce_avatar'    => wp_create_nonce( 'pvrev_upload_avatar' ),
+            'can_review'      => self::check_permission( 'review' ),
+            'can_reply'       => self::check_permission( 'reply' ),
+            'can_vote'        => self::check_permission( 'vote' ),
+            'i18n'            => [
+                'close'                    => __( 'Close', 'pvr-media-reviews-for-woocommerce' ),
+                'error_generic'            => __( 'Something went wrong', 'pvr-media-reviews-for-woocommerce' ),
+                'success_generic'          => __( 'Done successfully', 'pvr-media-reviews-for-woocommerce' ),
+                'uploading'                => __( 'Uploading...', 'pvr-media-reviews-for-woocommerce' ),
+                'compressing'              => __( 'Compressing video...', 'pvr-media-reviews-for-woocommerce' ),
+                'error_size'               => __( 'File is too large', 'pvr-media-reviews-for-woocommerce' ),
+                'error_type'               => __( 'File type not supported', 'pvr-media-reviews-for-woocommerce' ),
+                'error_upload'             => __( 'Upload failed', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_photo_too_large'   => __( 'Photo is too large. Maximum', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_photo_too_small'   => __( 'Photo is too small. Minimum', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_video_too_small'   => __( 'Video is too small. Minimum', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_video_too_large'   => __( 'Video is too large. Maximum', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_video_too_short'   => __( 'Video is too short. Minimum duration is', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_video_too_long'    => __( 'Video is too long. Maximum duration is', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_videos_limit'      => __( 'Maximum videos allowed per review:', 'pvr-media-reviews-for-woocommerce' ),
+                'avatar_too_large'         => __( 'Avatar is too large. Maximum', 'pvr-media-reviews-for-woocommerce' ),
+                'avatar_upload_failed'     => __( 'Unable to upload avatar', 'pvr-media-reviews-for-woocommerce' ),
+                'avatar_upload_success'    => __( 'Avatar updated successfully', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_remove'            => __( 'Remove media', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_rotate_left'       => __( 'Rotate left', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_rotate_right'      => __( 'Rotate right', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_type_not_supported'=> __( 'File type not supported: ', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_max_photos'        => __( 'Maximum ', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_max_photos_suffix' => __( ' photos allowed', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_video'             => __( 'Video', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_photo'             => __( 'Photo', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_status_ready'      => __( 'Ready', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_status_processing' => __( 'Preparing...', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_status_uploading'  => __( 'Uploading...', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_status_uploaded'   => __( 'Uploaded', 'pvr-media-reviews-for-woocommerce' ),
+                'vote_failed'              => __( 'Unable to submit vote', 'pvr-media-reviews-for-woocommerce' ),
+                'vote_success'             => __( 'Your vote has been counted successfully', 'pvr-media-reviews-for-woocommerce' ),
+                'vote_already_counted'     => __( 'Your vote has already been counted', 'pvr-media-reviews-for-woocommerce' ),
+                /* translators: %d: minimum character count */
+                'limit_name_short'         => __( 'Name is too short (min %d characters)', 'pvr-media-reviews-for-woocommerce' ),
+                /* translators: %d: maximum character count */
+                'limit_name_long'          => __( 'Name is too long (max %d characters)', 'pvr-media-reviews-for-woocommerce' ),
+                /* translators: %d: minimum character count */
+                'limit_review_short'       => __( 'Review is too short (min %d characters)', 'pvr-media-reviews-for-woocommerce' ),
+                /* translators: %d: maximum character count */
+                'limit_review_long'        => __( 'Review is too long (max %d characters)', 'pvr-media-reviews-for-woocommerce' ),
+                /* translators: %d: minimum character count */
+                'limit_reply_short'        => __( 'Reply is too short (min %d characters)', 'pvr-media-reviews-for-woocommerce' ),
+                /* translators: %d: maximum character count */
+                'limit_reply_long'         => __( 'Reply is too long (max %d characters)', 'pvr-media-reviews-for-woocommerce' ),
+                /* translators: %d: maximum character count */
+                'limit_pros_cons_long'     => __( 'Pros/Cons are too long (max %d characters)', 'pvr-media-reviews-for-woocommerce' ),
+                'limit_daily_ip'           => __( 'Daily review limit reached for your IP', 'pvr-media-reviews-for-woocommerce' ),
+                'limit_daily_user'         => __( 'Daily review limit reached for your account', 'pvr-media-reviews-for-woocommerce' ),
+                'limit_daily_media'        => __( 'Daily media upload limit reached for your IP', 'pvr-media-reviews-for-woocommerce' ),
+                'limit_daily_weight'       => __( 'Daily media weight limit reached for your IP', 'pvr-media-reviews-for-woocommerce' ),                'reply_you'                => __( 'You', 'pvr-media-reviews-for-woocommerce' ),
+                'reply_owner'              => __( 'Support Team', 'pvr-media-reviews-for-woocommerce' ),
+                'reply_just_now'           => __( 'Just now', 'pvr-media-reviews-for-woocommerce' ),
+                'reply_open'               => __( 'Reply', 'pvr-media-reviews-for-woocommerce' ),
+                'reply_cancel'             => __( 'Cancel', 'pvr-media-reviews-for-woocommerce' ),
+                'reply_empty'              => __( 'Reply text is required', 'pvr-media-reviews-for-woocommerce' ),
+                'reply_failed'             => __( 'Unable to submit reply', 'pvr-media-reviews-for-woocommerce' ),
+                'review_rating_required'   => __( 'Please select a rating', 'pvr-media-reviews-for-woocommerce' ),
+                'review_content_required'  => __( 'Please enter your review text', 'pvr-media-reviews-for-woocommerce' ),
+                'review_name_required'     => __( 'Please enter your name', 'pvr-media-reviews-for-woocommerce' ),
+                'review_email_required'    => __( 'Please enter your email', 'pvr-media-reviews-for-woocommerce' ),
+                'review_wait_upload'       => __( 'Please wait until all media uploads are finished', 'pvr-media-reviews-for-woocommerce' ),
+                'review_submitting'        => __( 'Submitting...', 'pvr-media-reviews-for-woocommerce' ),
+                'review_submit_success'    => __( 'Review submitted successfully', 'pvr-media-reviews-for-woocommerce' ),
+                'review_submit_failed'     => __( 'Failed to submit review', 'pvr-media-reviews-for-woocommerce' ),
+                'review_submit'            => __( 'Submit', 'pvr-media-reviews-for-woocommerce' ),
+                'review_uploading_media'   => __( 'Uploading media...', 'pvr-media-reviews-for-woocommerce' ),
+                'review_text_saved_media_failed' => __( 'The review text was submitted, but media upload failed: ', 'pvr-media-reviews-for-woocommerce' ),
+                'privacy_required'         => __( 'Please agree to the privacy policy', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_success'             => __( 'Upload completed successfully', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_process_error'       => __( 'Failed to process file', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_ajax_missing'        => __( 'Upload endpoint is not configured', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_nonce_missing'       => __( 'Upload security token is not configured', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_http_error'          => __( 'Upload failed with HTTP status ', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_failed'              => __( 'Upload failed', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_invalid_id'          => __( 'Upload succeeded but media ID is missing', 'pvr-media-reviews-for-woocommerce' ),
+                'request_http_error'         => __( 'HTTP error: ', 'pvr-media-reviews-for-woocommerce' ),
+                'request_failed'             => __( 'Request failed', 'pvr-media-reviews-for-woocommerce' ),
+                'compression_original_smaller' => __( 'Original file is smaller than compressed', 'pvr-media-reviews-for-woocommerce' ),
+                'video_paused_hidden'        => __( 'Paused in background tab', 'pvr-media-reviews-for-woocommerce' ),
+                'video_paused_manual'        => __( 'Compression paused', 'pvr-media-reviews-for-woocommerce' ),
+                'video_resumed_visible'      => __( 'Resumed after returning to tab', 'pvr-media-reviews-for-woocommerce' ),
+                'video_resumed_manual'       => __( 'Compression resumed', 'pvr-media-reviews-for-woocommerce' ),
+                'video_compression_starting' => __( 'Starting compression...', 'pvr-media-reviews-for-woocommerce' ),
+                'thumbnail_generating'       => __( 'Generating thumbnail...', 'pvr-media-reviews-for-woocommerce' ),
+                'compression_not_required'   => __( 'Compression not required', 'pvr-media-reviews-for-woocommerce' ),
+                'compression_not_supported'  => __( 'Compression is not supported', 'pvr-media-reviews-for-woocommerce' ),
+                'compression_using_original' => __( 'Using original file', 'pvr-media-reviews-for-woocommerce' ),
+                'compression_complete'       => __( 'Compression complete', 'pvr-media-reviews-for-woocommerce' ),
+                'compression_failed_using_original' => __( 'Compression failed, using original file', 'pvr-media-reviews-for-woocommerce' ),
+                'compression_pause'          => __( 'Pause compression', 'pvr-media-reviews-for-woocommerce' ),
+                'compression_resume'         => __( 'Resume compression', 'pvr-media-reviews-for-woocommerce' ),
+                'compression_toggle_mute'    => __( 'Toggle mute', 'pvr-media-reviews-for-woocommerce' ),
+                'compression_cancel'         => __( 'Cancel compression', 'pvr-media-reviews-for-woocommerce' ),
+                'compression_title'          => __( 'Compressing video...', 'pvr-media-reviews-for-woocommerce' ),
+                'compression_tab_warning'    => __( 'Please wait. Do not switch tabs — compression will pause.', 'pvr-media-reviews-for-woocommerce' ),
+                'compression_processing'     => __( 'Processing...', 'pvr-media-reviews-for-woocommerce' ),
+                'video_play'                 => __( 'Play', 'pvr-media-reviews-for-woocommerce' ),
+                'video_pause'                => __( 'Pause', 'pvr-media-reviews-for-woocommerce' ),
+                'video_unmute'               => __( 'Unmute', 'pvr-media-reviews-for-woocommerce' ),
+                'video_mute'                 => __( 'Mute', 'pvr-media-reviews-for-woocommerce' ),
+                'video_fullscreen_exit'      => __( 'Exit fullscreen', 'pvr-media-reviews-for-woocommerce' ),
+                'video_fullscreen'           => __( 'Fullscreen', 'pvr-media-reviews-for-woocommerce' ),
+                'video_play_pause'           => __( 'Play or pause video', 'pvr-media-reviews-for-woocommerce' ),
+                'video_seek'                 => __( 'Seek video', 'pvr-media-reviews-for-woocommerce' ),
+                'video_mute_toggle'          => __( 'Mute or unmute video', 'pvr-media-reviews-for-woocommerce' ),
+                'video_fullscreen_toggle'    => __( 'Toggle fullscreen', 'pvr-media-reviews-for-woocommerce' ),
+                'video_preloaded_percent'    => __( 'Preloaded percent', 'pvr-media-reviews-for-woocommerce' ),
+				'media_modal_close'        => __( 'Close media viewer', 'pvr-media-reviews-for-woocommerce' ),
+				'media_modal_photo'        => __( 'Open review photo', 'pvr-media-reviews-for-woocommerce' ),
+				'media_modal_video'        => __( 'Open review video', 'pvr-media-reviews-for-woocommerce' ),
+				'media_modal_prev'         => __( 'Previous media', 'pvr-media-reviews-for-woocommerce' ),
+				'media_modal_next'         => __( 'Next media', 'pvr-media-reviews-for-woocommerce' ),
+				'media_modal_back_all'     => __( 'To all photos and videos', 'pvr-media-reviews-for-woocommerce' ),
+				'media_modal_open'         => __( 'Open review media', 'pvr-media-reviews-for-woocommerce' ),
+				'media_show_all'           => __( 'Show all media', 'pvr-media-reviews-for-woocommerce' ),
+				'media_show_more'          => __( 'Show more', 'pvr-media-reviews-for-woocommerce' ),
+				'media_gallery_title'      => __( 'Product media gallery', 'pvr-media-reviews-for-woocommerce' ),
+				'media_gallery_close'      => __( 'Close media gallery', 'pvr-media-reviews-for-woocommerce' ),
+				'permission_denied_review' => __( 'You do not have permission to leave a review.', 'pvr-media-reviews-for-woocommerce' ),
+				'permission_denied_reply'  => __( 'You do not have permission to leave a reply.', 'pvr-media-reviews-for-woocommerce' ),
+				'permission_denied_vote'   => __( 'You do not have permission to vote.', 'pvr-media-reviews-for-woocommerce' ),
+            ],
+        ];
+
+        wp_localize_script( 'pvr-frontend', 'PVREV', $frontend_data );
+    }
+
+    public static function override_reviews_template( $template ) {
+        if ( ! is_product() ) return $template;
+
+        $pvr_template = PVREV_PLUGIN_DIR . 'frontend/templates/review-list.php';
+
+        if ( file_exists( $pvr_template ) ) {
+            return $pvr_template;
+        }
+
+        return $template;
+    }
+
+    public static function handle_submit_review() {
+        require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-review.php';
+        PVREV_Review::submit();
+    }
+
+    public static function handle_upload_media() {
+        require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-media.php';
+        PVREV_Media::upload();
+    }
+
+    public static function handle_finish_uploads() {
+        $nonce = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
+        if ( ! wp_verify_nonce( $nonce, 'pvrev_submit_review' ) && ! wp_verify_nonce( $nonce, 'pvrev_nonce' ) && ! wp_verify_nonce( $nonce, 'pvr-frontend-nonce' ) ) {
+            wp_send_json_error( [ 'message' => __( 'Security check failed', 'pvr-media-reviews-for-woocommerce' ) ], 403 );
+        }
+
+        $comment_id = isset( $_POST['comment_id'] ) ? absint( $_POST['comment_id'] ) : 0;
+        if ( $comment_id > 0 ) {
+            do_action( 'pvrev_review_media_uploaded', $comment_id );
+            wp_send_json_success( [ 'message' => 'Uploads finished and processed' ] );
+        }
+        wp_send_json_error( [ 'message' => 'Invalid comment ID' ] );
+    }
+
+    public static function handle_vote() {
+        require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-votes.php';
+        PVREV_Votes::handle();
+    }
+
+    public static function handle_add_reply() {
+        require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-replies.php';
+        PVREV_Replies::add();
+    }
+
+    public static function notify_on_review_post( $comment_id, $approved = null, $data = null ) {
+        if ( ! self::is_product_review( $comment_id ) ) return;
+
+        // Prevent duplicate notifications if already triggered by finish_uploads or comment_post
+        static $notified = [];
+        if ( isset( $notified[ $comment_id ] ) ) return;
+        $notified[ $comment_id ] = true;
+
+        require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-notifications.php';
+        PVREV_Notifications::on_review_submitted( $comment_id, $approved );
+    }
+
+    private static function is_product_review( $comment_id ) {
+        $comment = get_comment( $comment_id );
+        if ( ! $comment ) return false;
+        return get_post_type( $comment->comment_post_ID ) === 'product';
+    }
+}

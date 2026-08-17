@@ -1,0 +1,268 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+
+class PVREV_Installer {
+	public static function install() {
+		self::sync_database_structure();
+		self::set_default_options();
+		update_option( 'pvr_version', PVREV_VERSION );
+
+		// Register WooCommerce account endpoints before flushing rewrite rules
+		if ( function_exists( 'add_rewrite_endpoint' ) ) {
+			add_rewrite_endpoint( 'my-avatar', EP_ROOT | EP_PAGES );
+			add_rewrite_endpoint( 'my-reviews', EP_ROOT | EP_PAGES );
+		}
+
+		// Flush rewrite rules to register WooCommerce account endpoints
+		if ( function_exists( 'wc_flush_rewrite_rules' ) ) {
+			wc_flush_rewrite_rules();
+		} else {
+			flush_rewrite_rules();
+		}
+	}
+
+	/**
+	 * Synchronize module database schema without deleting existing data.
+	 *
+	 * Keep this method and create_tables()/migrate_*() up to date whenever
+	 * new module features require table or column changes.
+	 */
+	public static function sync_database_structure() {
+		self::create_tables();
+		self::migrate_v102();
+
+		// Run one-time media path migration to relative format
+		if ( ! get_option( 'pvr_media_paths_relative_migrated' ) ) {
+			self::migrate_media_paths_to_relative();
+		}
+	}
+
+	/**
+	 * Convert absolute paths in wp_pvr_media to relative paths.
+	 */
+	public static function migrate_media_paths_to_relative() {
+		global $wpdb;
+	$table = "$wpdb->pvr_media";
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from $wpdb->prefix is safe.
+	$rows = $wpdb->get_results( "SELECT id, file_path, thumbnail_path FROM {$table}" );
+
+		if ( ! empty( $rows ) ) {
+			require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-media.php';
+			foreach ( $rows as $row ) {
+				$new_file = PVREV_Media::normalize_relative_path( $row->file_path );
+				$new_thumb = PVREV_Media::normalize_relative_path( $row->thumbnail_path );
+
+				if ( $new_file !== $row->file_path || $new_thumb !== $row->thumbnail_path ) {
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from $wpdb->prefix is safe, migration query.
+	$wpdb->update(
+		$table,
+		[
+			'file_path'      => $new_file,
+			'thumbnail_path' => $new_thumb,
+		],
+		[ 'id' => $row->id ]
+	);
+				}
+			}
+		}
+
+		update_option( 'pvr_media_paths_relative_migrated', 'yes' );
+	}
+
+	public static function run() {
+		self::install();
+	}
+
+	private static function create_tables() {
+		global $wpdb;
+		$charset = $wpdb->get_charset_collate();
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+		dbDelta( "CREATE TABLE $wpdb->pvr_review_meta (
+            id bigint(20) NOT NULL AUTO_INCREMENT,
+            comment_id bigint(20) NOT NULL,
+            is_verified_buyer tinyint(1) DEFAULT 0,
+            helpful_yes int(11) DEFAULT 0,
+            helpful_no int(11) DEFAULT 0,
+            source varchar(20) DEFAULT 'organic',
+            avatar_url varchar(512) DEFAULT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY comment_id (comment_id)
+        ) $charset;" );
+
+		dbDelta( "CREATE TABLE $wpdb->pvr_media (
+            id bigint(20) NOT NULL AUTO_INCREMENT,
+            comment_id bigint(20) NOT NULL,
+            type enum('photo','video') NOT NULL,
+            file_path varchar(500) NOT NULL,
+            thumbnail_path varchar(500) DEFAULT NULL,
+            file_size int(11) DEFAULT 0,
+            compressed tinyint(1) DEFAULT 0,
+            sort_order tinyint(3) DEFAULT 0,
+            created_at datetime DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (id),
+            KEY idx_comment (comment_id)
+        ) $charset;" );
+
+		dbDelta( "CREATE TABLE $wpdb->pvr_votes (
+            id bigint(20) NOT NULL AUTO_INCREMENT,
+            comment_id bigint(20) NOT NULL,
+            user_id bigint(20) DEFAULT NULL,
+            ip_hash varchar(64) DEFAULT NULL,
+            vote varchar(10) NOT NULL,
+            created_at datetime DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (id),
+            UNIQUE KEY idx_vote_user (comment_id, user_id),
+            UNIQUE KEY idx_vote_ip (comment_id, ip_hash)
+        ) $charset;" );
+
+		dbDelta( "CREATE TABLE $wpdb->pvr_replies (
+            id bigint(20) NOT NULL AUTO_INCREMENT,
+            comment_id bigint(20) NOT NULL,
+            parent_reply_id bigint(20) DEFAULT NULL,
+            user_id bigint(20) DEFAULT NULL,
+            is_store_owner tinyint(1) DEFAULT 0,
+            author_name varchar(100) NOT NULL,
+            author_email varchar(100) DEFAULT NULL,
+            content text NOT NULL,
+            status varchar(20) DEFAULT 'approved',
+            created_at datetime DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (id),
+            KEY idx_comment (comment_id),
+            KEY idx_parent (parent_reply_id)
+        ) $charset;" );
+
+		dbDelta( "CREATE TABLE $wpdb->pvr_email_queue (
+            id bigint(20) NOT NULL AUTO_INCREMENT,
+            order_id bigint(20) NOT NULL,
+            customer_email varchar(100) NOT NULL,
+            scheduled_at datetime NOT NULL,
+            sent_at datetime DEFAULT NULL,
+            failed_at datetime DEFAULT NULL,
+            retry_count tinyint(3) DEFAULT 0,
+            reminder_number tinyint(3) DEFAULT 1,
+            status varchar(20) DEFAULT 'pending',
+            PRIMARY KEY (id),
+            KEY idx_status (status, scheduled_at),
+            KEY idx_order (order_id)
+	) $charset;" );
+	}
+
+	public static function migrate_v102() {
+		global $wpdb;
+
+	$table = $wpdb->pvr_review_meta;
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Schema migration queries.
+	$col   = $wpdb->get_var( "SHOW COLUMNS FROM {$table} LIKE 'avatar_url'" );
+	if ( ! $col ) {
+		$wpdb->query( "ALTER TABLE {$table} ADD COLUMN avatar_url VARCHAR(512) DEFAULT NULL" );
+	}
+	// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange
+	}
+
+	/**
+	 * Get all default option values.
+	 *
+	 * @return array
+	 */
+	public static function get_defaults(): array {
+		return self::build_defaults( false );
+	}
+
+	public static function get_free_defaults(): array {
+		return self::build_defaults( false );
+	}
+
+	private static function set_default_options() {
+		$defaults = self::build_defaults( true );
+
+		foreach ( $defaults as $key => $value ) {
+			if ( false === get_option( $key ) ) {
+				update_option( $key, $value );
+			}
+		}
+	}
+
+	private static function build_defaults( $include_pro = true ) {
+		$defaults = [
+			'pvr_max_photos'                 => 5,
+			'pvr_max_videos'                 => 3,
+			'pvr_max_photo_size_mb'          => 8,
+			'pvr_min_photo_size_mb'          => 0.1,
+			'pvr_max_video_size_mb'          => 50,
+			'pvr_min_video_size_mb'          => 0.1,
+			'pvr_min_video_duration_sec'     => 3,
+			'pvr_max_video_duration_sec'     => 120,
+			'pvr_max_avatar_size_mb'         => 5,
+			'pvr_avatar_target_size_px'      => 500,
+			'pvr_thumb_max_width'            => 100,
+			'pvr_thumb_max_height'           => 100,
+			'pvr_large_thumb_max_width'      => 400,
+			'pvr_large_thumb_max_height'     => 400,
+			'pvr_thumb_compress_quality'     => 100,
+			'pvr_large_thumb_compress_quality' => 100,
+			'pvr_popup_max_width'            => 1920,
+			'pvr_popup_max_height'           => 1080,
+			'pvr_popup_compress_quality'     => 90,
+			'pvr_image_target_resolution'    => '1920x1080',
+			'pvr_image_compress_quality'     => 85,
+			'pvr_video_target_resolution'    => '1280x720',
+			'pvr_video_max_fps'              => 30,
+			'pvr_video_bitrate_kbps'         => 5000,
+			'pvr_video_compress_above_mb'    => 50,
+			'pvr_watermark_image_url'        => '',
+			'pvr_watermark_position'         => '',
+			'pvr_watermark_width_percent'    => 20,
+			'pvr_allowed_photo_types'        => 'jpg,jpeg,png,webp',
+			'pvr_allowed_video_types'        => 'mp4,webm,mov',
+			'pvr_thumbnails_config_version'  => 0,
+			'pvr_require_purchase'           => 'no',
+			'pvr_one_review_per_user'        => 'yes',
+			'pvr_auto_approve_mode'          => 'none',
+			'pvr_auto_approve_all'           => 'no',
+			'pvr_auto_approve_registered'    => 'yes',
+			'pvr_reply_status_default'       => 'hold',
+			'pvr_notify_admin_new_review'    => 'yes',
+			'pvr_notify_author_received'     => 'yes',
+			'pvr_notify_author_on_reply'     => 'yes',
+			'pvr_admin_email'                => get_option( 'admin_email' ),
+			'pvr_email_from_name'            => get_bloginfo( 'name' ),
+			'pvr_email_from_address'         => get_option( 'admin_email' ),
+			'pvr_email_subject_confirmation' => '',
+			'pvr_email_logo'                 => '',
+			'pvr_email_store_name'           => '',
+			'pvr_email_store_phone'          => '',
+			'pvr_email_store_email'          => '',
+			'pvr_privacy_policy_url'         => '',
+			'pvr_honeypot_enabled'           => 'yes',
+			'pvr_captcha_enabled'            => 'no',
+			'pvr_recaptcha_site_key'         => '',
+			'pvr_recaptcha_secret_key'       => '',
+			'pvr_recaptcha_threshold'        => '0.5',
+			'pvr_can_review'                 => 'all',
+			'pvr_can_reply'                  => 'all',
+			'pvr_can_vote'                   => 'all',
+			'pvrev_show_pros_cons'             => 'yes',
+			'pvr_show_phone'                 => 'no',
+			'pvr_show_city'                  => 'no',
+			'pvr_min_name_len'               => 3,
+			'pvr_max_name_len'               => 64,
+			'pvr_min_review_len'             => 10,
+			'pvr_max_review_len'             => 5000,
+			'pvr_min_reply_len'              => 10,
+			'pvr_max_reply_len'              => 2000,
+			'pvr_max_pros_cons_len'          => 500,
+			'pvr_ip_limit_reviews_day'       => 10,
+			'pvr_user_limit_reviews_day'     => 20,
+			'pvr_ip_limit_media_count_day'   => 12,
+			'pvr_ip_limit_media_weight_day'  => 1500,
+			'pvr_max_video_thumbnail_size_mb' => 5,
+		];
+
+		if ( $include_pro ) {
+			return apply_filters( 'pvrev_installer_defaults', $defaults );
+		}
+
+		return $defaults;
+	}
+}
