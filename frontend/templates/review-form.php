@@ -16,7 +16,7 @@ $max_videos    = max( 0, absint( get_option( 'pvr_max_videos', 3 ) ) );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
 $max_photo_mb  = max( 1, (float) get_option( 'pvr_max_photo_size_mb', 8 ) );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
-$max_video_mb  = max( 0.01, (float) get_option( 'pvr_max_video_size_mb', 50 ) );
+$max_video_mb  = max( 0.01, (float) get_option( 'pvr_max_video_size_mb', 500 ) );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
 $max_photo_mb_label = rtrim( rtrim( number_format_i18n( $max_photo_mb, 0 ), '0' ), '.' );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.

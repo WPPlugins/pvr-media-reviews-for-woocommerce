@@ -189,7 +189,7 @@ class PVREV_Installer {
 			'pvr_max_videos'                 => 3,
 			'pvr_max_photo_size_mb'          => 8,
 			'pvr_min_photo_size_mb'          => 0.1,
-			'pvr_max_video_size_mb'          => 50,
+			'pvr_max_video_size_mb'          => 500,
 			'pvr_min_video_size_mb'          => 0.1,
 			'pvr_min_video_duration_sec'     => 3,
 			'pvr_max_video_duration_sec'     => 120,

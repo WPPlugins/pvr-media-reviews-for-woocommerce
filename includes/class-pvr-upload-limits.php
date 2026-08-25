@@ -698,7 +698,7 @@ class PVREV_Upload_Limits {
      * @return array<string, string> Directive => recommended value.
      */
     public static function get_recommended_values(): array {
-        $max_video_mb = max( 50, (int) get_option( 'pvr_max_video_size_mb', 50 ) );
+        $max_video_mb = max( 500, (int) get_option( 'pvr_max_video_size_mb', 500 ) );
 
         return [
             'upload_max_filesize'  => '500M',
@@ -716,7 +716,7 @@ class PVREV_Upload_Limits {
      */
     public static function get_limits_meta(): array {
         $recommended = self::get_recommended_values();
-        $max_video_mb = max( 50, (int) get_option( 'pvr_max_video_size_mb', 50 ) );
+        $max_video_mb = max( 500, (int) get_option( 'pvr_max_video_size_mb', 500 ) );
 
         return [
             [

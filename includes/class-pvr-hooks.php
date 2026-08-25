@@ -47,7 +47,7 @@ class PVREV_Hooks {
         $current = get_option( 'pvr_video_compress_above_mb', null );
 
         if ( false === $current || null === $current || '' === $current ) {
-            $legacy = get_option( 'pvr_max_video_size_no_compress_mb', get_option( 'pvr_max_video_size_mb', 50 ) );
+            $legacy = get_option( 'pvr_max_video_size_no_compress_mb', get_option( 'pvr_max_video_size_mb', 500 ) );
             $legacy = max( 0.01, (float) $legacy );
             update_option( 'pvr_video_compress_above_mb', $legacy );
 
@@ -704,7 +704,7 @@ class PVREV_Hooks {
             'watermark_image_url'       => esc_url_raw( (string) get_option( 'pvr_watermark_image_url', '' ) ),
             'watermark_position'        => sanitize_key( (string) get_option( 'pvr_watermark_position', '' ) ),
             'watermark_width_percent'   => max( 1, min( 100, absint( get_option( 'pvr_watermark_width_percent', 20 ) ) ) ),
-            'max_video_mb'    => max( 0.01, (float) get_option( 'pvr_max_video_size_mb', 50 ) ),
+            'max_video_mb'    => max( 0.01, (float) get_option( 'pvr_max_video_size_mb', 500 ) ),
             'min_video_mb'    => max( 0, (float) get_option( 'pvr_min_video_size_mb', 0.1 ) ),
             'server_max_upload_mb' => round( wp_max_upload_size() / ( 1024 * 1024 ), 1 ),
             'min_video_duration_sec' => max( 0, absint( get_option( 'pvr_min_video_duration_sec', 3 ) ) ),
