@@ -257,6 +257,7 @@ class PVREV_Installer {
 			'pvr_ip_limit_media_count_day'   => 12,
 			'pvr_ip_limit_media_weight_day'  => 1500,
 			'pvr_max_video_thumbnail_size_mb' => 5,
+			'pvr_default_admin_name'          => 'Manager',
 		];
 
 		if ( $include_pro ) {

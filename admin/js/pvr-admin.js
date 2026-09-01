@@ -1379,7 +1379,7 @@
 				if (fields.pros) fields.pros.value = review.pros || '';
 				if (fields.cons) fields.cons.value = review.cons || '';
 				if (fields.date) fields.date.value = review.comment_date || '';
-				if (fields.ownerName) fields.ownerName.value = review.owner_reply_name || (PVREV_Admin.i18n.manager || 'Manager');
+				if (fields.ownerName) fields.ownerName.value = review.owner_reply_name || (PVREV_Admin.default_admin_name || PVREV_Admin.i18n.manager || 'Manager');
 				
 				const replyContent = (review.store_owner_reply && review.store_owner_reply.content) ? review.store_owner_reply.content : '';
 				setWpEditorContent('pvreditorreply', replyContent);
@@ -2733,7 +2733,7 @@
 				tbody.innerHTML = items.map(function(reply) {
 					var statusClass = reply.status === 'approved' ? 'approved' : 'pending';
 					var statusLabel = reply.status === 'approved' ? t('pvr_reply_approved', 'Approved') : t('pvr_reply_pending', 'Pending');
-					var ownerBadge = reply.is_store_owner ? '<span class="pvr-badge pvr-badge--owner">' + t('pvr_store_owner', 'Support Team') + '</span>' : '';
+					var ownerBadge = reply.is_store_owner ? '<span class="pvr-badge pvr-badge--owner">' + t('pvr_store_owner', PVREV_Admin.default_admin_name || 'Support Team') + '</span>' : '';
 					var editUrl = 'admin.php?page=pvr-replies&action=edit&reply_id=' + reply.id;
 
 					return '<tr data-reply-id="' + reply.id + '">' +

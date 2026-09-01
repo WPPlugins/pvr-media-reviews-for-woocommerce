@@ -1029,5 +1029,7 @@
   "Create a dedicated store-wide review page where shoppers can browse and filter all product reviews by category, rating, and media.": "Создайте отдельную страницу отзывов всего магазина, где покупатели могут фильтровать отзывы по категориям, оценке и медиа.",
   "Dynamic SEO Category Hubs": "Динамические SEO-хабы категорий",
   "Auto-generate unique SEO titles and meta descriptions for every category filter to capture organic search traffic.": "Автоматически генерируйте уникальные SEO-заголовки и мета-описания для каждого фильтра категорий для привлечения органического поиска.",
-  "These PHP settings control the maximum file upload sizes on your server. Because PVR compresses videos in the customer's browser before upload, the plugin functions smoothly even with standard hosting limits.": "Эти настройки PHP управляют лимитами загрузки на вашем сервере. Благодаря тому, что PVR сжимает видео прямо в браузере покупателя перед отправкой, плагин стабильно работает даже на стандартных лимитах хостинга."
+  "These PHP settings control the maximum file upload sizes on your server. Because PVR compresses videos in the customer's browser before upload, the plugin functions smoothly even with standard hosting limits.": "Эти настройки PHP управляют лимитами загрузки на вашем сервере. Благодаря тому, что PVR сжимает видео прямо в браузере покупателя перед отправкой, плагин стабильно работает даже на стандартных лимитах хостинга.",
+  "Default Admin Name": "Имя администратора по умолчанию",
+  "Name displayed when editing or replying to reviews as admin": "Имя, отображаемое при редактировании или ответе на отзывы от имени администратора"
 }

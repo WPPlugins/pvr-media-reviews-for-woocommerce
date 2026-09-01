@@ -159,10 +159,7 @@ class PVREV_Settings {
                         </div>
                     </div>
                     <div class="pvr-upgrade-actions" style="display: flex; align-items: center; gap: 10px;">
-                        <a href="<?php echo esc_url( admin_url( 'admin.php?page=pvr-settings&tab=license' ) ); ?>" class="pvr-btn pvr-btn-primary" style="padding: 10px 20px; font-weight: 600;">
-                            <?php esc_html_e( 'Activate License', 'pvr-media-reviews-for-woocommerce' ); ?>
-                        </a>
-                        <a href="https://pv-reviews.site/?utm_source=pvr_plugin&utm_medium=pro_tab_banner&utm_campaign=upgrade_pro" target="_blank" rel="noopener noreferrer" class="pvr-btn" style="padding: 10px 16px; background: #ffffff; border: 1px solid #cbd5e1; color: #334155;">
+                        <a href="https://pv-reviews.site/?utm_source=pvr_plugin&utm_medium=pro_tab_banner&utm_campaign=upgrade_pro" target="_blank" rel="noopener noreferrer" class="pvr-btn pvr-btn-primary" style="padding: 10px 20px; font-weight: 600;">
                             <?php esc_html_e( 'Get Pro ($39) ↗', 'pvr-media-reviews-for-woocommerce' ); ?>
                         </a>
                     </div>
@@ -799,6 +796,9 @@ class PVREV_Settings {
      */
     private static function get_option_schema(): array {
         return [
+            'pvr_default_admin_name'            => 'text',
+            'pvr_auto_approve_mode'             => 'enum_approve_mode',
+
             'pvr_can_review'                    => 'enum_access',
             'pvr_can_reply'                     => 'enum_access',
             'pvr_can_vote'                      => 'enum_access',
@@ -897,16 +897,16 @@ class PVREV_Settings {
     private static function get_options_for_tab( string $active_tab ): array {
         $tab_map = [
             'general' => [
+                'pvr_default_admin_name',
+                'pvr_auto_approve_mode',
+                'pvr_one_review_per_user',
                 'pvr_can_review',
                 'pvr_can_reply',
                 'pvr_can_vote',
                 'pvrev_show_pros_cons',
                 'pvr_show_phone',
                 'pvr_show_city',
-                'pvr_auto_approve_all',
-                'pvr_auto_approve_registered',
                 'pvr_require_purchase',
-                'pvr_one_review_per_user',
                 'pvr_reply_status_default',
                 'pvr_privacy_policy_url',
             ],
@@ -1041,6 +1041,10 @@ class PVREV_Settings {
                 $value = sanitize_key( (string) $raw );
                 update_option( $option_name, in_array( $value, [ 'approved', 'pending' ], true ) ? $value : 'approved' );
                 break;
+            case 'enum_approve_mode':
+                $value = sanitize_key( (string) $raw );
+                update_option( $option_name, in_array( $value, [ 'none', 'buyers', 'registered', 'all' ], true ) ? $value : 'none' );
+                break;
             case 'enum_watermark_position':
                 $value = sanitize_key( (string) $raw );
                 update_option( $option_name, in_array( $value, [ '', 'top-left', 'top-right', 'bottom-left', 'bottom-right', 'center' ], true ) ? $value : '' );
@@ -1133,7 +1137,7 @@ class PVREV_Settings {
             <div class="pvr-row">
                 <div class="pvr-row-label"><?php esc_html_e( 'Pros & Cons', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                 <label class="pvr-toggle">
-                    <input type="checkbox" name="pvr_show_pros_cons" value="yes" <?php checked( 'yes', get_option( 'pvrev_show_pros_cons', 'yes' ) ); ?>>
+                    <input type="checkbox" name="pvrev_show_pros_cons" value="yes" <?php checked( 'yes', get_option( 'pvrev_show_pros_cons', 'yes' ) ); ?>>
                     <span class="pvr-toggle-slider"></span>
                 </label>
             </div>
@@ -1152,6 +1156,14 @@ class PVREV_Settings {
                     <input type="checkbox" name="pvr_show_city" value="yes" <?php checked( 'yes', get_option( 'pvr_show_city', 'no' ) ); ?>>
                     <span class="pvr-toggle-slider"></span>
                 </label>
+            </div>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Default Admin Name', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Name displayed when editing or replying to reviews as admin', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <input type="text" name="pvr_default_admin_name" value="<?php echo esc_attr( get_option( 'pvr_default_admin_name', 'Manager' ) ); ?>" placeholder="<?php esc_attr_e( 'Manager', 'pvr-media-reviews-for-woocommerce' ); ?>">
             </div>
 
             <div class="pvr-row">

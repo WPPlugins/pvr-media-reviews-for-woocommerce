@@ -788,7 +788,7 @@ class PVREV_Hooks {
                 'limit_daily_user'         => __( 'Daily review limit reached for your account', 'pvr-media-reviews-for-woocommerce' ),
                 'limit_daily_media'        => __( 'Daily media upload limit reached for your IP', 'pvr-media-reviews-for-woocommerce' ),
                 'limit_daily_weight'       => __( 'Daily media weight limit reached for your IP', 'pvr-media-reviews-for-woocommerce' ),                'reply_you'                => __( 'You', 'pvr-media-reviews-for-woocommerce' ),
-                'reply_owner'              => __( 'Support Team', 'pvr-media-reviews-for-woocommerce' ),
+                'reply_owner'              => get_option( 'pvr_default_admin_name', 'Support Team' ),
                 'reply_just_now'           => __( 'Just now', 'pvr-media-reviews-for-woocommerce' ),
                 'reply_open'               => __( 'Reply', 'pvr-media-reviews-for-woocommerce' ),
                 'reply_cancel'             => __( 'Cancel', 'pvr-media-reviews-for-woocommerce' ),

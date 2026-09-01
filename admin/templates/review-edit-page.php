@@ -235,7 +235,7 @@ $comment_id = isset( $_GET['comment_id'] ) ? absint( wp_unslash( $_GET['comment_
 
 			<div class="pvr-editor-field-wrapper">
 				<label class="pvr-editor-inline-label" for="pvr-editor-owner-name"><?php echo esc_html__( 'Admin Name:', 'pvr-media-reviews-for-woocommerce' ); ?></label>
-				<input type="text" id="pvr-editor-owner-name" class="pvr-styled-input" value="<?php echo esc_attr( __( 'Manager', 'pvr-media-reviews-for-woocommerce' ) ); ?>">
+				<input type="text" id="pvr-editor-owner-name" class="pvr-styled-input" value="<?php echo esc_attr( get_option( 'pvr_default_admin_name', 'Manager' ) ); ?>">
 			</div>
 
 			<div class="pvr-editor-field-wrapper pvr-editor-content-wrapper">

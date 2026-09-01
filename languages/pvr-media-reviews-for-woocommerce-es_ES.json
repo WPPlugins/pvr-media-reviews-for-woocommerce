@@ -1015,5 +1015,7 @@
   "Used as the HTML <title> for the all-reviews page.": "Se utiliza como HTML <title> para la página de todas las reseñas.",
   "Breadcrumbs": "Migas de pan",
   "Filter by category": "Filtrar por categoría",
-  "Reviews pagination": "Paginación de reseñas"
+  "Reviews pagination": "Paginación de reseñas",
+  "Default Admin Name": "Nombre predeterminado del administrador",
+  "Name displayed when editing or replying to reviews as admin": "Nombre que se muestra al editar o responder reseñas como administrador"
 }

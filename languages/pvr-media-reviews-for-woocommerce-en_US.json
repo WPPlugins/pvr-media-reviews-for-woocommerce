@@ -1033,5 +1033,7 @@
   "Create a dedicated store-wide review page where shoppers can browse and filter all product reviews by category, rating, and media.": "Create a dedicated store-wide review page where shoppers can browse and filter all product reviews by category, rating, and media.",
   "Dynamic SEO Category Hubs": "Dynamic SEO Category Hubs",
   "Auto-generate unique SEO titles and meta descriptions for every category filter to capture organic search traffic.": "Auto-generate unique SEO titles and meta descriptions for every category filter to capture organic search traffic.",
-  "These PHP settings control the maximum file upload sizes on your server. Because PVR compresses videos in the customer's browser before upload, the plugin functions smoothly even with standard hosting limits.": "These PHP settings control the maximum file upload sizes on your server. Because PVR compresses videos in the customer's browser before upload, the plugin functions smoothly even with standard hosting limits."
+  "These PHP settings control the maximum file upload sizes on your server. Because PVR compresses videos in the customer's browser before upload, the plugin functions smoothly even with standard hosting limits.": "These PHP settings control the maximum file upload sizes on your server. Because PVR compresses videos in the customer's browser before upload, the plugin functions smoothly even with standard hosting limits.",
+  "Default Admin Name": "Default Admin Name",
+  "Name displayed when editing or replying to reviews as admin": "Name displayed when editing or replying to reviews as admin"
 }

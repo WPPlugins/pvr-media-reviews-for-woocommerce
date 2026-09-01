@@ -1015,5 +1015,7 @@
   "Used as the HTML <title> for the all-reviews page.": "Utilisé comme HTML <title> pour la page de tous les avis.",
   "Breadcrumbs": "Fil d'Ariane",
   "Filter by category": "Filtrer par catégorie",
-  "Reviews pagination": "Pagination des avis"
+  "Reviews pagination": "Pagination des avis",
+  "Default Admin Name": "Nom d'administrateur par défaut",
+  "Name displayed when editing or replying to reviews as admin": "Nom affiché lors de la modification ou de la réponse aux avis en tant qu'administrateur"
 }

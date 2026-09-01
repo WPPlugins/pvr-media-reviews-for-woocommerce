@@ -1015,5 +1015,7 @@
   "Used as the HTML <title> for the all-reviews page.": "Usado como HTML <title> para a página de todas as avaliações.",
   "Breadcrumbs": "Trilha de navegação",
   "Filter by category": "Filtrar por categoria",
-  "Reviews pagination": "Paginação de avaliações"
+  "Reviews pagination": "Paginação de avaliações",
+  "Default Admin Name": "Nome padrão do administrador",
+  "Name displayed when editing or replying to reviews as admin": "Nome exibido ao editar ou responder avaliações como administrador"
 }

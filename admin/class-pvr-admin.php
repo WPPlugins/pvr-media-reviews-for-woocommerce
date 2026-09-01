@@ -192,6 +192,7 @@ class PVREV_Admin {
 				'criteria_nonce' => wp_create_nonce( 'pvrev_criteria_action' ),
 				'edit_page_url' => admin_url( 'admin.php?page=pvr-reviews&action=edit' ),
 				'default_status' => $default_status,
+				'default_admin_name' => get_option( 'pvr_default_admin_name', 'Manager' ),
 				'i18n'     => [
 					'confirm_delete'     => __( 'Are you sure you want to delete this review?', 'pvr-media-reviews-for-woocommerce' ),
 					'loading'            => __( 'Loading...', 'pvr-media-reviews-for-woocommerce' ),
@@ -247,8 +248,9 @@ class PVREV_Admin {
 					'request_failed'    => __( 'Request failed. Please try again.', 'pvr-media-reviews-for-woocommerce' ),
 					'show_technical'    => __( 'Show Technical Info', 'pvr-media-reviews-for-woocommerce' ),
 					'hide_technical'    => __( 'Hide Technical Info', 'pvr-media-reviews-for-woocommerce' ),
-					'clear_cache_confirm' => __( 'Are you sure you want to clear the image cache? This will delete all generated thumbnails.', 'pvr-media-reviews-for-woocommerce' ),
-					'clearing'          => __( 'Clearing...', 'pvr-media-reviews-for-woocommerce' ),
+				'clear_cache_confirm' => __( 'Are you sure you want to clear the image cache? This will delete all generated thumbnails.', 'pvr-media-reviews-for-woocommerce' ),
+				'clearing'          => __( 'Clearing...', 'pvr-media-reviews-for-woocommerce' ),
+				'pvr_store_owner'   => get_option( 'pvr_default_admin_name', 'Manager' ),
 				],
 			]
 		);
@@ -781,12 +783,12 @@ class PVREV_Admin {
 				'notifications_enabled' => 'yes' === $notify_author ? 'yes' : 'no',
 				'status'            => '1' === (string) $comment->comment_approved ? 'approve' : 'hold',
 				'media'             => $media,
-				'store_owner_reply' => [
-					'id'      => $store_owner_reply ? (int) $store_owner_reply->id : 0,
-					'content' => $store_owner_reply ? (string) $store_owner_reply->content : '',
-					'author'  => $store_owner_reply ? (string) $store_owner_reply->comment_author : __( 'Support Team', 'pvr-media-reviews-for-woocommerce' ),
-				],
-				'owner_reply_name'  => $store_owner_reply ? (string) $store_owner_reply->comment_author : __( 'Support Team', 'pvr-media-reviews-for-woocommerce' ),
+			'store_owner_reply' => [
+				'id'      => $store_owner_reply ? (int) $store_owner_reply->id : 0,
+				'content' => $store_owner_reply ? (string) $store_owner_reply->content : '',
+				'author'  => $store_owner_reply ? (string) $store_owner_reply->comment_author : get_option( 'pvr_default_admin_name', 'Manager' ),
+			],
+			'owner_reply_name'  => $store_owner_reply ? (string) $store_owner_reply->comment_author : get_option( 'pvr_default_admin_name', 'Manager' ),
 			];
 
 			wp_send_json_success( $response );
@@ -840,7 +842,7 @@ class PVREV_Admin {
 			$pros         = isset( $_POST['pros'] ) ? sanitize_textarea_field( wp_unslash( $_POST['pros'] ) ) : '';
 			$cons         = isset( $_POST['cons'] ) ? sanitize_textarea_field( wp_unslash( $_POST['cons'] ) ) : '';
 			$comment_date = isset( $_POST['comment_date'] ) ? sanitize_text_field( wp_unslash( $_POST['comment_date'] ) ) : '';
-			$owner_reply_name = isset( $_POST['owner_reply_name'] ) ? sanitize_text_field( wp_unslash( $_POST['owner_reply_name'] ) ) : __( 'Manager', 'pvr-media-reviews-for-woocommerce' );
+			$owner_reply_name = isset( $_POST['owner_reply_name'] ) ? sanitize_text_field( wp_unslash( $_POST['owner_reply_name'] ) ) : get_option( 'pvr_default_admin_name', 'Manager' );
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Cast to (int) sanitizes the value.
 			$rating       = isset( $_POST['rating'] ) ? (int) wp_unslash( $_POST['rating'] ) : 0;
 			$helpful_yes  = isset( $_POST['helpful_yes'] ) ? absint( wp_unslash( $_POST['helpful_yes'] ) ) : 0;
@@ -1482,7 +1484,7 @@ class PVREV_Admin {
 		}
 
 		$current_user = wp_get_current_user();
-		$author_name  = ! empty( $owner_name ) ? sanitize_text_field( $owner_name ) : ( $current_user && isset( $current_user->display_name ) ? sanitize_text_field( $current_user->display_name ) : 'Support Team' );
+		$author_name  = ! empty( $owner_name ) ? sanitize_text_field( $owner_name ) : ( $current_user && isset( $current_user->display_name ) ? sanitize_text_field( $current_user->display_name ) : get_option( 'pvr_default_admin_name', 'Manager' ) );
 		$author_email = $current_user && isset( $current_user->user_email ) ? sanitize_email( $current_user->user_email ) : '';
 		$user_id      = get_current_user_id();
 
