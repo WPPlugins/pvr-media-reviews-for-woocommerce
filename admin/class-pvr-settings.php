@@ -760,8 +760,9 @@ class PVREV_Settings {
         }
 
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified via check_admin_referer in save().
-        if ( isset( $_POST['pvr_remove_watermark_image'] ) ) {
+        if ( isset( $_POST['pvr_remove_watermark_image'] ) && 'yes' === $_POST['pvr_remove_watermark_image'] ) {
             update_option( 'pvr_watermark_image_url', '' );
+            return;
         }
 
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified via check_admin_referer in save().
@@ -1234,8 +1235,10 @@ class PVREV_Settings {
      * @return void
      */
     public static function render_tab_media() {
-        $allowed_photo_types = get_option( 'pvr_allowed_photo_types', [ 'image/jpeg', 'image/png', 'image/webp', 'image/gif' ] );
-        $allowed_video_types = get_option( 'pvr_allowed_video_types', [ 'video/mp4', 'video/webm', 'video/quicktime' ] );
+        $raw_photo = get_option( 'pvr_allowed_photo_types', [ 'image/jpeg', 'image/png', 'image/webp', 'image/gif' ] );
+        $raw_video = get_option( 'pvr_allowed_video_types', [ 'video/mp4', 'video/webm', 'video/quicktime' ] );
+        $allowed_photo_types = is_array( $raw_photo ) ? $raw_photo : array_map( 'trim', explode( ',', (string) $raw_photo ) );
+        $allowed_video_types = is_array( $raw_video ) ? $raw_video : array_map( 'trim', explode( ',', (string) $raw_video ) );
         $image_resolution    = (string) get_option( 'pvr_image_target_resolution', '1920x1080' );
         $watermark_url       = (string) get_option( 'pvr_watermark_image_url', '' );
         $video_resolution    = (string) get_option( 'pvr_video_target_resolution', '1280x720' );
@@ -1307,11 +1310,21 @@ class PVREV_Settings {
                     </div>
 
                     <div class="pvr-row">
-                        <div class="pvr-row-label"><?php esc_html_e( 'Remove watermark', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                        <label class="pvr-toggle">
-                            <input type="checkbox" name="pvr_remove_watermark_image" value="yes">
-                            <span class="pvr-toggle-slider"></span>
-                        </label>
+                        <div class="pvr-row-label"><?php esc_html_e( 'Preview', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                        <div class="pvr-range">
+                            <img id="pvr-watermark-preview" src="<?php echo esc_url( '' !== $watermark_url ? $watermark_url : '' ); ?>" alt="" style="max-width:220px;max-height:120px;border:1px solid #dcdcde;padding:4px;<?php echo '' === $watermark_url ? 'display:none;' : ''; ?>">
+                        </div>
+                    </div>
+
+                    <div class="pvr-row">
+                        <div>
+                            <div class="pvr-row-label"><?php esc_html_e( 'Remove watermark', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                            <div class="pvr-row-desc"><?php esc_html_e( 'Clears the uploaded watermark image on save', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                        </div>
+                        <button type="button" class="pvr-btn pvr-btn-delete" onclick="document.getElementById('pvr-remove-watermark-hidden-1').value='yes'; this.closest('form').submit();">
+                            <?php esc_html_e( 'Remove', 'pvr-media-reviews-for-woocommerce' ); ?>
+                        </button>
+                        <input type="hidden" name="pvr_remove_watermark_image" id="pvr-remove-watermark-hidden-1" value="">
                     </div>
 
                     <div class="pvr-row">
@@ -1330,13 +1343,6 @@ class PVREV_Settings {
                         <div class="pvr-row-label"><?php esc_html_e( 'Width (%)', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                         <div class="pvr-range">
                             <input type="number" class="pvr-input-single" name="pvr_watermark_width_percent" value="<?php echo esc_attr( get_option( 'pvr_watermark_width_percent', 20 ) ); ?>" min="0">
-                        </div>
-                    </div>
-
-                    <div class="pvr-row">
-                        <div class="pvr-row-label"><?php esc_html_e( 'Preview', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                        <div class="pvr-range">
-                            <img id="pvr-watermark-preview" src="<?php echo esc_url( '' !== $watermark_url ? $watermark_url : '' ); ?>" alt="" style="max-width:220px;max-height:120px;border:1px solid #dcdcde;padding:4px;<?php echo '' === $watermark_url ? 'display:none;' : ''; ?>">
                         </div>
                     </div>
                 </div>
@@ -1526,8 +1532,10 @@ class PVREV_Settings {
      * @return void
      */
     public static function render_tab_security() {
-        $allowed_photo_types = get_option( 'pvr_allowed_photo_types', [ 'image/jpeg', 'image/png', 'image/webp', 'image/gif' ] );
-        $allowed_video_types = get_option( 'pvr_allowed_video_types', [ 'video/mp4', 'video/webm', 'video/quicktime' ] );
+        $raw_photo = get_option( 'pvr_allowed_photo_types', [ 'image/jpeg', 'image/png', 'image/webp', 'image/gif' ] );
+        $raw_video = get_option( 'pvr_allowed_video_types', [ 'video/mp4', 'video/webm', 'video/quicktime' ] );
+        $allowed_photo_types = is_array( $raw_photo ) ? $raw_photo : array_map( 'trim', explode( ',', (string) $raw_photo ) );
+        $allowed_video_types = is_array( $raw_video ) ? $raw_video : array_map( 'trim', explode( ',', (string) $raw_video ) );
         ?>
         <p class="pvr-section-label"><?php esc_html_e( 'Security', 'pvr-media-reviews-for-woocommerce' ); ?></p>
 
@@ -1535,28 +1543,40 @@ class PVREV_Settings {
             <p class="pvr-card-title"><?php esc_html_e( 'IP Rate-limiting', 'pvr-media-reviews-for-woocommerce' ); ?></p>
 
             <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Reviews / Day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Reviews from IP / Day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Maximum number of reviews one visitor can submit per day (by IP address)', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
                 <div class="pvr-range">
                     <input type="number" class="pvr-input-single" name="pvr_ip_limit_reviews_day" value="<?php echo esc_attr( get_option( 'pvr_ip_limit_reviews_day', 10 ) ); ?>" min="0">
                 </div>
             </div>
 
             <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Users / Day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Reviews from User / Day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Maximum number of reviews one registered user account can submit per day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
                 <div class="pvr-range">
                     <input type="number" class="pvr-input-single" name="pvr_user_limit_reviews_day" value="<?php echo esc_attr( get_option( 'pvr_user_limit_reviews_day', 20 ) ); ?>" min="0">
                 </div>
             </div>
 
             <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Media Files / Day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Media Files / Day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Maximum number of photo and video files one visitor can upload per day (by IP address)', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
                 <div class="pvr-range">
                     <input type="number" class="pvr-input-single" name="pvr_ip_limit_media_count_day" value="<?php echo esc_attr( get_option( 'pvr_ip_limit_media_count_day', 12 ) ); ?>" min="0">
                 </div>
             </div>
 
             <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Media Weight (MB) / Day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Media Weight (MB) / Day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Maximum total size of all media files one visitor can upload per day (by IP address)', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
                 <div class="pvr-range">
                     <input type="number" step="0.1" class="pvr-input-single" name="pvr_ip_limit_media_weight_day" value="<?php echo esc_attr( get_option( 'pvr_ip_limit_media_weight_day', 1500 ) ); ?>" min="0">
                 </div>
@@ -1567,7 +1587,10 @@ class PVREV_Settings {
             <p class="pvr-card-title"><?php esc_html_e( 'Bot protection', 'pvr-media-reviews-for-woocommerce' ); ?></p>
 
             <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Enable hidden field protection', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Enable hidden field protection', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Adds an invisible honeypot field that bots fill automatically, blocking spam submissions', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
                 <label class="pvr-toggle">
                     <input type="checkbox" name="pvr_honeypot_enabled" value="yes" <?php checked( 'yes', get_option( 'pvr_honeypot_enabled', 'yes' ) ); ?>>
                     <span class="pvr-toggle-slider"></span>
@@ -1575,7 +1598,10 @@ class PVREV_Settings {
             </div>
 
             <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Enable', 'pvr-media-reviews-for-woocommerce' ); ?> reCAPTCHA v3</div>
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Enable', 'pvr-media-reviews-for-woocommerce' ); ?> reCAPTCHA v3</div>
+                    <div class="pvr-row-desc"><?php printf( esc_html__( 'Google reCAPTCHA v3 scores visitors to block bots. Get your keys at %sGoogle reCAPTCHA Admin%s', 'pvr-media-reviews-for-woocommerce' ), '<a href="https://www.google.com/recaptcha/admin" target="_blank" rel="noopener noreferrer">', '</a>' ); ?></div>
+                </div>
                 <label class="pvr-toggle">
                     <input type="checkbox" name="pvr_captcha_enabled" value="yes" <?php checked( 'yes', get_option( 'pvr_captcha_enabled', 'no' ) ); ?>>
                     <span class="pvr-toggle-slider"></span>
@@ -1593,7 +1619,10 @@ class PVREV_Settings {
             </div>
 
             <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Threshold', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Threshold', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Minimum score (0.0 – 1.0) to allow submission. Lower values block more visitors. Default: 0.5', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
                 <div class="pvr-range">
                     <input type="number" step="0.1" class="pvr-input-single" name="pvr_recaptcha_threshold" value="<?php echo esc_attr( get_option( 'pvr_recaptcha_threshold', 0.5 ) ); ?>" min="0" max="1">
                 </div>
@@ -1611,199 +1640,6 @@ class PVREV_Settings {
             <div class="pvr-row">
                 <div class="pvr-row-label"><?php esc_html_e( 'Allowed video MIME types', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                 <input type="text" id="pvr_allowed_video_types" name="pvr_allowed_video_types" value="<?php echo esc_attr( implode( ', ', is_array( $allowed_video_types ) ? $allowed_video_types : [] ) ); ?>">
-            </div>
-        </div>
-        <?php
-    }
-
-    /**
-     * Render Image Settings tab.
-     *
-     * @return void
-     */
-    public static function render_tab_images() {
-        $image_resolution = (string) get_option( 'pvr_image_target_resolution', '1920x1080' );
-        $watermark_url    = (string) get_option( 'pvr_watermark_image_url', '' );
-
-        ?>
-        <p class="pvr-section-label"><?php esc_html_e( 'Image Settings', 'pvr-media-reviews-for-woocommerce' ); ?></p>
-
-        <div class="pvr-card">
-            <p class="pvr-card-title"><?php esc_html_e( 'Compression', 'pvr-media-reviews-for-woocommerce' ); ?></p>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Resolution', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <select name="pvr_image_target_resolution">
-                    <option value="1280x720" <?php selected( '1280x720', $image_resolution ); ?>>HD (1280 x 720)</option>
-                    <option value="1920x1080" <?php selected( '1920x1080', $image_resolution ); ?>>Full HD (1920 x 1080)</option>
-                    <option value="2560x1440" <?php selected( '2560x1440', $image_resolution ); ?>>QHD (2560 x 1440)</option>
-                    <option value="3840x2160" <?php selected( '3840x2160', $image_resolution ); ?>>4K UHD (3840 x 2160)</option>
-                </select>
-            </div>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Quality', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <div class="pvr-range">
-                    <input type="range" min="40" max="100" step="1" class="pvr-range-with-output" data-output-id="pvr-image-quality-output" name="pvr_image_compress_quality" value="<?php echo esc_attr( get_option( 'pvr_image_compress_quality', 85 ) ); ?>">
-                    <span class="pvr-range-unit"><strong><span id="pvr-image-quality-output"><?php echo esc_html( get_option( 'pvr_image_compress_quality', 85 ) ); ?></span>%</strong></span>
-                </div>
-            </div>
-        </div>
-
-        <div class="pvr-card">
-            <p class="pvr-card-title"><?php esc_html_e( 'Thumbnail Sizes (px)', 'pvr-media-reviews-for-woocommerce' ); ?></p>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Grid', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <div class="pvr-range">
-                    <input type="number" name="pvr_thumb_max_width" value="<?php echo esc_attr( get_option( 'pvr_thumb_max_width', 100 ) ); ?>" min="0">
-                    <span class="pvr-range-sep">x</span>
-                    <input type="number" name="pvr_thumb_max_height" value="<?php echo esc_attr( get_option( 'pvr_thumb_max_height', 100 ) ); ?>" min="0">
-                </div>
-            </div>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Modal Preview', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <div class="pvr-range">
-                    <input type="number" name="pvr_large_thumb_max_width" value="<?php echo esc_attr( get_option( 'pvr_large_thumb_max_width', 400 ) ); ?>" min="0">
-                    <span class="pvr-range-sep">x</span>
-                    <input type="number" name="pvr_large_thumb_max_height" value="<?php echo esc_attr( get_option( 'pvr_large_thumb_max_height', 400 ) ); ?>" min="0">
-                </div>
-            </div>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Lightbox Max', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <div class="pvr-range">
-                    <input type="number" name="pvr_popup_max_width" value="<?php echo esc_attr( get_option( 'pvr_popup_max_width', 1920 ) ); ?>" min="0">
-                    <span class="pvr-range-sep">x</span>
-                    <input type="number" name="pvr_popup_max_height" value="<?php echo esc_attr( get_option( 'pvr_popup_max_height', 1080 ) ); ?>" min="0">
-                </div>
-            </div>
-        </div>
-
-        <div class="pvr-card">
-            <p class="pvr-card-title"><?php esc_html_e( 'JPEG quality presets', 'pvr-media-reviews-for-woocommerce' ); ?></p>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Thumb', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <div class="pvr-range">
-                    <input type="range" min="40" max="100" step="1" class="pvr-range-with-output" data-output-id="pvr-thumb-quality-output" name="pvr_thumb_compress_quality" value="<?php echo esc_attr( get_option( 'pvr_thumb_compress_quality', 100 ) ); ?>">
-                    <span class="pvr-range-unit"><strong><span id="pvr-thumb-quality-output"><?php echo esc_html( get_option( 'pvr_thumb_compress_quality', 100 ) ); ?></span>%</strong></span>
-                </div>
-            </div>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Large thumb', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <div class="pvr-range">
-                    <input type="range" min="40" max="100" step="1" class="pvr-range-with-output" data-output-id="pvr-large-quality-output" name="pvr_large_thumb_compress_quality" value="<?php echo esc_attr( get_option( 'pvr_large_thumb_compress_quality', 100 ) ); ?>">
-                    <span class="pvr-range-unit"><strong><span id="pvr-large-quality-output"><?php echo esc_html( get_option( 'pvr_large_thumb_compress_quality', 100 ) ); ?></span>%</strong></span>
-                </div>
-            </div>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Popup', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <div class="pvr-range">
-                    <input type="range" min="40" max="100" step="1" class="pvr-range-with-output" data-output-id="pvr-popup-quality-output" name="pvr_popup_compress_quality" value="<?php echo esc_attr( get_option( 'pvr_popup_compress_quality', 90 ) ); ?>">
-                    <span class="pvr-range-unit"><strong><span id="pvr-popup-quality-output"><?php echo esc_html( get_option( 'pvr_popup_compress_quality', 90 ) ); ?></span>%</strong></span>
-                </div>
-            </div>
-        </div>
-
-        <div class="pvr-card">
-            <p class="pvr-card-title"><?php esc_html_e( 'Watermark', 'pvr-media-reviews-for-woocommerce' ); ?></p>
-
-            <div class="pvr-row">
-                <div>
-                    <div class="pvr-row-label"><?php esc_html_e( 'Image', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                    <div class="pvr-row-desc"><?php esc_html_e( 'Select an image from your device.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                </div>
-                <input type="file" id="pvr_watermark_image_file" name="pvr_watermark_image_file" accept="image/*">
-            </div>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Remove current watermark image', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <label class="pvr-toggle">
-                    <input type="checkbox" name="pvr_remove_watermark_image" value="yes">
-                    <span class="pvr-toggle-slider"></span>
-                </label>
-            </div>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Position', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <select name="pvr_watermark_position">
-                    <option value="" <?php selected( get_option( 'pvr_watermark_position', '' ), '' ); ?>><?php esc_html_e( 'Disabled', 'pvr-media-reviews-for-woocommerce' ); ?></option>
-                    <option value="top-left" <?php selected( get_option( 'pvr_watermark_position', '' ), 'top-left' ); ?>><?php esc_html_e( 'Top left', 'pvr-media-reviews-for-woocommerce' ); ?></option>
-                    <option value="top-right" <?php selected( get_option( 'pvr_watermark_position', '' ), 'top-right' ); ?>><?php esc_html_e( 'Top right', 'pvr-media-reviews-for-woocommerce' ); ?></option>
-                    <option value="bottom-left" <?php selected( get_option( 'pvr_watermark_position', '' ), 'bottom-left' ); ?>><?php esc_html_e( 'Bottom left', 'pvr-media-reviews-for-woocommerce' ); ?></option>
-                    <option value="bottom-right" <?php selected( get_option( 'pvr_watermark_position', '' ), 'bottom-right' ); ?>><?php esc_html_e( 'Bottom right', 'pvr-media-reviews-for-woocommerce' ); ?></option>
-                    <option value="center" <?php selected( get_option( 'pvr_watermark_position', '' ), 'center' ); ?>><?php esc_html_e( 'Center', 'pvr-media-reviews-for-woocommerce' ); ?></option>
-                </select>
-            </div>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Width (%)', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <div class="pvr-range">
-                    <input type="number" class="pvr-input-single" name="pvr_watermark_width_percent" value="<?php echo esc_attr( get_option( 'pvr_watermark_width_percent', 20 ) ); ?>" min="0">
-                </div>
-            </div>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Current watermark', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <div class="pvr-range">
-                    <img id="pvr-watermark-preview" src="<?php echo esc_url( '' !== $watermark_url ? $watermark_url : '' ); ?>" alt="" style="max-width:220px;max-height:120px;border:1px solid #dcdcde;padding:4px;<?php echo '' === $watermark_url ? 'display:none;' : ''; ?>">
-                </div>
-            </div>
-        </div>
-        <?php
-    }
-
-    /**
-     * Render Video Settings tab.
-     *
-     * @return void
-     */
-    public static function render_tab_video() {
-        $video_resolution = (string) get_option( 'pvr_video_target_resolution', '1280x720' );
-        $video_bitrate    = (string) get_option( 'pvr_video_bitrate_kbps', 5000 );
-        ?>
-        <p class="pvr-section-label"><?php esc_html_e( 'Video Settings', 'pvr-media-reviews-for-woocommerce' ); ?></p>
-
-        <div class="pvr-card">
-            <p class="pvr-card-title"><?php esc_html_e( 'Standard Compression', 'pvr-media-reviews-for-woocommerce' ); ?></p>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Resolution', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <select name="pvr_video_target_resolution">
-                    <option value="1280x720" <?php selected( '1280x720', $video_resolution ); ?>>HD (1280 x 720)</option>
-                    <option value="1920x1080" <?php selected( '1920x1080', $video_resolution ); ?>>Full HD (1920 x 1080)</option>
-                    <option value="2560x1440" <?php selected( '2560x1440', $video_resolution ); ?>>QHD (2560 x 1440)</option>
-                    <option value="3840x2160" <?php selected( '3840x2160', $video_resolution ); ?>>4K UHD (3840 x 2160)</option>
-                </select>
-            </div>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Max FPS', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <div class="pvr-range">
-                    <input type="number" class="pvr-input-single" name="pvr_video_max_fps" value="<?php echo esc_attr( get_option( 'pvr_video_max_fps', 30 ) ); ?>" min="0">
-                </div>
-            </div>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Bitrate (kbps)', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <select name="pvr_video_bitrate_kbps">
-                    <option value="2500" <?php selected( '2500', $video_bitrate ); ?>>2500 kbps (HD)</option>
-                    <option value="5000" <?php selected( '5000', $video_bitrate ); ?>>5000 kbps (Full HD)</option>
-                    <option value="8000" <?php selected( '8000', $video_bitrate ); ?>>8000 kbps (QHD)</option>
-                    <option value="16000" <?php selected( '16000', $video_bitrate ); ?>>16000 kbps (4K UHD)</option>
-                </select>
-            </div>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Compress above (MB)', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <div class="pvr-range">
-                    <input type="number" step="0.1" class="pvr-input-single" name="pvr_video_compress_above_mb" value="<?php echo esc_attr( get_option( 'pvr_video_compress_above_mb', 50 ) ); ?>" min="0">
-                    <span class="pvr-range-unit">MB</span>
-                </div>
             </div>
         </div>
         <?php

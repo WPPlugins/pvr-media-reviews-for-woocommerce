@@ -7,6 +7,48 @@
     var activeLightboxEscHandler = null;
     var activeMediaGridModal = null;
     var activeMediaGridEscHandler = null;
+
+    function isAnyModalOpen() {
+        var reviewModal = document.getElementById('pvr-review-form-modal');
+        if (reviewModal && !reviewModal.hidden && reviewModal.style.display !== 'none') {
+            return true;
+        }
+
+        var replyModal = document.getElementById('pvr-reply-form-modal');
+        if (replyModal && !replyModal.hidden && replyModal.style.display !== 'none') {
+            return true;
+        }
+
+        var cropModal = document.getElementById('pvr-avatar-crop-modal');
+        if (cropModal && cropModal.style.display !== 'none' && cropModal.getAttribute('aria-hidden') !== 'true') {
+            return true;
+        }
+
+        if (activeMediaGridModal && activeMediaGridModal.style.display !== 'none') {
+            return true;
+        }
+
+        if (activeLightbox && activeLightbox.style.display !== 'none') {
+            return true;
+        }
+
+        var compressModal = document.getElementById('pvr-compress-modal');
+        if (compressModal && compressModal.style.display !== 'none' && compressModal.getAttribute('aria-hidden') !== 'true') {
+            return true;
+        }
+
+        return false;
+    }
+
+    function syncBodyModalClass() {
+        if (isAnyModalOpen()) {
+            document.documentElement.classList.add('pvr-modal-open');
+            document.body.classList.add('pvr-modal-open');
+        } else {
+            document.documentElement.classList.remove('pvr-modal-open');
+            document.body.classList.remove('pvr-modal-open');
+        }
+    }
     var DragScrollManager = {
         instances: new WeakMap(),
         CLICK_PREVENTION_THRESHOLD: 10,
@@ -426,8 +468,8 @@
             }
             cropModal.style.display = 'none';
             cropModal.setAttribute('aria-hidden', 'true');
-            document.body.classList.remove('pvr-modal-open');
             resetCropState();
+            syncBodyModalClass();
         }
 
         function clampCropBox() {
@@ -510,7 +552,7 @@
                     cropImage.src = objectUrl;
                     cropModal.style.display = 'flex';
                     cropModal.setAttribute('aria-hidden', 'false');
-                    document.body.classList.add('pvr-modal-open');
+                    syncBodyModalClass();
 
                     if (!prepareCropLayout()) {
                         finish(file);
@@ -827,8 +869,8 @@
             }
             cropModal.style.display = 'none';
             cropModal.setAttribute('aria-hidden', 'true');
-            document.body.classList.remove('pvr-modal-open');
             resetCropState();
+            syncBodyModalClass();
         }
 
         function clampCropBox() {
@@ -895,7 +937,7 @@
                     cropImage.src = objectUrl;
                     cropModal.style.display = 'flex';
                     cropModal.setAttribute('aria-hidden', 'false');
-                    document.body.classList.add('pvr-modal-open');
+                    syncBodyModalClass();
                     if (!prepareCropLayout()) {
                         finish(file);
                         return;
@@ -1167,12 +1209,15 @@
                 var yesCount = typeof data.helpful_yes !== 'undefined' ? parseInt(data.helpful_yes, 10) : parseInt(data.yes, 10);
                 var noCount = typeof data.helpful_no !== 'undefined' ? parseInt(data.helpful_no, 10) : parseInt(data.no, 10);
 
-                // Update balance indicator on the specific review item and mobile slide
-                var reviewItem = document.querySelector('.pvr-review-item[data-comment-id="' + commentId + '"]');
-                if (reviewItem) {
-                    var balanceEl = reviewItem.querySelector('.pvr-helpful__balance');
-                    if (balanceEl && !isNaN(yesCount) && !isNaN(noCount)) {
-                        var balance = yesCount - noCount;
+                if (!isNaN(yesCount) && !isNaN(noCount)) {
+                    var balance = yesCount - noCount;
+                    var seenBalances = new Set();
+                    allButtons.forEach(function(btn) {
+                        var helpful = btn.closest('.pvr-helpful');
+                        if (!helpful) return;
+                        var balanceEl = helpful.querySelector('.pvr-helpful__balance');
+                        if (!balanceEl || seenBalances.has(balanceEl)) return;
+                        seenBalances.add(balanceEl);
                         if (balance === 0) {
                             balanceEl.style.display = 'none';
                         } else {
@@ -1180,21 +1225,7 @@
                             balanceEl.className = 'pvr-helpful__balance ' + (balance > 0 ? 'pvr-helpful__balance--positive' : 'pvr-helpful__balance--negative');
                             balanceEl.textContent = balance > 0 ? '+' + balance : String(balance);
                         }
-                    }
-                }
-                var mobileSlide = document.querySelector('.pvr-media-modal__mobile-slide');
-                if (mobileSlide) {
-                    var slideBalance = mobileSlide.querySelector('.pvr-helpful__balance');
-                    if (slideBalance && !isNaN(yesCount) && !isNaN(noCount)) {
-                        var b = yesCount - noCount;
-                        if (b === 0) {
-                            slideBalance.style.display = 'none';
-                        } else {
-                            slideBalance.style.display = '';
-                            slideBalance.className = 'pvr-helpful__balance ' + (b > 0 ? 'pvr-helpful__balance--positive' : 'pvr-helpful__balance--negative');
-                            slideBalance.textContent = b > 0 ? '+' + b : String(b);
-                        }
-                    }
+                    });
                 }
 
                 allButtons.forEach(function(btn) {
@@ -1284,7 +1315,7 @@
             commentIdInput.value = String(commentId);
             modal.hidden = false;
             modal.setAttribute('aria-hidden', 'false');
-            document.body.classList.add('pvr-modal-open');
+            syncBodyModalClass();
         }
 
         function closeReplyModal() {
@@ -1293,7 +1324,6 @@
             }
             modal.hidden = true;
             modal.setAttribute('aria-hidden', 'true');
-            document.body.classList.remove('pvr-modal-open');
             var form = document.getElementById('pvr-reply-form');
             if (form) {
                 form.reset();
@@ -1301,6 +1331,7 @@
             if (commentIdInput) {
                 commentIdInput.value = '';
             }
+            syncBodyModalClass();
         }
 
         if (closeButton && modal) {
@@ -1419,11 +1450,11 @@
             activeLightbox.parentNode.removeChild(activeLightbox);
         }
         activeLightbox = null;
-        document.body.classList.remove('pvr-modal-open');
         if (activeLightboxEscHandler) {
             document.removeEventListener('keydown', activeLightboxEscHandler);
             activeLightboxEscHandler = null;
         }
+        syncBodyModalClass();
     }
 
     function createModalMedia(trigger) {
@@ -1980,9 +2011,7 @@
             document.removeEventListener('keydown', activeMediaGridEscHandler);
             activeMediaGridEscHandler = null;
         }
-        if (!activeLightbox) {
-            document.body.classList.remove('pvr-modal-open');
-        }
+        syncBodyModalClass();
     }
 
     function openProductMediaGridModal(items) {
@@ -1993,7 +2022,7 @@
         // Если модальное окно уже существует, просто показываем его
         if (activeMediaGridModal) {
             activeMediaGridModal.style.display = '';
-            document.body.classList.add('pvr-modal-open');
+            syncBodyModalClass();
             
             activeMediaGridEscHandler = function(event) {
                 if (event.key === 'Escape') {
@@ -2093,7 +2122,7 @@
         });
 
         document.body.appendChild(overlay);
-        document.body.classList.add('pvr-modal-open');
+        syncBodyModalClass();
 
         renderNextBatch();
         showMoreButton.style.display = 'none';
@@ -2596,8 +2625,8 @@
             };
             document.addEventListener('keydown', activeLightboxEscHandler);
             document.body.appendChild(overlay);
-            document.body.classList.add('pvr-modal-open');
             activeLightbox = overlay;
+            syncBodyModalClass();
             if (closeButton) {
                 closeButton.focus();
             }
@@ -2910,22 +2939,42 @@
                 });
             }
 
-            setFormMessage(messageEl, 'success', (data && data.message) || getText('review_submit_success', 'Review submitted successfully'));
-
-            if (window.PVREVUpload && typeof window.PVREVUpload.reset === 'function') {
-                window.PVREVUpload.reset();
-            }
-
             appendReviewFromResponse(data);
 
-            var reviewModal = document.getElementById('pvr-review-form-modal');
-            if (reviewModal) {
-                reviewModal.hidden = true;
-                reviewModal.setAttribute('aria-hidden', 'true');
-                document.body.classList.remove('pvr-modal-open');
+            if (window.PVREVUpload && typeof window.PVREVUpload.showThankYou === 'function') {
+                window.PVREVUpload.showThankYou();
             }
+
+            var reviewModal = document.getElementById('pvr-review-form-modal');
+            var thankyouClose = document.getElementById('pvr-thankyou-close');
+
+            function closeThankYouModal() {
+                if (reviewModal) {
+                    reviewModal.hidden = true;
+                    reviewModal.setAttribute('aria-hidden', 'true');
+                }
+                if (window.PVREVUpload && typeof window.PVREVUpload.resetFormMode === 'function') {
+                    window.PVREVUpload.resetFormMode();
+                }
+                if (window.PVREVUpload && typeof window.PVREVUpload.reset === 'function') {
+                    window.PVREVUpload.reset();
+                }
+                if (thankyouClose) {
+                    thankyouClose.removeEventListener('click', closeThankYouModal);
+                }
+                syncBodyModalClass();
+            }
+
+            if (thankyouClose) {
+                thankyouClose.addEventListener('click', closeThankYouModal);
+            }
+
+            window.setTimeout(closeThankYouModal, 5000);
         } catch (error) {
             var errMsg = error && error.message ? error.message : getText('review_submit_failed', 'Failed to submit review');
+            if (window.PVREVUpload && typeof window.PVREVUpload.resetFormMode === 'function') {
+                window.PVREVUpload.resetFormMode();
+            }
             if (reviewSaved) {
                 clearReviewTextAndRating(form);
                 if (window.PVREVUpload && typeof window.PVREVUpload.reset === 'function') {
@@ -2964,16 +3013,22 @@
         function openModal() {
             modal.hidden = false;
             modal.setAttribute('aria-hidden', 'false');
-            document.body.classList.add('pvr-modal-open');
+            syncBodyModalClass();
         }
 
         function closeModal() {
             modal.hidden = true;
             modal.setAttribute('aria-hidden', 'true');
-            document.body.classList.remove('pvr-modal-open');
+            if (window.PVREVUpload && typeof window.PVREVUpload.resetFormMode === 'function') {
+                window.PVREVUpload.resetFormMode();
+            }
+            syncBodyModalClass();
         }
 
         openButton.addEventListener('click', function() {
+            if (window.PVREVUpload && typeof window.PVREVUpload.resetFormMode === 'function') {
+                window.PVREVUpload.resetFormMode();
+            }
             openModal();
         });
 

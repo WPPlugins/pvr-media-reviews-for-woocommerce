@@ -1066,6 +1066,7 @@ class PVREV_Media {
 				'url'           => isset( $prepared->file_url ) ? $prepared->file_url : self::get_media_url( $target_path ),
 				'thumbnail_url' => isset( $prepared->thumbnail_url ) ? $prepared->thumbnail_url : self::get_media_url( (string) $thumbnail_path ),
 				'popup_url'     => isset( $prepared->popup_url ) ? $prepared->popup_url : '',
+				'file_size'     => $file_size,
 			];
 		}
 

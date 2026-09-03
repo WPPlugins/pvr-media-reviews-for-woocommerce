@@ -18,9 +18,9 @@ $max_photo_mb  = max( 1, (float) get_option( 'pvr_max_photo_size_mb', 8 ) );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
 $max_video_mb  = max( 0.01, (float) get_option( 'pvr_max_video_size_mb', 500 ) );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
-$max_photo_mb_label = rtrim( rtrim( number_format_i18n( $max_photo_mb, 0 ), '0' ), '.' );
+$max_photo_mb_label = number_format_i18n( $max_photo_mb, 0 );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
-$max_video_mb_label = rtrim( rtrim( number_format_i18n( $max_video_mb, 0 ), '0' ), '.' );
+$max_video_mb_label = number_format_i18n( $max_video_mb, 0 );
 
 // Permission check in template as a fallback in case JS did not hide the form
 if ( ! PVREV_Hooks::check_permission( 'review' ) ) {
@@ -211,6 +211,36 @@ if ( ! PVREV_Hooks::check_permission( 'review' ) ) {
     </div>
 
     <input type="hidden" name="media_ids" id="pvr-media-ids" value="">
+
+    <div class="pvr-upload-view" id="pvr-upload-view">
+        <div class="pvr-upload-view__spinner-box">
+            <div class="pvr-upload-spinner" aria-hidden="true"></div>
+            <p class="pvr-upload-view__title"><?php esc_html_e( 'Please wait, data is being sent to the server.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+        </div>
+        <div class="pvr-upload-view__progress">
+            <div class="pvr-upload-view__percent-wrap">
+                <span class="pvr-upload-view__percent" id="pvr-upload-text"></span>
+            </div>
+            <div class="pvr-progress-bar">
+                <div class="pvr-progress-fill pvr-progress-fill--liquid" id="pvr-upload-fill"></div>
+            </div>
+            <span class="pvr-upload-view__hint"><?php esc_html_e( 'If you wish, you can minimize the browser or switch tabs. Uploading will continue in the background.', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+            <div class="pvr-upload-view__cancel-wrap">
+                <button type="button" class="pvr-btn pvr-upload-view__cancel-btn" id="pvr-upload-cancel-btn">
+                    <?php esc_html_e( 'Cancel', 'pvr-media-reviews-for-woocommerce' ); ?>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="pvr-thankyou" id="pvr-thankyou">
+        <div class="pvr-thankyou__icon">
+            <svg viewBox="0 0 24 24"><polyline points="6 12 10 16 18 8"></polyline></svg>
+        </div>
+        <h3 class="pvr-thankyou__title"><?php esc_html_e( 'Thank you for your review!', 'pvr-media-reviews-for-woocommerce' ); ?></h3>
+        <p class="pvr-thankyou__subtitle"><?php esc_html_e( 'It will be published shortly after moderation.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+        <button type="button" class="pvr-thankyou__close" id="pvr-thankyou-close"><?php esc_html_e( 'Close', 'pvr-media-reviews-for-woocommerce' ); ?></button>
+    </div>
 
 
     <?php 

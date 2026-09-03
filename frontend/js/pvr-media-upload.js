@@ -20,6 +20,8 @@
     };
 
     var activeUploads = 0;
+    var currentXhr = null;
+    var isCancelled = false;
     var isInitialized = false;
     var watermarkImagePromise = null;
 
@@ -257,7 +259,8 @@
             elements.progressBar.style.width = safePercent + '%';
         }
         if (elements.progressText) {
-            elements.progressText.textContent = message || '';
+            var label = getText('upload_progress_label', 'Upload:');
+            elements.progressText.textContent = label + ' ' + safePercent + '%';
         }
     }
 
@@ -396,6 +399,50 @@
         }
     }
 
+    function setItemProgress(item, percent) {
+        if (!item || !elements.preview) return;
+        var previewEl = elements.preview.querySelector('.pvr-media-item[data-local-id="' + item.localId + '"]');
+        if (!previewEl) return;
+        var fill = previewEl.querySelector('.pvr-media-item__progress-fill');
+        if (fill) {
+            fill.style.width = Math.max(0, Math.min(100, Math.round(percent || 0))) + '%';
+        }
+    }
+
+    function getForm() {
+        return document.getElementById('pvr-review-form');
+    }
+
+    function showUploadMode() {
+        var form = getForm();
+        if (!form) return;
+        form.classList.remove('pvr-form--thankyou');
+        form.classList.add('pvr-form--uploading');
+    }
+
+    function showThankYou() {
+        var form = getForm();
+        if (!form) return;
+        form.classList.remove('pvr-form--uploading');
+        form.classList.add('pvr-form--thankyou');
+    }
+
+    function resetFormMode() {
+        var form = getForm();
+        if (!form) return;
+        form.classList.remove('pvr-form--uploading', 'pvr-form--thankyou');
+    }
+
+    function cancelUpload() {
+        isCancelled = true;
+        if (currentXhr) {
+            try {
+                currentXhr.abort();
+            } catch (e) {}
+            currentXhr = null;
+        }
+    }
+
     function createActionButton(action, text, label) {
         var button = document.createElement('button');
         button.type = 'button';
@@ -453,6 +500,13 @@
         statusEl.className = 'pvr-media-item__status';
         statusEl.textContent = getStatusText(item.status);
         wrapper.appendChild(statusEl);
+
+        var progressWrap = document.createElement('div');
+        progressWrap.className = 'pvr-media-item__progress';
+        var progressFill = document.createElement('div');
+        progressFill.className = 'pvr-media-item__progress-fill';
+        progressWrap.appendChild(progressFill);
+        wrapper.appendChild(progressWrap);
 
         controls = document.createElement('div');
         controls.className = 'pvr-media-item__controls';
@@ -791,13 +845,10 @@
         };
     }
 
-    async function uploadPreparedItem(item, payload, commentId) {
+    async function uploadPreparedItem(item, payload, commentId, onProgress) {
         var ajaxUrl = getAjaxUrl();
         var nonce = getUploadNonce();
         var formData;
-        var response;
-        var data;
-        var mediaId;
 
         if (!ajaxUrl) {
             throw new Error(getText('upload_ajax_missing', 'Upload endpoint is not configured'));
@@ -827,31 +878,54 @@
         setItemStatus(item, 'uploading');
 
         try {
-            response = await fetch(ajaxUrl, {
-                method: 'POST',
-                body: formData
+            var data = await new Promise(function(resolve, reject) {
+                var xhr = new XMLHttpRequest();
+                currentXhr = xhr;
+                xhr.open('POST', ajaxUrl, true);
+                xhr.responseType = 'json';
+
+                xhr.upload.onprogress = function(e) {
+                    if (e.lengthComputable && typeof onProgress === 'function') {
+                        onProgress(e.loaded, e.total);
+                    }
+                };
+
+                xhr.onload = function() {
+                    currentXhr = null;
+                    var json = xhr.response;
+                    if (xhr.status === 413) {
+                        reject(new Error(getText('upload_413_nginx', 'Server nginx blocks uploading files of this size. Please contact your hosting provider to increase the maximum upload size.')));
+                        return;
+                    }
+                    if (xhr.status < 200 || xhr.status >= 300) {
+                        var errorMsg = getText('upload_http_error', 'Upload failed with HTTP status ') + xhr.status;
+                        if (json && json.data && json.data.message) {
+                            errorMsg = json.data.message;
+                        }
+                        reject(new Error(errorMsg));
+                        return;
+                    }
+                    if (!json || !json.success) {
+                        reject(new Error(json && json.data && json.data.message ? json.data.message : getText('upload_failed', 'Upload failed')));
+                        return;
+                    }
+                    resolve(json);
+                };
+
+                xhr.onerror = function() {
+                    currentXhr = null;
+                    reject(new Error(getText('upload_network_error', 'Network error during upload')));
+                };
+
+                xhr.onabort = function() {
+                    currentXhr = null;
+                    reject(new Error('upload_cancelled'));
+                };
+
+                xhr.send(formData);
             });
 
-            if (!response.ok) {
-                if (response.status === 413) {
-                    throw new Error(getText('upload_413_nginx', 'Server nginx blocks uploading files of this size. Please contact your hosting provider to increase the maximum upload size.'));
-                }
-                var errorMsg = getText('upload_http_error', 'Upload failed with HTTP status ') + response.status;
-                try {
-                    var errorJson = await response.json();
-                    if (errorJson && errorJson.data && errorJson.data.message) {
-                        errorMsg = errorJson.data.message;
-                    }
-                } catch (e) {}
-                throw new Error(errorMsg);
-            }
-
-            data = await response.json();
-            if (!data || !data.success) {
-                throw new Error(data && data.data && data.data.message ? data.data.message : getText('upload_failed', 'Upload failed'));
-            }
-
-            mediaId = data.data ? (data.data.id || data.data.media_id || data.data.attachment_id || null) : null;
+            var mediaId = data.data ? (data.data.id || data.data.media_id || data.data.attachment_id || null) : null;
             if (!mediaId) {
                 throw new Error(getText('upload_invalid_id', 'Upload succeeded but media ID is missing'));
             }
@@ -877,6 +951,8 @@
         var total;
         var completed = 0;
 
+        isCancelled = false;
+
         photos = state.items.filter(function(item) {
             return !item.uploaded && item.type === 'photo';
         });
@@ -893,33 +969,146 @@
             return state.mediaIds.slice();
         }
 
+        showUploadMode();
+
+        var uploadFill = document.getElementById('pvr-upload-fill');
+        var uploadText = document.getElementById('pvr-upload-text');
+        var cancelBtn = document.getElementById('pvr-upload-cancel-btn');
+        var savedBar = elements.progressBar;
+        var savedText = elements.progressText;
+        if (uploadFill) elements.progressBar = uploadFill;
+        if (uploadText) elements.progressText = uploadText;
+
+        function handleCancelClick() {
+            cancelUpload();
+        }
+
+        if (cancelBtn) {
+            cancelBtn.addEventListener('click', handleCancelClick);
+        }
+
         showProgress();
+        updateProgress(0);
+
+        var payloads = [];
+        for (var q = 0; q < queue.length; q += 1) {
+            if (isCancelled) {
+                break;
+            }
+            try {
+                var p = await prepareUploadPayload(queue[q]);
+                payloads.push(p);
+            } catch (err) {
+                if (isCancelled || (err && (err.message === 'compression_cancelled' || err.message === 'upload_cancelled'))) {
+                    if (cancelBtn) cancelBtn.removeEventListener('click', handleCancelClick);
+                    elements.progressBar = savedBar;
+                    elements.progressText = savedText;
+                    resetFormMode();
+                    return state.mediaIds.slice();
+                }
+                payloads.push(null);
+            }
+        }
+
+        if (isCancelled) {
+            if (cancelBtn) cancelBtn.removeEventListener('click', handleCancelClick);
+            elements.progressBar = savedBar;
+            elements.progressText = savedText;
+            resetFormMode();
+            return state.mediaIds.slice();
+        }
+
+        var actualTotalBytes = 0;
+        var itemActualSizes = [];
+        for (var k = 0; k < queue.length; k += 1) {
+            var payloadObj = payloads[k];
+            var sz = 0;
+            if (payloadObj && payloadObj.file && typeof payloadObj.file.size === 'number') {
+                sz = payloadObj.file.size;
+            } else if (queue[k].file && typeof queue[k].file.size === 'number') {
+                sz = queue[k].file.size;
+            }
+            if (payloadObj && payloadObj.thumbnail && typeof payloadObj.thumbnail.size === 'number') {
+                sz += payloadObj.thumbnail.size;
+            }
+            itemActualSizes.push(sz);
+            actualTotalBytes += sz;
+        }
+
+        var bytesUploaded = 0;
+        var currentProgressPercent = 0;
 
         try {
             for (var i = 0; i < queue.length; i += 1) {
+                if (isCancelled) {
+                    break;
+                }
+
                 var item = queue[i];
-                var payload;
+                var payload = payloads[i];
+                var itemBytes = itemActualSizes[i] || 0;
+
+                if (!payload) {
+                    completed += 1;
+                    continue;
+                }
 
                 try {
-                    updateProgress(Math.round((completed / total) * 100), getText('uploading', 'Uploading...') + ' ' + (completed + 1) + '/' + total);
-                    payload = await prepareUploadPayload(item);
-                    await uploadPreparedItem(item, payload, commentId);
+                    await uploadPreparedItem(item, payload, commentId, function(loaded, total) {
+                        if (isCancelled) return;
+                        var fileTotal = (typeof total === 'number' && total > 0) ? total : itemBytes;
+                        var fileLoaded = Math.min(loaded, fileTotal);
+                        var overallPercent = actualTotalBytes > 0
+                            ? ((bytesUploaded + fileLoaded) / actualTotalBytes) * 100
+                            : ((completed / total) * 100);
+                        overallPercent = Math.min(99.5, Math.max(0, overallPercent));
+                        if (overallPercent > currentProgressPercent) {
+                            currentProgressPercent = overallPercent;
+                            updateProgress(currentProgressPercent);
+                        }
+                        var itemPercent = fileTotal > 0 ? (fileLoaded / fileTotal) * 100 : 0;
+                        setItemProgress(item, itemPercent);
+                    });
+                    setItemProgress(item, 100);
+                    bytesUploaded += itemBytes;
+                    var stepPercent = actualTotalBytes > 0
+                        ? (bytesUploaded / actualTotalBytes) * 100
+                        : (((completed + 1) / total) * 100);
+                    if (stepPercent > currentProgressPercent) {
+                        currentProgressPercent = (i === queue.length - 1) ? 100 : Math.min(99.5, stepPercent);
+                        updateProgress(currentProgressPercent);
+                    }
                 } catch (error) {
-                    if (error && error.message === 'compression_cancelled') {
+                    if (isCancelled || (error && (error.message === 'compression_cancelled' || error.message === 'upload_cancelled'))) {
+                        elements.progressBar = savedBar;
+                        elements.progressText = savedText;
+                        resetFormMode();
                         return state.mediaIds.slice();
                     }
                     if (!item.uploaded) {
                         setItemStatus(item, 'ready');
                     }
+                    setItemProgress(item, 0);
                     var fileLabel = item.name || getText('upload_file', 'file');
                     var errMsg = (error && error.message) ? error.message : getText('upload_failed', 'Upload failed');
                     showError(fileLabel + ': ' + errMsg);
                 }
 
                 completed += 1;
-                updateProgress(Math.round((completed / total) * 100), getText('uploading', 'Uploading...') + ' ' + completed + '/' + total);
             }
+
+            if (isCancelled) {
+                resetFormMode();
+                return state.mediaIds.slice();
+            }
+
+            updateProgress(100);
         } finally {
+            if (cancelBtn) {
+                cancelBtn.removeEventListener('click', handleCancelClick);
+            }
+            elements.progressBar = savedBar;
+            elements.progressText = savedText;
             hideProgress();
         }
         return state.mediaIds.slice();
@@ -1167,6 +1356,18 @@
             return state.items.some(function(item) {
                 return !item.uploaded;
             });
+        },
+
+        cancel: function() {
+            cancelUpload();
+        },
+
+        showThankYou: function() {
+            showThankYou();
+        },
+
+        resetFormMode: function() {
+            resetFormMode();
         }
     };
 })(window);

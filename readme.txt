@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.0.3
+Stable tag: 1.0.4
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -134,6 +134,7 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 * Added configurable default admin name setting (General Settings tab)
 * Fixed auto-approve mode setting not saving (missing from schema and save flow)
 * Fixed Pros & Cons toggle not saving (form field name mismatch with option key)
+* Fixed video/photo max size display in review form (trailing zeros were stripped incorrectly)
 
 = 1.0.2 =
 * Added translation support for Spanish, French, German, Polish, and Brazilian Portuguese

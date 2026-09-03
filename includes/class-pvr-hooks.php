@@ -806,6 +806,7 @@ class PVREV_Hooks {
                 'review_uploading_media'   => __( 'Uploading media...', 'pvr-media-reviews-for-woocommerce' ),
                 'review_text_saved_media_failed' => __( 'The review text was submitted, but media upload failed: ', 'pvr-media-reviews-for-woocommerce' ),
                 'privacy_required'         => __( 'Please agree to the privacy policy', 'pvr-media-reviews-for-woocommerce' ),
+                'upload_progress_label'      => __( 'Upload:', 'pvr-media-reviews-for-woocommerce' ),
                 'upload_success'             => __( 'Upload completed successfully', 'pvr-media-reviews-for-woocommerce' ),
                 'upload_process_error'       => __( 'Failed to process file', 'pvr-media-reviews-for-woocommerce' ),
                 'upload_ajax_missing'        => __( 'Upload endpoint is not configured', 'pvr-media-reviews-for-woocommerce' ),

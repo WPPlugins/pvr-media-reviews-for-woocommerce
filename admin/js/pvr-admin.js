@@ -1137,18 +1137,7 @@
 			});
 		}
 
-		if (fields.helpfulYes) {
-			const wrap = fields.helpfulYes.closest('.pvr-counter-controls');
-			if (wrap) {
-				setupCounter(fields.helpfulYes, wrap.querySelector('.pvr-counter-minus, .minus'), wrap.querySelector('.pvr-counter-plus, .plus'));
-			}
-		}
-		if (fields.helpfulNo) {
-			const wrap = fields.helpfulNo.closest('.pvr-counter-controls');
-			if (wrap) {
-				setupCounter(fields.helpfulNo, wrap.querySelector('.pvr-counter-minus, .minus'), wrap.querySelector('.pvr-counter-plus, .plus'));
-			}
-		}
+		// Counter buttons handled by delegated click handler below
 
 		function showNotice(text, type) {
 			if (notice) {
@@ -1176,6 +1165,14 @@
 			return name || (type === 'video' ? 'video' : 'image');
 		}
 
+		function formatFileSize(bytes) {
+			bytes = Number(bytes) || 0;
+			if (bytes <= 0) return '';
+			if (bytes < 1024) return bytes + ' B';
+			if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+			return (bytes / 1048576).toFixed(1) + ' MB';
+		}
+
 		function renderMediaRow(targetList, items, emptyLabel) {
 			if (!items.length) {
 				targetList.innerHTML = '<div class="pvr-editor-media__empty">' + escHtml(emptyLabel) + '</div>';
@@ -1186,6 +1183,7 @@
 				const id = Number(item.id) || 0;
 				const type = item.type === 'video' ? 'video' : 'photo';
 				const fileName = getMediaFilename(item, type);
+				const fileSize = formatFileSize(item.file_size);
 				const preview = item.thumbnail_url || item.file_url || '';
 				const fullUrl = item.popup_url || item.large_url || item.file_url || '';
 				const isVideo = type === 'video';
@@ -1196,7 +1194,7 @@
 					'<div class="pvr-editor-media-item__preview pvr-media-lightbox-trigger" data-url="' + escHtml(isVideo ? (item.file_url || '') : fullUrl) + '" data-media-type="' + escHtml(type) + '" role="button" tabindex="0" aria-label="' + escHtml(t('media_view_original', 'View original')) + '">' + tag +
 					'<div class="pvr-editor-media-item__zoom">&#128269;</div>' +
 					'</div>' +
-					'<div class="pvr-editor-media-item__meta" title="' + escHtml(fileName) + '">' + escHtml(fileName) + '</div>' +
+					'<div class="pvr-editor-media-item__meta" title="' + escHtml(fileName) + '">' + escHtml(fileName) + (fileSize ? '<span class="pvr-editor-media-item__size">' + escHtml(fileSize) + '</span>' : '') + '</div>' +
 					'<button type="button" class="pvr-btn-link-delete pvr-editor-media-remove">' + escHtml(t('media_remove', 'Remove')) + '</button>' +
 				'</div>';
 			}).join('');
@@ -1287,13 +1285,14 @@
 						}
 
 						editorState.addedMediaIds.push(mediaId);
-						editorState.mediaItems.push({
-							id: mediaId,
-							type: mediaItem.type || mediaType,
-							file_url: mediaItem.url || '',
-							thumbnail_url: mediaItem.thumbnail_url || mediaItem.url || '',
-							popup_url: mediaItem.popup_url || mediaItem.url || '',
-							source: 'new'
+					editorState.mediaItems.push({
+						id: mediaId,
+						type: mediaItem.type || mediaType,
+						file_url: mediaItem.url || '',
+						thumbnail_url: mediaItem.thumbnail_url || mediaItem.url || '',
+						popup_url: mediaItem.popup_url || mediaItem.url || '',
+						file_size: Number(mediaItem.file_size) || 0,
+						source: 'new'
 						});
 					});
 

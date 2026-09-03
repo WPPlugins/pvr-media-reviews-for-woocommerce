@@ -748,6 +748,7 @@ class PVREV_Admin {
 					'file_url'      => isset( $item->file_url ) ? esc_url_raw( (string) $item->file_url ) : '',
 					'thumbnail_url' => isset( $item->thumbnail_url ) ? esc_url_raw( (string) $item->thumbnail_url ) : '',
 					'popup_url'     => isset( $item->popup_url ) ? esc_url_raw( (string) $item->popup_url ) : '',
+					'file_size'     => isset( $item->file_size ) ? absint( $item->file_size ) : 0,
 				];
 			}
 
