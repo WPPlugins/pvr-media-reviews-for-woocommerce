@@ -35,7 +35,7 @@ class PVREV_Hooks {
             return false;
         }
 
-        return has_shortcode( $post->post_content, 'pvr_reviews_grid' ) || has_shortcode( $post->post_content, 'pvr_reviews_carousel' );
+        return has_shortcode( $post->post_content, 'pvr_reviews_grid' ) || has_shortcode( $post->post_content, 'pvr_reviews_carousel' ) || has_shortcode( $post->post_content, 'pvr_all_reviews' );
     }
 
     /**
@@ -132,7 +132,7 @@ class PVREV_Hooks {
         return $data;
     }
 
-    public static function check_permission( $action ) {
+    public static function check_permission( $action, $product_id = 0 ) {
         $option_name = 'pvr_can_' . $action;
         $permission  = get_option( $option_name, 'all' );
 
@@ -149,9 +149,13 @@ class PVREV_Hooks {
         }
 
         if ( 'buyers' === $permission ) {
-            global $product;
-            $product_id = ( $product instanceof WC_Product ) ? $product->get_id() : get_the_ID();
-            
+            if ( ! $product_id ) {
+                global $product;
+                $product_id = ( $product instanceof WC_Product ) ? $product->get_id() : get_the_ID();
+            }
+
+            $product_id = absint( $product_id );
+
             if ( ! $product_id ) {
                 return false;
             }

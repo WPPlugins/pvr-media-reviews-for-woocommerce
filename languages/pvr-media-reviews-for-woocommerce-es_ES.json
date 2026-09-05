@@ -1022,5 +1022,12 @@
   "Filter by category": "Filtrar por categoría",
   "Reviews pagination": "Paginación de reseñas",
   "Default Admin Name": "Nombre predeterminado del administrador",
-  "Name displayed when editing or replying to reviews as admin": "Nombre que se muestra al editar o responder reseñas como administrador"
+  "Name displayed when editing or replying to reviews as admin": "Nombre que se muestra al editar o responder reseñas como administrador",
+  "Filter by manufacturer": "Filtrar por fabricante",
+  "Category & Manufacturer Filter": "Filtrar por categoría y fabricante",
+  "Manufacturer name": "Nombre del fabricante",
+  "Number of reviews for this manufacturer": "Número de reseñas para este fabricante",
+  "Number of reviews for this category and manufacturer": "Número de reseñas para esta categoría y fabricante",
+  "These templates are applied when filtering by manufacturer. The general values above are used when no manufacturer is selected.": "Estas plantillas se aplican al filtrar por fabricante. Los valores generales anteriores se usan cuando no se selecciona ningún fabricante.",
+  "These templates are applied when filtering by both category and manufacturer at the same time.": "Estas plantillas se aplican al filtrar simultáneamente por categoría y fabricante."
 }

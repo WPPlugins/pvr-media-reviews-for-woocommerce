@@ -184,12 +184,10 @@ $review_data = apply_filters( 'pvrev_review_item_data', $review_data );
         <?php
         if ( $is_widget ) {
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
-            $trimmed = preg_replace( '/\s+/', ' ', wp_strip_all_tags( $content ) );
-            if ( mb_strlen( $trimmed ) > 200 ) {
-                // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
-                $trimmed = mb_substr( $trimmed, 0, 200 ) . '…';
-            }
-            echo '<p>' . esc_html( $trimmed ) . '</p>';
+            $plain = trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( $content ) ) );
+            // Full content is rendered: widget cards clamp it with CSS,
+            // while the media modal (rendered outside the widget container) shows the full text.
+            echo '<p>' . esc_html( $plain ) . '</p>';
         } else {
             echo wp_kses_post( wpautop( $content ) );
         }
@@ -285,11 +283,18 @@ $review_data = apply_filters( 'pvrev_review_item_data', $review_data );
     <?php endif; ?>
 
     <div class="pvr-review__footer">
-        <div class="pvr-helpful" <?php if ( ! PVREV_Hooks::check_permission( 'vote' ) ) echo 'style="display:none;"'; ?>>
+        <?php
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+        $can_vote = PVREV_Hooks::check_permission( 'vote', (int) $review->comment_post_ID );
+        ?>
+        <div class="pvr-helpful" <?php if ( ! $can_vote && ! $is_widget ) echo 'style="display:none;"'; ?>>
+            <?php if ( $can_vote ) : ?>
             <span class="pvr-helpful__label">
                 <?php esc_html_e( 'Was this review helpful?', 'pvr-media-reviews-for-woocommerce' ); ?>
             </span>
+            <?php endif; ?>
             <div class="pvr-helpful__btns">
+                <?php if ( $can_vote ) : ?>
                 <button class="pvr-btn pvr-vote-btn pvr-vote-btn--yes"
                         data-comment-id="<?php echo esc_attr( $comment_id ); ?>"
                         data-vote="yes">
@@ -315,6 +320,7 @@ $review_data = apply_filters( 'pvrev_review_item_data', $review_data );
                         data-vote="no">
                     <?php esc_html_e( 'No', 'pvr-media-reviews-for-woocommerce' ); ?>
                 </button>
+                <?php endif; ?>
 
                 <?php if ( $is_widget ) :
                     // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.

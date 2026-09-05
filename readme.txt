@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.0.4
+Stable tag: 1.0.7
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -129,6 +129,28 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.0.7 =
+* Reviews Page (Pro): new manufacturer filter based on native WooCommerce Brands
+* Reviews Page (Pro): category and manufacturer filter lists are interdependent — only filters with reviews in the current scope are shown
+* Reviews Page (Pro): SEO template sets for Category, Manufacturer and combined filtering; HTML <title> and meta description now honor the active filters
+* Reviews Page: overlay spinner moved closer to the top of the loading overlay for better visibility
+* Review widgets (Pro): Category filter now actually filters reviews in Grid and Carousel
+* Review widgets (Pro): media modal shows the full review text instead of a truncated excerpt
+* Review widgets (Pro): "Read more" button is available even when voting is restricted; voting permission is now checked against the reviewed product
+* Review Criteria (Pro): fixed criteria not being created/edited/deleted in admin (form field name mismatch), fixed status toggle failing due to nonce mismatch
+* Review Criteria (Pro): criteria summary on the product page is now license-gated and rendered via a hook
+* Assets are now cache-busted by file modification time so browser caches stay fresh between updates
+
+= 1.0.6 =
+* Reviews Page: filtering, sorting and pagination now work without page reload (AJAX + pushState URL updates)
+* Reviews Page: loading overlay with spinner during AJAX filtering; per-request HTTP isolation improvements
+* Reviews Page: fixed pagination broken by canonical redirect (custom rpage param) and Show more AJAX action
+* Reviews Page: fixed Date sort direction and category SEO settings not persisting
+* License module: network requests are now fully isolated from frontend and admin page rendering (offline key validation only; server calls limited to daily cron and explicit License tab actions)
+* License module: fixed invalid regex when license domain uses wildcard notation (*.example.com)
+* License module: automatic reactivation attempts are now rate-limited (once per 10 minutes)
+* Admin: file size is displayed under each media thumbnail in the review editor
 
 = 1.0.3 =
 * Added configurable default admin name setting (General Settings tab)

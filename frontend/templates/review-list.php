@@ -107,9 +107,10 @@ $review_count = $rating_count;
 
         </div>
 
-        <?php if ( class_exists( 'PVREV_Criteria' ) ) : ?>
-            <?php PVREV_Criteria::render_summary( $product_id ); ?>
-        <?php endif; ?>
+        <?php
+        // Criteria summary (Pro) — the hook is registered by the Pro module only when the license is valid.
+        do_action( 'pvrev_review_list_before_items', $product_id );
+        ?>
         <?php endif; ?>
     </div>
 

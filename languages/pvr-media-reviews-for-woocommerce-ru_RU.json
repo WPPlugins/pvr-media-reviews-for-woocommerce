@@ -1045,5 +1045,12 @@
   "Google reCAPTCHA v3 scores visitors to block bots. Get your keys at %sGoogle reCAPTCHA Admin%s": "Google reCAPTCHA v3 оценивает посетителей для блокировки ботов. Получите ключи на %sGoogle reCAPTCHA Admin%s",
   "Minimum score (0.0 – 1.0) to allow submission. Lower values block more visitors. Default: 0.5": "Минимальная оценка (0.0–1.0) для разрешения отправки. Чем ниже значение, тем больше посетителей блокируется. По умолчанию: 0.5",
   "Reviews from IP / Day": "Отзывы с IP / День",
-  "Reviews from User / Day": "Отзывы от пользователя / День"
+  "Reviews from User / Day": "Отзывы от пользователя / День",
+  "Filter by manufacturer": "Фильтр по производителю",
+  "Category & Manufacturer Filter": "Фильтр по категории и производителю",
+  "Manufacturer name": "Название производителя",
+  "Number of reviews for this manufacturer": "Количество отзывов для этого производителя",
+  "Number of reviews for this category and manufacturer": "Количество отзывов для этой категории и производителя",
+  "These templates are applied when filtering by manufacturer. The general values above are used when no manufacturer is selected.": "Эти шаблоны применяются при фильтрации по производителю. Общие значения выше используются, если производитель не выбран.",
+  "These templates are applied when filtering by both category and manufacturer at the same time.": "Эти шаблоны применяются при одновременной фильтрации по категории и производителю."
 }

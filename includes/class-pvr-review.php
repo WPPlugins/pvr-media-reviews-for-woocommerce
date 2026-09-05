@@ -440,6 +440,7 @@ class PVREV_Review {
 				'min_rating'    => 0,
 				'review_ids'    => [],
 				'exclude_items' => [],
+				'post__in'      => [],
 			];
 			$args = wp_parse_args( $args, $defaults );
 
@@ -475,6 +476,21 @@ class PVREV_Review {
 			if ( ! empty( $args['exclude_items'] ) ) {
 				$ids     = array_map( 'absint', (array) $args['exclude_items'] );
 				$where[] = "c.comment_ID NOT IN (" . implode( ',', $ids ) . ")";
+			}
+
+			if ( ! empty( $args['post__in'] ) ) {
+				$post_ids = array_map( 'absint', (array) $args['post__in'] );
+				$post_ids = array_values( array_filter( $post_ids ) );
+
+				if ( empty( $post_ids ) ) {
+					return [
+						'reviews' => [],
+						'total'   => 0,
+						'pages'   => 0,
+					];
+				}
+
+				$where[] = "c.comment_post_ID IN (" . implode( ',', $post_ids ) . ")";
 			}
 
 			if ( $args['min_rating'] > 0 ) {

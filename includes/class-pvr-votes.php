@@ -25,14 +25,6 @@ class PVREV_Votes {
 				wp_send_json_error( [ 'message' => __( 'Review not found', 'pvr-media-reviews-for-woocommerce' ) ], 404 );
 			}
 
-			// Проверка прав доступа
-			if ( ! class_exists( 'PVREV_Hooks' ) ) {
-				require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-hooks.php';
-			}
-			if ( ! PVREV_Hooks::check_permission( 'vote' ) ) {
-				wp_send_json_error( [ 'message' => __( 'You do not have permission to vote.', 'pvr-media-reviews-for-woocommerce' ) ], 403 );
-			}
-
 			if ( ! in_array( $vote, [ 'yes', 'no' ], true ) ) {
 				wp_send_json_error( [ 'message' => __( 'Invalid vote value', 'pvr-media-reviews-for-woocommerce' ) ], 400 );
 			}
@@ -40,6 +32,14 @@ class PVREV_Votes {
 			$comment = get_comment( $comment_id );
 			if ( ! $comment ) {
 				wp_send_json_error( [ 'message' => __( 'Review not found', 'pvr-media-reviews-for-woocommerce' ) ], 404 );
+			}
+
+			// Проверка прав доступа — скоупится к продукту отзыва (важно для права «buyers»).
+			if ( ! class_exists( 'PVREV_Hooks' ) ) {
+				require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-hooks.php';
+			}
+			if ( ! PVREV_Hooks::check_permission( 'vote', (int) $comment->comment_post_ID ) ) {
+				wp_send_json_error( [ 'message' => __( 'You do not have permission to vote.', 'pvr-media-reviews-for-woocommerce' ) ], 403 );
 			}
 
 			$user_id = 0;

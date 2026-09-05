@@ -1989,6 +1989,23 @@
 	}
 
 	function initSettingsTabHandlers(scope) {
+		// SEO sub-tabs (Reviews Page tab). Buttons are re-created whenever the
+		// tab content is injected via innerHTML, so per-button dataset.pvrBound
+		// guards keep the binding safe on repeated initSettingsTabHandlers calls.
+		scope.querySelectorAll('.pvr-seo-tab').forEach(function(btn) {
+			if (btn.dataset.pvrBound) return;
+			btn.dataset.pvrBound = '1';
+			btn.addEventListener('click', function() {
+				const card = btn.closest('.pvr-card');
+				if (!card) return;
+				card.querySelectorAll('.pvr-seo-tab').forEach(function(t) { t.classList.remove('pvr-seo-tab--active'); });
+				card.querySelectorAll('.pvr-seo-panel').forEach(function(p) { p.classList.remove('pvr-seo-panel--active'); });
+				btn.classList.add('pvr-seo-tab--active');
+				const target = card.querySelector('#' + btn.dataset.tab);
+				if (target) target.classList.add('pvr-seo-panel--active');
+			});
+		});
+
 		// Watermark preview
 		const watermarkSelect = scope.querySelector('#pvr_watermark_image_file');
 		const watermarkPreview = scope.querySelector('#pvr-watermark-preview');
@@ -2215,7 +2232,7 @@
 				additionalFields = additionalFields || {};
 				var activeSubtab = scope.getAttribute('data-active-subtab') || 'list';
 				var formEl = $('<form method="post" action="?page=pvr-settings&tab=criteria"></form>');
-				formEl.append('<input type="hidden" name="pvr_action" value="' + pvrAction + '">');
+				formEl.append('<input type="hidden" name="pvrev_action" value="' + pvrAction + '">');
 				formEl.append('<input type="hidden" name="id" value="' + id + '">');
 				formEl.append('<input type="hidden" name="subtab" value="' + activeSubtab + '">');
 				formEl.append('<input type="hidden" name="_wpnonce" value="' + (window.PVREV_Admin && window.PVREV_Admin.criteria_nonce ? window.PVREV_Admin.criteria_nonce : '') + '">');

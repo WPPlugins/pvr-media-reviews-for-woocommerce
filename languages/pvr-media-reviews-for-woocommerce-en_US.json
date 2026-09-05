@@ -1049,5 +1049,12 @@
   "Google reCAPTCHA v3 scores visitors to block bots. Get your keys at %sGoogle reCAPTCHA Admin%s": "Google reCAPTCHA v3 scores visitors to block bots. Get your keys at %sGoogle reCAPTCHA Admin%s",
   "Minimum score (0.0 – 1.0) to allow submission. Lower values block more visitors. Default: 0.5": "Minimum score (0.0 – 1.0) to allow submission. Lower values block more visitors. Default: 0.5",
   "Reviews from IP / Day": "Reviews from IP / Day",
-  "Reviews from User / Day": "Reviews from User / Day"
+  "Reviews from User / Day": "Reviews from User / Day",
+  "Filter by manufacturer": "Filter by manufacturer",
+  "Category & Manufacturer Filter": "Category & Manufacturer Filter",
+  "Manufacturer name": "Manufacturer name",
+  "Number of reviews for this manufacturer": "Number of reviews for this manufacturer",
+  "Number of reviews for this category and manufacturer": "Number of reviews for this category and manufacturer",
+  "These templates are applied when filtering by manufacturer. The general values above are used when no manufacturer is selected.": "These templates are applied when filtering by manufacturer. The general values above are used when no manufacturer is selected.",
+  "These templates are applied when filtering by both category and manufacturer at the same time.": "These templates are applied when filtering by both category and manufacturer at the same time."
 }
