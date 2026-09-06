@@ -27,7 +27,7 @@ class PVREV_Upload_Limits {
     const USER_INI_VERIFY_DELAY = 360;
 
     /** @var string Cron hook for delayed .user.ini verification */
-    const CRON_HOOK = 'pvr_verify_upload_limits';
+    const CRON_HOOK = 'pvrev_verify_upload_limits';
 
     /**
      * Detect the current PHP SAPI type and return a normalized environment label.
@@ -45,6 +45,14 @@ class PVREV_Upload_Limits {
             return 'fpm';
         }
 
+        if ( 'cgi-fcgi' === $sapi ) {
+            return 'cgi';
+        }
+
+        if ( 'litespeed' === $sapi ) {
+            return 'litespeed';
+        }
+
         return 'other';
     }
 
@@ -60,7 +68,7 @@ class PVREV_Upload_Limits {
             'apache2handler' => 'Apache (mod_php)',
             'fpm-fcgi'       => 'PHP-FPM',
             'cgi-fcgi'       => 'CGI/FastCGI',
-            'fpm-fcgi'       => 'FPM-FastCGI',
+            'litespeed'      => 'LiteSpeed',
             'cli'            => 'CLI',
         ];
 
@@ -70,7 +78,7 @@ class PVREV_Upload_Limits {
     /**
      * Check whether .htaccess writing is safe for the current environment.
      *
-     * @return bool True only when SAPI is 'apache2handler'.
+     * @return bool True when SAPI is Apache mod_php or LiteSpeed.
      */
     public static function is_htaccess_writable_safe(): bool {
         $htaccess_path = ABSPATH . '.htaccess';
@@ -79,7 +87,7 @@ class PVREV_Upload_Limits {
             return false;
         }
 
-        return 'apache' === self::detect_php_sapi();
+        return in_array( self::detect_php_sapi(), [ 'apache', 'litespeed' ], true );
     }
 
     /**
@@ -100,16 +108,19 @@ class PVREV_Upload_Limits {
     /**
      * Get the recommended write method based on SAPI detection.
      *
+     * - .htaccess (php_value): Apache mod_php and LiteSpeed (LSAPI reads .htaccess).
+     * - .user.ini: PHP-FPM and CGI/FastCGI (user_ini.filename scanning).
+     *
      * @return string One of 'htaccess', 'user_ini', or 'none'.
      */
     public static function get_recommended_method(): string {
         $sapi = self::detect_php_sapi();
 
-        if ( 'apache' === $sapi && self::is_htaccess_writable_safe() ) {
+        if ( in_array( $sapi, [ 'apache', 'litespeed' ], true ) && self::is_htaccess_writable_safe() ) {
             return 'htaccess';
         }
 
-        if ( 'fpm' === $sapi && self::is_user_ini_writable() ) {
+        if ( in_array( $sapi, [ 'fpm', 'cgi' ], true ) && self::is_user_ini_writable() ) {
             return 'user_ini';
         }
 
@@ -293,12 +304,13 @@ class PVREV_Upload_Limits {
         $begin = self::HTACCESS_BEGIN_MARKER;
         $end   = self::HTACCESS_END_MARKER;
 
+        // No <IfModule> wrapper: this method only runs when SAPI is apache2handler
+        // (mod_php is guaranteed active), and IfModule does not support wildcards —
+        // "<IfModule mod_php*.c>" never matches, silently disabling all php_value lines.
         $block  = $begin . "\n";
-        $block .= '<IfModule mod_php*.c>' . "\n";
         foreach ( $values as $key => $value ) {
             $block .= 'php_value ' . $key . ' ' . $value . "\n";
         }
-        $block .= '</IfModule>' . "\n";
         $block .= $end;
 
         if ( false !== strpos( $content, $begin ) ) {
@@ -833,11 +845,13 @@ class PVREV_Upload_Limits {
 
     /**
      * Unschedule the verification cron hook on plugin deactivation.
+     * Also clears the legacy pre-1.0.8 hook name if present.
      *
      * @return void
      */
     public static function clear_scheduled_cron(): void {
         wp_clear_scheduled_hook( self::CRON_HOOK );
+        wp_clear_scheduled_hook( 'pvr_verify_upload_limits' );
     }
 
     /**

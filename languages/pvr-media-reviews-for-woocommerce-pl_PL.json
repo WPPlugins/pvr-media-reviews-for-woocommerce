@@ -1023,5 +1023,19 @@
   "Number of reviews for this manufacturer": "Liczba recenzji dla tego producenta",
   "Number of reviews for this category and manufacturer": "Liczba recenzji dla tej kategorii i producenta",
   "These templates are applied when filtering by manufacturer. The general values above are used when no manufacturer is selected.": "Te szablony są stosowane przy filtrowaniu według producenta. Ogólne wartości powyżej są używane, gdy nie wybrano producenta.",
-  "These templates are applied when filtering by both category and manufacturer at the same time.": "Te szablony są stosowane przy jednoczesnym filtrowaniu według kategorii i producenta."
+  "These templates are applied when filtering by both category and manufacturer at the same time.": "Te szablony są stosowane przy jednoczesnym filtrowaniu według kategorii i producenta.",
+  "The plugin will write the new limits to .htaccess (Apache mod_php or LiteSpeed detected). A safety check will verify the site responds correctly after writing, and the changes take effect immediately.": "Wtyczka zapisze nowe limity do .htaccess (wykryto Apache mod_php lub LiteSpeed). Po zapisie wykonana zostanie kontrola bezpieczeństwa, a zmiany działają od razu.",
+  "The plugin will write the new limits to .user.ini (PHP-FPM or CGI/FastCGI detected).": "Wtyczka zapisze nowe limity do .user.ini (wykryto PHP-FPM lub CGI/FastCGI).",
+  "Changes are not instant:": "Zmiany nie są natychmiastowe:",
+  "PHP-FPM/CGI caches .user.ini for ~5 minutes (user_ini.cache_ttl). After clicking \"Apply Changes\":": "PHP-FPM/CGI buforuje .user.ini przez ~5 minut (user_ini.cache_ttl). Po kliknięciu „Apply Changes”:",
+  "The status below will show \"Pending\" — this is normal, the file is already written.": "Status poniżej pokaże „Pending” — to normalne, plik został już zapisany.",
+  "Wait at least 5 minutes. Do not click \"Apply Changes\" repeatedly — it will not speed anything up.": "Poczekaj co najmniej 5 minut. Nie klikaj wielokrotnie „Apply Changes” — nic to nie przyspieszy.",
+  "After ~5 minutes the status updates to \"Applied\" automatically, or check the \"Current Values\" above.": "Po ~5 minut status zmieni się automatycznie na „Applied”, lub sprawdź „Current Values” powyżej.",
+  "Add these lines directly to your .htaccess file in the site root (works with Apache mod_php and LiteSpeed):": "Dodaj te linie bezpośrednio do pliku .htaccess w katalogu głównym witryny (działa z Apache mod_php i LiteSpeed):",
+  "Do not wrap these lines in <IfModule> — the PHP module name differs between PHP versions (mod_php.c for PHP 8, mod_php7.c for PHP 7), so a wrong name silently disables the directives. This method works only when PHP runs as an Apache module (SAPI: apache2handler) or on LiteSpeed. It will cause a 500 error on nginx, PHP-FPM or suPHP.": "Nie otaczaj tych linii <IfModule> — nazwa modułu PHP różni się między wersjami (mod_php.c dla PHP 8, mod_php7.c dla PHP 7), a błędna nazwa po cichu wyłącza dyrektywy. Metoda działa tylko gdy PHP działa jako moduł Apache (SAPI: apache2handler) lub na LiteSpeed. Spowoduje błąd 500 na nginx, PHP-FPM lub suPHP.",
+  "Important: PHP-FPM and CGI/FastCGI cache .user.ini for user_ini.cache_ttl seconds (default 300). New values do NOT take effect immediately — wait at least 5 minutes, then check the \"Current Values\" above. Clicking \"Apply Changes\" again will not speed this up.": "Ważne: PHP-FPM i CGI/FastCGI buforują .user.ini przez user_ini.cache_ttl sekund (domyślnie 300). Nowe wartości NIE działają od razu — odczekaj co najmniej 5 minut, a następnie sprawdź „Current Values” powyżej. Ponowne kliknięcie „Apply Changes” nic nie przyspieszy.",
+  "Manufacturers": "Producenci",
+  "Sort by:": "Sortuj według:",
+  "Show %1$d more reviews out of %2$d": "Pokaż %1$d więcej recenzji z %2$d",
+  "Show %d more reviews": "Pokaż %d więcej recenzji"
 }

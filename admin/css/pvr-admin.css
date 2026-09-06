@@ -3631,3 +3631,45 @@ body.woocommerce_page_pvr-review-edit .ui-datepicker td.ui-datepicker-today a:no
 @keyframes pvr-spin {
     to { transform: rotate(360deg); }
 }
+
+/* Focus outline override — scoped to PVREV interactive elements only
+   (mouse/touch: no outline; keyboard focus-visible: WP default kept) */
+.pvr-btn:focus:not(:focus-visible),
+.pvr-btn-add:focus:not(:focus-visible),
+.pvr-btn-approve:focus:not(:focus-visible),
+.pvr-btn-delete:focus:not(:focus-visible),
+.pvr-btn-hold:focus:not(:focus-visible),
+.pvr-btn-link:focus:not(:focus-visible),
+.pvr-btn-primary:focus:not(:focus-visible),
+.pvr-btn-save:focus:not(:focus-visible),
+.pvr-btn-small:focus:not(:focus-visible),
+.pvr-counter-btn:focus:not(:focus-visible),
+.pvr-date-trigger-btn:focus:not(:focus-visible),
+.pvr-icon-btn:focus:not(:focus-visible),
+.pvr-page-btn:focus:not(:focus-visible),
+.pvr-pagination-btn:focus:not(:focus-visible),
+.pvr-save-criterion-btn:focus:not(:focus-visible),
+.pvr-status-btn:focus:not(:focus-visible),
+.pvr-status-icon-btn:focus:not(:focus-visible),
+.pvr-subtab:focus:not(:focus-visible),
+.pvr-seo-tab:focus:not(:focus-visible),
+.pvr-manual-tab-btn:focus:not(:focus-visible),
+.pvr-nested-tab-btn:focus:not(:focus-visible),
+.pvr-sidebar-tab:focus:not(:focus-visible),
+.pvr-sapi-toggle:focus:not(:focus-visible),
+.pvr-status-badge:focus:not(:focus-visible),
+.pvr-toggle-slider:focus:not(:focus-visible),
+.pvr-media-lightbox__nav:focus:not(:focus-visible) {
+	outline: none;
+	box-shadow: none;
+}
+
+.pvr-btn,
+.pvr-icon-btn,
+.pvr-status-icon-btn,
+.pvr-counter-btn,
+.pvr-page-btn,
+.pvr-pagination-btn,
+.pvr-media-lightbox__nav {
+	-webkit-tap-highlight-color: transparent;
+}

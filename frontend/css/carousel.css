@@ -307,3 +307,16 @@
 		margin-top: 12px;
 	}
 }
+/* Focus outline override — carousel only, keyboard focus stays untouched */
+.ex-reviews__carousel-container :focus:not(:focus-visible),
+.pvr-carousel-control:focus:not(:focus-visible) {
+	outline: none;
+	box-shadow: none;
+}
+
+.ex-carousel-nav,
+.ex-carousel-next,
+.ex-carousel-prev,
+.ex-carousel-dot {
+	-webkit-tap-highlight-color: transparent;
+}

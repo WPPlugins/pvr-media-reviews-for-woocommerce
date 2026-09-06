@@ -109,6 +109,9 @@ class PVREV_Hooks {
         add_action( 'wp_set_comment_status', function( $comment_id, $status ) {
             if ( 'approve' === $status ) {
                 do_action( 'pvrev_review_approved', (int) $comment_id );
+                // Author confirmation for manually approved reviews (meta-flag prevents
+                // duplicates when the review was auto-approved earlier).
+                self::notify_on_review_post( (int) $comment_id, 'approve' );
             }
         }, 10, 2 );
 

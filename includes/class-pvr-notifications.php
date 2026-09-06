@@ -2,6 +2,23 @@
 defined( 'ABSPATH' ) || exit;
 
 class PVREV_Notifications {
+	/**
+	 * True while a plugin email is being sent — gates the wp_mail_from overrides.
+	 *
+	 * @var bool
+	 */
+	public static $use_plugin_from = false;
+
+	/**
+	 * Send an email flagged as originating from this plugin (enables plugin From name/address).
+	 */
+	public static function wp_mail_tagged( $to, $subject, $body, $headers = [] ) {
+		self::$use_plugin_from = true;
+		$result                = wp_mail( $to, $subject, $body, $headers );
+		self::$use_plugin_from = false;
+		return $result;
+	}
+
 	public static function on_review_submitted( $comment_id, $approved = null ) {
 		$comment_id = absint( $comment_id );
 		if ( $comment_id <= 0 ) {
@@ -23,8 +40,11 @@ class PVREV_Notifications {
 		}
 
 		$notify_admin = 'yes' === (string) get_option( 'pvr_notify_admin_new_review', 'yes' );
-		if ( $notify_admin ) {
+		// comment_post and finish_uploads are separate HTTP requests — a per-recipient
+		// comment-meta flag is the only reliable dedup across them.
+		if ( $notify_admin && ! get_comment_meta( $comment_id, 'pvr_notify_admin_sent', true ) ) {
 			self::send_admin_new_review( $comment, $product );
+			update_comment_meta( $comment_id, 'pvr_notify_admin_sent', 1 );
 		}
 
 		$is_approved = $approved !== null
@@ -32,8 +52,9 @@ class PVREV_Notifications {
 			: '1' === (string) $comment->comment_approved || 'approve' === (string) $comment->comment_approved;
 
 		$notify_author = 'yes' === (string) get_option( 'pvr_notify_author_received', 'yes' );
-		if ( $notify_author && $is_approved && ! empty( $comment->comment_author_email ) ) {
+		if ( $notify_author && $is_approved && ! empty( $comment->comment_author_email ) && ! get_comment_meta( $comment_id, 'pvr_notify_author_sent', true ) ) {
 			self::send_author_confirmation( $comment, $product );
+			update_comment_meta( $comment_id, 'pvr_notify_author_sent', 1 );
 		}
 	}
 
@@ -95,7 +116,7 @@ class PVREV_Notifications {
 		$body    = self::build_admin_review_email( $comment, $product );
 		$headers = [ 'Content-Type: text/html; charset=UTF-8' ];
 
-		$sent = wp_mail( $recipient, $subject, $body, $headers );
+		$sent = self::wp_mail_tagged( $recipient, $subject, $body, $headers );
 		if ( ! $sent ) {
 			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Genuine error tracking.
 			error_log( '[PVR] Failed to send admin notification for comment ' . $comment->comment_ID );
@@ -118,7 +139,7 @@ class PVREV_Notifications {
 		$body    = self::build_author_confirmation_email( $comment, $product );
 		$headers = [ 'Content-Type: text/html; charset=UTF-8' ];
 
-		$sent = wp_mail( $recipient, $subject, $body, $headers );
+		$sent = self::wp_mail_tagged( $recipient, $subject, $body, $headers );
 		if ( ! $sent ) {
 			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Genuine error tracking.
 			error_log( '[PVR] Failed to send author confirmation for comment ' . $comment->comment_ID );
@@ -156,7 +177,7 @@ class PVREV_Notifications {
 		$html    = PVREV_Email_Template::wrap( $subject, $body, $subject );
 		$headers = [ 'Content-Type: text/html; charset=UTF-8' ];
 
-		$sent = wp_mail( $recipient, $subject, $html, $headers );
+		$sent = self::wp_mail_tagged( $recipient, $subject, $html, $headers );
 		if ( ! $sent ) {
 			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Genuine error tracking.
 			error_log( '[PVR] Failed to send reply notification for comment ' . $comment->comment_ID );
@@ -196,7 +217,7 @@ class PVREV_Notifications {
 		$html    = PVREV_Email_Template::wrap( $subject, $body, $subject );
 		$headers = [ 'Content-Type: text/html; charset=UTF-8' ];
 
-		$sent = wp_mail( $recipient, $subject, $html, $headers );
+		$sent = self::wp_mail_tagged( $recipient, $subject, $html, $headers );
 		if ( ! $sent ) {
 			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Genuine error tracking.
 			error_log( '[PVR] Failed to send store reply notification for comment ' . $comment->comment_ID );

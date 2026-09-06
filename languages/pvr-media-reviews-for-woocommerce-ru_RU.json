@@ -1052,5 +1052,19 @@
   "Number of reviews for this manufacturer": "Количество отзывов для этого производителя",
   "Number of reviews for this category and manufacturer": "Количество отзывов для этой категории и производителя",
   "These templates are applied when filtering by manufacturer. The general values above are used when no manufacturer is selected.": "Эти шаблоны применяются при фильтрации по производителю. Общие значения выше используются, если производитель не выбран.",
-  "These templates are applied when filtering by both category and manufacturer at the same time.": "Эти шаблоны применяются при одновременной фильтрации по категории и производителю."
+  "These templates are applied when filtering by both category and manufacturer at the same time.": "Эти шаблоны применяются при одновременной фильтрации по категории и производителю.",
+  "The plugin will write the new limits to .htaccess (Apache mod_php or LiteSpeed detected). A safety check will verify the site responds correctly after writing, and the changes take effect immediately.": "Плагин запишет новые лимиты в .htaccess (обнаружен Apache mod_php или LiteSpeed). После записи выполнится проверка доступности сайта, изменения вступают в силу сразу.",
+  "The plugin will write the new limits to .user.ini (PHP-FPM or CGI/FastCGI detected).": "Плагин запишет новые лимиты в .user.ini (обнаружен PHP-FPM или CGI/FastCGI).",
+  "Changes are not instant:": "Изменения не мгновенны:",
+  "PHP-FPM/CGI caches .user.ini for ~5 minutes (user_ini.cache_ttl). After clicking \"Apply Changes\":": "PHP-FPM/CGI кэширует .user.ini на ~5 минут (user_ini.cache_ttl). После нажатия «Apply Changes»:",
+  "The status below will show \"Pending\" — this is normal, the file is already written.": "Статус ниже покажет «Pending» — это нормально, файл уже записан.",
+  "Wait at least 5 minutes. Do not click \"Apply Changes\" repeatedly — it will not speed anything up.": "Подождите минимум 5 минут. Не нажимайте «Apply Changes» повторно — это ничего не ускорит.",
+  "After ~5 minutes the status updates to \"Applied\" automatically, or check the \"Current Values\" above.": "Через ~5 минут статус сменится на «Applied» автоматически, либо проверьте значения «Current Values» выше.",
+  "Add these lines directly to your .htaccess file in the site root (works with Apache mod_php and LiteSpeed):": "Добавьте эти строки прямо в файл .htaccess в корне сайта (работает с Apache mod_php и LiteSpeed):",
+  "Do not wrap these lines in <IfModule> — the PHP module name differs between PHP versions (mod_php.c for PHP 8, mod_php7.c for PHP 7), so a wrong name silently disables the directives. This method works only when PHP runs as an Apache module (SAPI: apache2handler) or on LiteSpeed. It will cause a 500 error on nginx, PHP-FPM or suPHP.": "Не оборачивайте эти строки в <IfModule> — имя PHP-модуля отличается между версиями PHP (mod_php.c для PHP 8, mod_php7.c для PHP 7), и неверное имя молча отключает директивы. Метод работает только когда PHP выполняется как модуль Apache (SAPI: apache2handler) или на LiteSpeed. Вызовет ошибку 500 на nginx, PHP-FPM или suPHP.",
+  "Important: PHP-FPM and CGI/FastCGI cache .user.ini for user_ini.cache_ttl seconds (default 300). New values do NOT take effect immediately — wait at least 5 minutes, then check the \"Current Values\" above. Clicking \"Apply Changes\" again will not speed this up.": "Важно: PHP-FPM и CGI/FastCGI кэшируют .user.ini на user_ini.cache_ttl секунд (по умолчанию 300). Новые значения НЕ вступают в силу сразу — подождите минимум 5 минут, затем проверьте «Current Values» выше. Повторное нажатие «Apply Changes» ничего не ускорит.",
+  "Manufacturers": "Производители",
+  "Sort by:": "Сортировать по:",
+  "Show %1$d more reviews out of %2$d": "Показать ещё %1$d отзывов из %2$d",
+  "Show %d more reviews": "Показать ещё %d отзывов"
 }

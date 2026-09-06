@@ -2044,13 +2044,27 @@ class PVREV_Settings {
 
             <p style="margin: 0 0 16px; color: #666; font-size: 13px;">
                 <?php if ( 'htaccess' === $recommended_method ) : ?>
-                    <?php esc_html_e( 'The plugin will write the new limits to .htaccess (Apache mod_php detected). A safety check will verify the site responds correctly after writing.', 'pvr-media-reviews-for-woocommerce' ); ?>
+                    <?php esc_html_e( 'The plugin will write the new limits to .htaccess (Apache mod_php or LiteSpeed detected). A safety check will verify the site responds correctly after writing, and the changes take effect immediately.', 'pvr-media-reviews-for-woocommerce' ); ?>
                 <?php elseif ( 'user_ini' === $recommended_method ) : ?>
-                    <?php esc_html_e( 'The plugin will write the new limits to .user.ini (PHP-FPM detected). Note that .user.ini changes are cached by PHP and may take a few minutes to take effect.', 'pvr-media-reviews-for-woocommerce' ); ?>
+                    <?php esc_html_e( 'The plugin will write the new limits to .user.ini (PHP-FPM or CGI/FastCGI detected).', 'pvr-media-reviews-for-woocommerce' ); ?>
                 <?php else : ?>
                     <?php esc_html_e( 'Automatic configuration is not available for your server environment. Please use the manual instructions below.', 'pvr-media-reviews-for-woocommerce' ); ?>
                 <?php endif; ?>
             </p>
+
+            <?php if ( 'user_ini' === $recommended_method ) : ?>
+                <div class="pvr-notice pvr-notice--warning" style="margin-bottom: 16px;">
+                    <p style="margin: 0 0 4px;">
+                        <strong><?php esc_html_e( 'Changes are not instant:', 'pvr-media-reviews-for-woocommerce' ); ?></strong>
+                        <?php esc_html_e( 'PHP-FPM/CGI caches .user.ini for ~5 minutes (user_ini.cache_ttl). After clicking "Apply Changes":', 'pvr-media-reviews-for-woocommerce' ); ?>
+                    </p>
+                    <ul style="margin: 0; padding-left: 18px; font-size: 13px;">
+                        <li><?php esc_html_e( 'The status below will show "Pending" — this is normal, the file is already written.', 'pvr-media-reviews-for-woocommerce' ); ?></li>
+                        <li><?php esc_html_e( 'Wait at least 5 minutes. Do not click "Apply Changes" repeatedly — it will not speed anything up.', 'pvr-media-reviews-for-woocommerce' ); ?></li>
+                        <li><?php esc_html_e( 'After ~5 minutes the status updates to "Applied" automatically, or check the "Current Values" above.', 'pvr-media-reviews-for-woocommerce' ); ?></li>
+                    </ul>
+                </div>
+            <?php endif; ?>
 
             <?php if ( 'none' !== $recommended_method && $ini_writable ) : ?>
                 <form id="pvr-system-limits-form">
@@ -2085,7 +2099,6 @@ class PVREV_Settings {
                     </p>
                 </div>
             <?php endif; ?>
-            </script>
         </div>
 
         <?php if ( $ini_exists && '' !== trim( $ini_content ) ) : ?>
@@ -2108,7 +2121,7 @@ class PVREV_Settings {
         $htaccess_content = '';
         if ( $htaccess_exists ) {
             $htaccess_full = @file_get_contents( $htaccess_path );
-            if ( false !== $htaccess_full && false !== strpos( $htaccess_full, 'BEGIN PVR PHP Limits' ) ) {
+            if ( false !== $htaccess_full && false !== strpos( $htaccess_full, 'BEGIN PVREV PHP Limits' ) ) {
                 $htaccess_content = $htaccess_full;
             }
         }
@@ -2138,17 +2151,15 @@ class PVREV_Settings {
 
                 <div class="pvr-manual-tab-content active" id="pvr-manual-apache">
                     <p style="margin: 0 0 12px; color: #666; font-size: 13px;">
-                        <?php esc_html_e( 'Add these lines inside the <IfModule mod_php*.c> block or directly in your .htaccess file in the site root:', 'pvr-media-reviews-for-woocommerce' ); ?>
+                        <?php esc_html_e( 'Add these lines directly to your .htaccess file in the site root (works with Apache mod_php and LiteSpeed):', 'pvr-media-reviews-for-woocommerce' ); ?>
                     </p>
                     <pre style="background: #f6f7f7; padding: 12px; border-radius: 4px; font-size: 12px; overflow-x: auto;"><?php
-                        echo esc_html( '<IfModule mod_php*.c>' ) . "\n";
                         foreach ( $limits_meta as $limit ) {
                             echo esc_html( 'php_value ' . $limit['key'] . ' ' . $limit['recommended'] ) . "\n";
                         }
-                        echo esc_html( '</IfModule>' );
                     ?></pre>
                     <p style="margin: 12px 0 0; font-size: 12px; color: #666;">
-                        <?php esc_html_e( 'This method works only with Apache mod_php. It will cause a 500 error on nginx or suPHP.', 'pvr-media-reviews-for-woocommerce' ); ?>
+                        <?php esc_html_e( 'Do not wrap these lines in <IfModule> — the PHP module name differs between PHP versions (mod_php.c for PHP 8, mod_php7.c for PHP 7), so a wrong name silently disables the directives. This method works only when PHP runs as an Apache module (SAPI: apache2handler) or on LiteSpeed. It will cause a 500 error on nginx, PHP-FPM or suPHP.', 'pvr-media-reviews-for-woocommerce' ); ?>
                     </p>
                 </div>
 
@@ -2162,7 +2173,7 @@ class PVREV_Settings {
                         }
                     ?></pre>
                     <p style="margin: 12px 0 0; font-size: 12px; color: #666;">
-                        <?php esc_html_e( 'Note: PHP-FPM caches .user.ini for the duration of user_ini.cache_ttl (default 300 seconds). Changes may take a few minutes to apply.', 'pvr-media-reviews-for-woocommerce' ); ?>
+                        <?php esc_html_e( 'Important: PHP-FPM and CGI/FastCGI cache .user.ini for user_ini.cache_ttl seconds (default 300). New values do NOT take effect immediately — wait at least 5 minutes, then check the "Current Values" above. Clicking "Apply Changes" again will not speed this up.', 'pvr-media-reviews-for-woocommerce' ); ?>
                     </p>
                 </div>
 

@@ -1023,5 +1023,19 @@
   "Number of reviews for this manufacturer": "Nombre d’avis pour ce fabricant",
   "Number of reviews for this category and manufacturer": "Nombre d’avis pour cette catégorie et ce fabricant",
   "These templates are applied when filtering by manufacturer. The general values above are used when no manufacturer is selected.": "Ces modèles sont appliqués lors du filtrage par fabricant. Les valeurs générales ci-dessus sont utilisées lorsqu’aucun fabricant n’est sélectionné.",
-  "These templates are applied when filtering by both category and manufacturer at the same time.": "Ces modèles sont appliqués lors du filtrage simultané par catégorie et fabricant."
+  "These templates are applied when filtering by both category and manufacturer at the same time.": "Ces modèles sont appliqués lors du filtrage simultané par catégorie et fabricant.",
+  "The plugin will write the new limits to .htaccess (Apache mod_php or LiteSpeed detected). A safety check will verify the site responds correctly after writing, and the changes take effect immediately.": "Le plugin écrira les nouvelles limites dans .htaccess (Apache mod_php ou LiteSpeed détecté). Une vérification de sécurité confirmera que le site répond correctement après l'écriture, et les changements s'appliquent immédiatement.",
+  "The plugin will write the new limits to .user.ini (PHP-FPM or CGI/FastCGI detected).": "Le plugin écrira les nouvelles limites dans .user.ini (PHP-FPM ou CGI/FastCGI détecté).",
+  "Changes are not instant:": "Les changements ne sont pas instantanés :",
+  "PHP-FPM/CGI caches .user.ini for ~5 minutes (user_ini.cache_ttl). After clicking \"Apply Changes\":": "PHP-FPM/CGI met .user.ini en cache pendant ~5 minutes (user_ini.cache_ttl). Après avoir cliqué sur « Apply Changes » :",
+  "The status below will show \"Pending\" — this is normal, the file is already written.": "Le statut ci-dessous affichera « Pending » — c'est normal, le fichier est déjà écrit.",
+  "Wait at least 5 minutes. Do not click \"Apply Changes\" repeatedly — it will not speed anything up.": "Attendez au moins 5 minutes. Ne cliquez pas plusieurs fois sur « Apply Changes » — cela n'accélérera rien.",
+  "After ~5 minutes the status updates to \"Applied\" automatically, or check the \"Current Values\" above.": "Après ~5 minutes, le statut passe automatiquement à « Applied », ou vérifiez les « Current Values » ci-dessus.",
+  "Add these lines directly to your .htaccess file in the site root (works with Apache mod_php and LiteSpeed):": "Ajoutez ces lignes directement dans votre fichier .htaccess à la racine du site (fonctionne avec Apache mod_php et LiteSpeed) :",
+  "Do not wrap these lines in <IfModule> — the PHP module name differs between PHP versions (mod_php.c for PHP 8, mod_php7.c for PHP 7), so a wrong name silently disables the directives. This method works only when PHP runs as an Apache module (SAPI: apache2handler) or on LiteSpeed. It will cause a 500 error on nginx, PHP-FPM or suPHP.": "N'enveloppez pas ces lignes dans <IfModule> — le nom du module PHP diffère selon les versions (mod_php.c pour PHP 8, mod_php7.c pour PHP 7), un mauvais nom désactive silencieusement les directives. Cette méthode fonctionne uniquement lorsque PHP s'exécute comme module Apache (SAPI : apache2handler) ou sur LiteSpeed. Elle provoquera une erreur 500 sur nginx, PHP-FPM ou suPHP.",
+  "Important: PHP-FPM and CGI/FastCGI cache .user.ini for user_ini.cache_ttl seconds (default 300). New values do NOT take effect immediately — wait at least 5 minutes, then check the \"Current Values\" above. Clicking \"Apply Changes\" again will not speed this up.": "Important : PHP-FPM et CGI/FastCGI mettent .user.ini en cache pendant user_ini.cache_ttl secondes (300 par défaut). Les nouvelles valeurs ne s'appliquent PAS immédiatement — attendez au moins 5 minutes, puis vérifiez les « Current Values » ci-dessus. Cliquer de nouveau sur « Apply Changes » n'accélérera rien.",
+  "Manufacturers": "Fabricants",
+  "Sort by:": "Trier par :",
+  "Show %1$d more reviews out of %2$d": "Afficher %1$d avis de plus sur %2$d",
+  "Show %d more reviews": "Afficher %d avis de plus"
 }

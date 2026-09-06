@@ -1023,5 +1023,19 @@
   "Number of reviews for this manufacturer": "Anzahl der Bewertungen für diesen Hersteller",
   "Number of reviews for this category and manufacturer": "Anzahl der Bewertungen für diese Kategorie und diesen Hersteller",
   "These templates are applied when filtering by manufacturer. The general values above are used when no manufacturer is selected.": "Diese Vorlagen werden beim Filtern nach Hersteller angewendet. Die allgemeinen Werte oben werden verwendet, wenn kein Hersteller ausgewählt ist.",
-  "These templates are applied when filtering by both category and manufacturer at the same time.": "Diese Vorlagen werden beim gleichzeitigen Filtern nach Kategorie und Hersteller angewendet."
+  "These templates are applied when filtering by both category and manufacturer at the same time.": "Diese Vorlagen werden beim gleichzeitigen Filtern nach Kategorie und Hersteller angewendet.",
+  "The plugin will write the new limits to .htaccess (Apache mod_php or LiteSpeed detected). A safety check will verify the site responds correctly after writing, and the changes take effect immediately.": "Das Plugin schreibt die neuen Limits in .htaccess (Apache mod_php oder LiteSpeed erkannt). Eine Sicherheitsprüfung bestätigt danach, dass die Site korrekt antwortet; die Änderungen gelten sofort.",
+  "The plugin will write the new limits to .user.ini (PHP-FPM or CGI/FastCGI detected).": "Das Plugin schreibt die neuen Limits in .user.ini (PHP-FPM oder CGI/FastCGI erkannt).",
+  "Changes are not instant:": "Änderungen sind nicht sofort wirksam:",
+  "PHP-FPM/CGI caches .user.ini for ~5 minutes (user_ini.cache_ttl). After clicking \"Apply Changes\":": "PHP-FPM/CGI cacht .user.ini für ca. 5 Minuten (user_ini.cache_ttl). Nach dem Klick auf „Apply Changes“:",
+  "The status below will show \"Pending\" — this is normal, the file is already written.": "Der Status unten zeigt „Pending“ — das ist normal, die Datei ist bereits geschrieben.",
+  "Wait at least 5 minutes. Do not click \"Apply Changes\" repeatedly — it will not speed anything up.": "Warten Sie mindestens 5 Minuten. Klicken Sie nicht mehrfach auf „Apply Changes“ — das beschleunigt nichts.",
+  "After ~5 minutes the status updates to \"Applied\" automatically, or check the \"Current Values\" above.": "Nach ca. 5 Minuten wechselt der Status automatisch zu „Applied“, oder prüfen Sie die „Current Values“ oben.",
+  "Add these lines directly to your .htaccess file in the site root (works with Apache mod_php and LiteSpeed):": "Fügen Sie diese Zeilen direkt in Ihre .htaccess im Site-Root ein (funktioniert mit Apache mod_php und LiteSpeed):",
+  "Do not wrap these lines in <IfModule> — the PHP module name differs between PHP versions (mod_php.c for PHP 8, mod_php7.c for PHP 7), so a wrong name silently disables the directives. This method works only when PHP runs as an Apache module (SAPI: apache2handler) or on LiteSpeed. It will cause a 500 error on nginx, PHP-FPM or suPHP.": "Umschließen Sie diese Zeilen nicht mit <IfModule> — der Name des PHP-Moduls unterscheidet sich je nach PHP-Version (mod_php.c für PHP 8, mod_php7.c für PHP 7); ein falscher Name deaktiviert die Direktiven stillschweigend. Diese Methode funktioniert nur, wenn PHP als Apache-Modul läuft (SAPI: apache2handler) oder auf LiteSpeed. Sie verursacht einen 500-Fehler bei nginx, PHP-FPM oder suPHP.",
+  "Important: PHP-FPM and CGI/FastCGI cache .user.ini for user_ini.cache_ttl seconds (default 300). New values do NOT take effect immediately — wait at least 5 minutes, then check the \"Current Values\" above. Clicking \"Apply Changes\" again will not speed this up.": "Wichtig: PHP-FPM und CGI/FastCGI cachen .user.ini für user_ini.cache_ttl Sekunden (Standard 300). Neue Werte werden NICHT sofort wirksam — warten Sie mindestens 5 Minuten und prüfen Sie dann die „Current Values“ oben. Erneutes Klicken auf „Apply Changes“ beschleunigt nichts.",
+  "Manufacturers": "Hersteller",
+  "Sort by:": "Sortieren nach:",
+  "Show %1$d more reviews out of %2$d": "%1$d weitere Bewertungen von %2$d anzeigen",
+  "Show %d more reviews": "%d weitere Bewertungen anzeigen"
 }

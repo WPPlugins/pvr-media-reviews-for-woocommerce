@@ -76,17 +76,26 @@ class PVREV_Plugin {
 		$schema = new PVREV_Schema();
 		$schema->init();
 
-		$from = PVREV_Notifications::get_email_from();
+		// Apply the plugin From name/address only to emails sent by this plugin
+		// (flagged right before wp_mail()) — never override the whole site's sender.
 		add_filter(
 			'wp_mail_from',
-			function() use ( $from ) {
-				return ! empty( $from['from_email'] ) ? $from['from_email'] : get_option( 'admin_email' );
+			function( $email ) {
+				if ( ! PVREV_Notifications::$use_plugin_from ) {
+					return $email;
+				}
+				$from = PVREV_Notifications::get_email_from();
+				return ! empty( $from['from_email'] ) ? $from['from_email'] : $email;
 			}
 		);
 		add_filter(
 			'wp_mail_from_name',
-			function() use ( $from ) {
-				return ! empty( $from['from_name'] ) ? $from['from_name'] : get_bloginfo( 'name' );
+			function( $name ) {
+				if ( ! PVREV_Notifications::$use_plugin_from ) {
+					return $name;
+				}
+				$from = PVREV_Notifications::get_email_from();
+				return ! empty( $from['from_name'] ) ? $from['from_name'] : $name;
 			}
 		);
 	}

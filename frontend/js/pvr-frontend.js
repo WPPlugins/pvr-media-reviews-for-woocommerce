@@ -2152,7 +2152,11 @@
             return;
         }
 
-        var previewItems = items.slice(0, 12);
+        // data-media-limit="all" — show every loaded item; number — first N; absent — 12 (product page).
+        var limitRaw = showcase.dataset.mediaLimit;
+        var previewLimit = limitRaw === 'all' ? Infinity : (parseInt(limitRaw, 10) || 12);
+        var previewItems = items.slice(0, previewLimit);
+
         feed.innerHTML = '';
         previewItems.forEach(function(item) {
             var mediaButton = createProductMediaButton(item);
@@ -2167,11 +2171,57 @@
         DragScrollManager.initElement(feed);
 
         openAllButton.textContent = getText('media_show_all', 'Show all media');
-        openAllButton.addEventListener('click', function() {
+        // onclick (not addEventListener): pvrAppendProductMediaGallery re-assigns it
+        // with the extended item list as more reviews are loaded.
+        openAllButton.onclick = function() {
             openProductMediaGridModal(items);
-        });
+        };
 
         showcase.removeAttribute('hidden');
+    }
+
+    /**
+     * Append media items loaded with "Show more" to the end of the strip
+     * (reviews page). Full rebuild happens on filtering via refreshProductMediaGallery.
+     */
+    function pvrAppendProductMediaGallery() {
+        var showcase = document.getElementById('pvr-product-media-showcase');
+        var feed = document.getElementById('pvr-product-media-feed');
+        var openAllButton = document.getElementById('pvr-open-all-media');
+        if (!showcase || !feed || !openAllButton) {
+            return;
+        }
+
+        var items = collectProductMediaItems();
+        if (!items.length) {
+            showcase.setAttribute('hidden', 'hidden');
+            return;
+        }
+
+        var limitRaw = showcase.dataset.mediaLimit;
+        var previewLimit = limitRaw === 'all' ? Infinity : (parseInt(limitRaw, 10) || 12);
+        var existing = feed.children.length;
+        var freshItems = items.slice(existing, previewLimit === Infinity ? items.length : previewLimit);
+
+        freshItems.forEach(function(item) {
+            var mediaButton = createProductMediaButton(item);
+            if (!mediaButton) {
+                return;
+            }
+            mediaButton.addEventListener('click', function() {
+                openMediaFromItem(item);
+            });
+            feed.appendChild(mediaButton);
+        });
+
+        // "Show all media" always opens the grid with every loaded item.
+        openAllButton.onclick = function() {
+            openProductMediaGridModal(items);
+        };
+
+        if (freshItems.length) {
+            showcase.removeAttribute('hidden');
+        }
     }
 
     function cloneReviewBlock(reviewItem, selector, className) {
@@ -3310,4 +3360,8 @@
             }
         });
     });
+    // Expose gallery refresh for the reviews page (pro) module.
+    window.PVREV = window.PVREV || {};
+    window.PVREV.refreshProductMediaGallery = pvrInitProductMediaGallery;
+    window.PVREV.appendProductMediaGallery = pvrAppendProductMediaGallery;
 })(window);

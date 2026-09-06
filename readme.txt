@@ -4,13 +4,13 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.0.7
+Stable tag: 1.0.8
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Add photo and video reviews to WooCommerce. Compress videos in the browser before upload and showcase customer media with galleries, voting and store replies.
+Photo and video reviews for WooCommerce. Browser-side video compression, media galleries, helpful voting and store replies.
 
 == Description ==
 
@@ -129,6 +129,22 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.0.8 =
+* Reviews Page (Pro): customer media strip between filters and sorting — all media from loaded reviews with a "Show all media" grid; new thumbnails append after "Show more"
+* Reviews Page (Pro): filter sections now have headers (Categories / Manufacturers), smaller filter buttons
+* Reviews Page (Pro): sorting restyled as text links with direction arrow (like the demo page)
+* Reviews Page (Pro): "Show more" is a text block with a refresh icon and remaining-count ("Show 12 more reviews out of 37"); pagination now follows the loaded pages
+* Reviews Page (Pro): fixed an invalid wpdb::prepare call notice when no filter was selected
+* Reviews Page (Pro): removed a stray closing script tag on the System Info tab; fixed .htaccess block preview detection
+* Emails & Notifications: plugin From name/address is now applied only to plugin emails (no longer overrides all site emails)
+* Emails & Notifications: fixed duplicate admin/author notifications when reviews have media
+* Emails & Notifications: author confirmation is now sent when a review is manually approved
+* Coupons (Pro): coupons are now actually issued (hook name mismatch fixed); correct reward type for reviews with media; no coupons for reviews pending moderation
+* Reminders (Pro): fixed broken unsubscribe link, unsubscribed customers are skipped
+* Reminders (Pro): fixed broken UTF-8 encoding in multipart emails
+* System Info: fixed "Change PHP Limits" never working on Apache (invalid IfModule wildcard), added CGI/FastCGI and LiteSpeed support; manual instructions updated
+* System Info: added clear notice that .user.ini changes take ~5 minutes (PHP-FPM/CGI cache) so users do not re-click "Apply Changes"
 
 = 1.0.7 =
 * Reviews Page (Pro): new manufacturer filter based on native WooCommerce Brands
