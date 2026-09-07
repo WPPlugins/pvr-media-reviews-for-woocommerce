@@ -151,14 +151,14 @@ class PVREV_Admin {
 			'pvr-admin',
 			PVREV_PLUGIN_URL . 'admin/css/pvr-admin.css',
 			[],
-			PVREV_VERSION
+			(string) filemtime( PVREV_PLUGIN_DIR . 'admin/css/pvr-admin.css' )
 		);
 
 		wp_enqueue_script(
 			'pvr-admin',
 			PVREV_PLUGIN_URL . 'admin/js/pvr-admin.js',
 			[],
-			PVREV_VERSION,
+			(string) filemtime( PVREV_PLUGIN_DIR . 'admin/js/pvr-admin.js' ),
 			true
 		);
 
@@ -190,6 +190,7 @@ class PVREV_Admin {
 				'nonce'    => wp_create_nonce( 'pvrev_admin' ),
 				'upload_nonce' => wp_create_nonce( 'pvrev_upload_media' ),
 				'criteria_nonce' => wp_create_nonce( 'pvrev_criteria_action' ),
+				'landing_nonce' => wp_create_nonce( 'pvrev_reviews_landing' ),
 				'edit_page_url' => admin_url( 'admin.php?page=pvr-reviews&action=edit' ),
 				'default_status' => $default_status,
 				'default_admin_name' => get_option( 'pvr_default_admin_name', 'Manager' ),
@@ -243,6 +244,18 @@ class PVREV_Admin {
 					'checking_updates'  => __( 'Checking for updates...', 'pvr-media-reviews-for-woocommerce' ),
 					'latest_version'    => __( 'You are using the latest version.', 'pvr-media-reviews-for-woocommerce' ),
 					'update_installed'  => __( 'Update installed successfully! Reloading...', 'pvr-media-reviews-for-woocommerce' ),
+					'no_backups'        => __( 'No backups yet.', 'pvr-media-reviews-for-woocommerce' ),
+					'download'          => __( 'Download', 'pvr-media-reviews-for-woocommerce' ),
+					'restore'           => __( 'Restore', 'pvr-media-reviews-for-woocommerce' ),
+					'create_backup'     => __( 'Create Backup', 'pvr-media-reviews-for-woocommerce' ),
+					'creating_backup'   => __( 'Creating...', 'pvr-media-reviews-for-woocommerce' ),
+					'restoring'         => __( 'Restoring...', 'pvr-media-reviews-for-woocommerce' ),
+					'confirm_restore'   => __( 'This will overwrite the current plugin files with the backup version. Continue?', 'pvr-media-reviews-for-woocommerce' ),
+					'saving'            => __( 'Saving...', 'pvr-media-reviews-for-woocommerce' ),
+					'save_failed'       => __( 'Failed to save settings.', 'pvr-media-reviews-for-woocommerce' ),
+					'unsaved_changes'   => __( 'You have unsaved changes. Leave without saving?', 'pvr-media-reviews-for-woocommerce' ),
+					'remove_watermark_confirm' => __( 'Remove the watermark image? Unsaved changes on this tab will be saved too.', 'pvr-media-reviews-for-woocommerce' ),
+					'reset_confirm'     => __( 'Are you sure you want to reset all settings to defaults? This cannot be undone.', 'pvr-media-reviews-for-woocommerce' ),
 					'applying'          => __( 'Applying...', 'pvr-media-reviews-for-woocommerce' ),
 					'apply_changes'     => __( 'Apply Changes', 'pvr-media-reviews-for-woocommerce' ),
 					'request_failed'    => __( 'Request failed. Please try again.', 'pvr-media-reviews-for-woocommerce' ),

@@ -24,6 +24,26 @@ $args = [
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
 $reviews = get_comments( $args );
 
+// Pagination settings (General tab): slice the full list per page and
+// expose "Show more" / numbered pagination, mirroring the all-reviews page.
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$per_page   = max( 1, (int) get_option( 'pvr_reviews_per_page', 10 ) );
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$show_more  = 'yes' === (string) get_option( 'pvr_reviews_show_more', 'yes' );
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$use_pagination = 'yes' === (string) get_option( 'pvr_reviews_pagination', 'yes' );
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound, WordPress.Security.NonceVerification.Recommended -- Read-only URL parameter.
+$cpage  = max( 1, (int) ( $_GET['cpage'] ?? 1 ) );
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$total_reviews  = count( $reviews );
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$total_pages    = (int) ceil( $total_reviews / $per_page );
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$has_more       = $cpage * $per_page < $total_reviews;
+
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$reviews = array_slice( $reviews, ( $cpage - 1 ) * $per_page, $per_page );
+
 if ( ! class_exists( 'PVREV_Review' ) ) {
     require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-review.php';
 }
@@ -267,6 +287,14 @@ $review_count = $rating_count;
             endforeach; ?>
         <?php endif; ?>
     </div>
+
+    <?php
+    // "Show more" + numbered pagination — mirrors the all-reviews page.
+    if ( ! empty( $reviews ) && ( $show_more || $use_pagination ) ) {
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Method escapes all output internally.
+        echo PVREV_Hooks::render_product_reviews_nav( $product_id, $cpage, $per_page, $total_reviews, $has_more, $show_more, $use_pagination );
+    }
+    ?>
 
     <?php include PVREV_PLUGIN_DIR . 'frontend/templates/js-dom-templates.php'; ?>
 	<?php include PVREV_PLUGIN_DIR . 'frontend/templates/media-review-modal.php'; ?>

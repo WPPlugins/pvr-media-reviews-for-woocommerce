@@ -146,6 +146,21 @@ class PVREV_Installer {
             KEY idx_status (status, scheduled_at),
             KEY idx_order (order_id)
 	) $charset;" );
+
+		dbDelta( "CREATE TABLE $wpdb->pvr_reviews_page_seo (
+            id bigint(20) NOT NULL AUTO_INCREMENT,
+            category_slug varchar(200) NOT NULL DEFAULT '',
+            manufacturer_slug varchar(200) NOT NULL DEFAULT '',
+            h1 varchar(255) NOT NULL DEFAULT '',
+            seo_title varchar(255) NOT NULL DEFAULT '',
+            seo_desc text,
+            description longtext,
+            status varchar(20) DEFAULT 'active',
+            updated_at datetime DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (id),
+            KEY idx_category (category_slug),
+            KEY idx_manufacturer (manufacturer_slug)
+        ) $charset;" );
 	}
 
 	public static function migrate_v102() {
@@ -188,7 +203,7 @@ class PVREV_Installer {
 			'pvr_max_photos'                 => 5,
 			'pvr_max_videos'                 => 3,
 			'pvr_max_photo_size_mb'          => 8,
-			'pvr_min_photo_size_mb'          => 0.1,
+			'pvr_min_photo_size_mb'          => 0.01,
 			'pvr_max_video_size_mb'          => 500,
 			'pvr_min_video_size_mb'          => 0.1,
 			'pvr_min_video_duration_sec'     => 3,
@@ -222,6 +237,9 @@ class PVREV_Installer {
 			'pvr_auto_approve_all'           => 'no',
 			'pvr_auto_approve_registered'    => 'yes',
 			'pvr_reply_status_default'       => 'hold',
+			'pvr_reviews_per_page'           => 10,
+			'pvr_reviews_pagination'         => 'yes',
+			'pvr_reviews_show_more'          => 'yes',
 			'pvr_notify_admin_new_review'    => 'yes',
 			'pvr_notify_author_received'     => 'yes',
 			'pvr_notify_author_on_reply'     => 'yes',
@@ -242,7 +260,7 @@ class PVREV_Installer {
 			'pvr_can_review'                 => 'all',
 			'pvr_can_reply'                  => 'all',
 			'pvr_can_vote'                   => 'all',
-			'pvrev_show_pros_cons'             => 'yes',
+			'pvr_show_pros_cons'                => 'yes',
 			'pvr_show_phone'                 => 'no',
 			'pvr_show_city'                  => 'no',
 			'pvr_min_name_len'               => 3,

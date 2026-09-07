@@ -264,15 +264,29 @@
         }
     }
 
+    function getAllowedPhotoTypes() {
+        if (window.PVREV && Array.isArray(window.PVREV.allowed_photo_types) && window.PVREV.allowed_photo_types.length) {
+            return window.PVREV.allowed_photo_types;
+        }
+        return ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    }
+
+    function getAllowedVideoTypes() {
+        if (window.PVREV && Array.isArray(window.PVREV.allowed_video_types) && window.PVREV.allowed_video_types.length) {
+            return window.PVREV.allowed_video_types;
+        }
+        return ['video/mp4', 'video/webm', 'video/quicktime'];
+    }
+
     function validateFile(file) {
-        var ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-        var ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
+        var ALLOWED_PHOTO_TYPES = getAllowedPhotoTypes();
+        var ALLOWED_VIDEO_TYPES = getAllowedVideoTypes();
 
         var isPhoto = ALLOWED_PHOTO_TYPES.indexOf(file.type) !== -1;
         var isVideo = ALLOWED_VIDEO_TYPES.indexOf(file.type) !== -1;
 
         if (!isPhoto && !isVideo) {
-            return getText('upload_type_not_supported', 'File type not supported: ') + file.type;
+            return getText('upload_type_not_supported', 'File type not supported: ') + (file.type || file.name);
         }
 
         var serverMaxMb = getServerMaxUploadMb();
@@ -663,10 +677,29 @@
     }
 
     function blobToFileData(blob, fileName, mimeType) {
+        var mime = mimeType || (blob && blob.type) || 'application/octet-stream';
+
+        // Keep the file extension in sync with the actual (re-encoded) mime type:
+        // browsers that cannot export a given canvas type silently fall back to
+        // PNG, so a "name.webp" file could otherwise carry PNG content.
+        var mimeExt = {
+            'image/jpeg': '.jpg',
+            'image/png': '.png',
+            'image/webp': '.webp'
+        };
+        var baseName = fileName || 'upload-file';
+        if (mimeExt[mime]) {
+            var dot = baseName.lastIndexOf('.');
+            var ext = dot > 0 ? baseName.slice(dot).toLowerCase() : '';
+            if (ext !== mimeExt[mime]) {
+                baseName = (dot > 0 ? baseName.slice(0, dot) : baseName) + mimeExt[mime];
+            }
+        }
+
         return {
             file: blob,
-            fileName: fileName || 'upload-file',
-            mimeType: mimeType || (blob && blob.type) || 'application/octet-stream'
+            fileName: baseName,
+            mimeType: mime
         };
     }
 

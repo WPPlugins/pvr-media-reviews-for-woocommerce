@@ -2152,9 +2152,11 @@
             return;
         }
 
-        // data-media-limit="all" — show every loaded item; number — first N; absent — 12 (product page).
+        // data-media-limit="all" — show every loaded item; number — first N; absent — all (product page).
         var limitRaw = showcase.dataset.mediaLimit;
-        var previewLimit = limitRaw === 'all' ? Infinity : (parseInt(limitRaw, 10) || 12);
+        var previewLimit = limitRaw === 'all' || limitRaw === undefined || limitRaw === ''
+            ? Infinity
+            : (parseInt(limitRaw, 10) || Infinity);
         var previewItems = items.slice(0, previewLimit);
 
         feed.innerHTML = '';
@@ -3253,6 +3255,89 @@
         initPortalTooltips();
         DragScrollManager.init('pvr-review__media');
         initReviewLinks();
+
+        // Product page "Show more" — appends the next batch of reviews.
+        document.addEventListener('click', function(event) {
+            var btn = event.target.closest('#pvr-product-load-more');
+            if (!btn || btn.dataset.busy) {
+                return;
+            }
+            event.preventDefault();
+            btn.dataset.busy = '1';
+
+            var list = document.getElementById('pvr-reviews-list');
+            if (!list) {
+                delete btn.dataset.busy;
+                return;
+            }
+
+            var page = parseInt(btn.dataset.page, 10) || 1;
+            var perPage = parseInt(btn.dataset.perPage, 10) || 10;
+            var labelEl = btn.querySelector('.pvr-load-more-label');
+            var origLabel = labelEl ? labelEl.textContent : '';
+
+            btn.classList.add('pvr-is-loading');
+            btn.setAttribute('aria-busy', 'true');
+            if (labelEl) {
+                labelEl.textContent = getText('loading', 'Loading...');
+            }
+
+            var formData = new FormData();
+            formData.append('action', 'pvrev_load_more_product_reviews');
+            formData.append('nonce', (window.PVREV && PVREV.nonce) || '');
+            formData.append('product_id', btn.dataset.productId || '');
+            formData.append('page', page);
+            formData.append('per_page', perPage);
+
+            fetch((window.PVREV && PVREV.ajax_url) || '', {
+                method: 'POST',
+                body: formData,
+                credentials: 'same-origin'
+            })
+            .then(function(response) { return response.json(); })
+            .then(function(data) {
+                if (data && data.success && data.data && data.data.html) {
+                    list.insertAdjacentHTML('beforeend', data.data.html);
+
+                    if (window.PVREV && typeof window.PVREV.appendProductMediaGallery === 'function') {
+                        window.PVREV.appendProductMediaGallery();
+                    }
+
+                    if (data.data.has_more && data.data.show_more) {
+                        var holder = document.createElement('div');
+                        holder.innerHTML = data.data.show_more;
+
+                        // Sync both blocks: "Show more" (counter) and pagination
+                        // (current page follows the just-loaded batch).
+                        var wrap = holder.querySelector('#pvr-product-load-more-wrap');
+                        var oldWrap = document.getElementById('pvr-product-load-more-wrap');
+                        if (wrap && oldWrap) {
+                            oldWrap.outerHTML = wrap.outerHTML;
+                        }
+
+                        var freshPag = holder.querySelector('#pvr-product-pagination');
+                        var oldPag = document.getElementById('pvr-product-pagination');
+                        if (freshPag && oldPag) {
+                            oldPag.outerHTML = freshPag.outerHTML;
+                        }
+                    } else {
+                        btn.classList.add('pvr-load-more-btn--hidden');
+                    }
+                } else {
+                    btn.classList.add('pvr-load-more-btn--hidden');
+                }
+            })
+            .catch(function() {
+                btn.classList.remove('pvr-is-loading');
+                btn.removeAttribute('aria-busy');
+                if (labelEl) {
+                    labelEl.textContent = origLabel;
+                }
+            })
+            .finally(function() {
+                delete btn.dataset.busy;
+            });
+        });
 
         // Widget "Read more" — open media modal for review
         document.addEventListener('click', function(e) {

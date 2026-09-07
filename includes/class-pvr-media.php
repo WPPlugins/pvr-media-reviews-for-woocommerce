@@ -264,7 +264,7 @@ class PVREV_Media {
 			$max_photos        = absint( get_option( 'pvr_max_photos', 5 ) );
 			$max_videos        = absint( get_option( 'pvr_max_videos', 3 ) );
 			$max_photo_size_mb = (float) get_option( 'pvr_max_photo_size_mb', 8 );
-			$min_photo_size_mb = (float) get_option( 'pvr_min_photo_size_mb', 0.1 );
+			$min_photo_size_mb = (float) get_option( 'pvr_min_photo_size_mb', 0.01 );
 			$min_video_size_mb = (float) get_option( 'pvr_min_video_size_mb', 0.1 );
 			$max_video_size_mb = (float) get_option( 'pvr_max_video_size_mb', 500 );
 			$allowed_photos    = get_option( 'pvr_allowed_photo_types', [ 'image/jpeg', 'image/png', 'image/webp', 'image/gif' ] );

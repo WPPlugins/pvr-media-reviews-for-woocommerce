@@ -33,6 +33,7 @@ class PVREV_Plugin {
 		'pvr_criteria_meta',
 		'pvr_criteria_category',
 		'pvr_criteria_ratings',
+		'pvr_reviews_page_seo',
 	];
 
 	public static function init() {
@@ -59,6 +60,7 @@ class PVREV_Plugin {
 		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-media.php';
 
 		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-avatar.php';
+		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-cache.php';
 		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-review.php';
 		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-votes.php';
 		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-replies.php';
@@ -125,6 +127,13 @@ class PVREV_Plugin {
 			$local_key = get_option( 'pvr_license_local_key', '' );
 			if ( ! empty( $local_key ) && ! wp_next_scheduled( 'pvrev_license_check' ) ) {
 				wp_schedule_event( time(), 'daily', 'pvrev_license_check' );
+			}
+
+			// Piggyback the update check onto the daily license cron so the
+			// update server is not polled on page loads.
+			if ( class_exists( 'PVREV_Updater' ) ) {
+				add_action( 'pvrev_license_check', [ 'PVREV_Updater', 'cron_check_update' ], 20 );
+				add_action( 'admin_notices', [ 'PVREV_Updater', 'render_update_notice' ] );
 			}
 		}
 	}

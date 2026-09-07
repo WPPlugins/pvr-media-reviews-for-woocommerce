@@ -24,6 +24,8 @@ class PVREV_Settings {
 
         add_action( 'wp_ajax_pvrev_get_settings_tab', [ self::class, 'ajax_get_tab_content' ] );
         add_action( 'wp_ajax_pvrev_clear_image_cache', [ self::class, 'ajax_clear_image_cache' ] );
+        add_action( 'wp_ajax_pvrev_save_settings_tab', [ self::class, 'ajax_save_settings' ] );
+        add_action( 'admin_init', [ self::class, 'migrate_legacy_option_names' ] );
 
         add_action( 'pvrev_settings_tab_content_general', [ self::class, 'render_tab_general' ] );
         add_action( 'pvrev_settings_tab_content_limits', [ self::class, 'render_tab_limits' ] );
@@ -37,6 +39,10 @@ class PVREV_Settings {
         add_action( 'wp_ajax_pvrev_check_limits_status', [ self::class, 'ajax_check_limits_status' ] );
         add_action( 'wp_ajax_pvrev_admin_check_update', [ self::class, 'ajax_check_update' ] );
         add_action( 'wp_ajax_pvrev_admin_install_update', [ self::class, 'ajax_install_update' ] );
+        add_action( 'wp_ajax_pvrev_admin_create_backup', [ self::class, 'ajax_create_backup' ] );
+        add_action( 'wp_ajax_pvrev_admin_list_backups', [ self::class, 'ajax_list_backups' ] );
+        add_action( 'wp_ajax_pvrev_admin_restore_backup', [ self::class, 'ajax_restore_backup' ] );
+        add_action( 'wp_ajax_pvrev_admin_download_backup', [ self::class, 'ajax_download_backup' ] );
         add_action( 'admin_enqueue_scripts', [ self::class, 'enqueue_admin_scripts' ] );
     }
 
@@ -212,15 +218,34 @@ class PVREV_Settings {
     }
 
     /**
-     * Save settings form.
+     * Save settings form (no-JS fallback: redirect with flash parameter).
      *
      * @return void
      */
     public static function save() {
+        $result = self::process_save();
+
+        if ( ! $result['ok'] ) {
+            wp_safe_redirect( add_query_arg( [ 'page' => 'pvr-settings', 'tab' => $result['tab'], 'error' => $result['error'] ], admin_url( 'admin.php' ) ) );
+            exit;
+        }
+
+        $redirect_url = add_query_arg( [ 'page' => 'pvr-settings', 'tab' => $result['tab'], 'saved' => 1 ], admin_url( 'admin.php' ) );
+        $redirect_url = apply_filters( 'pvrev_settings_redirect_url', $redirect_url, $result['tab'] );
+        wp_safe_redirect( $redirect_url );
+        exit;
+    }
+
+    /**
+     * Core save routine shared by admin-post (redirect) and AJAX (JSON).
+     *
+     * @return array{ok: bool, tab: string, error: string}
+     */
+    private static function process_save(): array {
         check_admin_referer( 'pvr_save_settings', 'pvr_settings_nonce' );
 
         if ( ! current_user_can( 'manage_woocommerce' ) ) {
-            wp_die( 'Forbidden' );
+            return [ 'ok' => false, 'tab' => 'general', 'error' => 'forbidden' ];
         }
 
         $active_tab = isset( $_POST['pvr_active_tab'] ) ? sanitize_key( wp_unslash( $_POST['pvr_active_tab'] ) ) : 'general';
@@ -228,13 +253,11 @@ class PVREV_Settings {
         $license_active = class_exists( 'Protect' ) && Protect::is_valid();
 
         if ( $is_pro_tab && ! $license_active ) {
-            wp_safe_redirect( add_query_arg( [ 'page' => 'pvr-settings', 'tab' => $active_tab, 'error' => 'license_inactive' ], admin_url( 'admin.php' ) ) );
-            exit;
+            return [ 'ok' => false, 'tab' => $active_tab, 'error' => 'license_inactive' ];
         }
 
         if ( ! self::should_show_save( $active_tab ) ) {
-            wp_safe_redirect( add_query_arg( [ 'page' => 'pvr-settings', 'tab' => $active_tab ], admin_url( 'admin.php' ) ) );
-            exit;
+            return [ 'ok' => true, 'tab' => $active_tab, 'error' => '' ];
         }
 
         self::handle_image_tab_upload( $active_tab );
@@ -252,10 +275,56 @@ class PVREV_Settings {
         }
 
         do_action( 'pvrev_save_settings_' . $active_tab );
-        $redirect_url = add_query_arg( [ 'page' => 'pvr-settings', 'tab' => $active_tab, 'saved' => 1 ], admin_url( 'admin.php' ) );
-        $redirect_url = apply_filters( 'pvrev_settings_redirect_url', $redirect_url, $active_tab );
-        wp_safe_redirect( $redirect_url );
-        exit;
+
+        return [ 'ok' => true, 'tab' => $active_tab, 'error' => '' ];
+    }
+
+    /**
+     * AJAX save: persists the current tab and returns fresh tab HTML so the
+     * page does not reload.
+     *
+     * @return void
+     */
+    public static function ajax_save_settings() {
+        $result = self::process_save();
+
+        if ( ! $result['ok'] ) {
+            wp_send_json_error( [ 'message' => __( 'Failed to save settings.', 'pvr-media-reviews-for-woocommerce' ), 'error' => $result['error'], 'tab' => $result['tab'] ] );
+        }
+
+        ob_start();
+        self::render_tab_content( $result['tab'] );
+        $html = (string) ob_get_clean();
+
+        wp_send_json_success( [
+            'message'   => __( 'Settings saved.', 'pvr-media-reviews-for-woocommerce' ),
+            'tab'       => $result['tab'],
+            'html'      => $html,
+            'show_save' => self::should_show_save( $result['tab'] ),
+        ] );
+    }
+
+    /**
+     * One-time migration of legacy option names.
+     *
+     * pvrev_show_pros_cons was mis-prefixed (pvrev_ is reserved for hooks).
+     * Copies the stored value to the correct pvr_ name and removes the old
+     * option. Idempotent.
+     *
+     * @return void
+     */
+    public static function migrate_legacy_option_names() {
+        if ( get_option( 'pvr_legacy_options_migrated' ) ) {
+            return;
+        }
+
+        $legacy = get_option( 'pvrev_show_pros_cons' );
+        if ( null !== $legacy && false === get_option( 'pvr_show_pros_cons', false ) ) {
+            update_option( 'pvr_show_pros_cons', $legacy );
+        }
+        delete_option( 'pvrev_show_pros_cons' );
+
+        update_option( 'pvr_legacy_options_migrated', 1, true );
     }
 
     /**
@@ -568,19 +637,57 @@ class PVREV_Settings {
         ?>
         <p class="pvr-section-label"><?php esc_html_e( 'Store Reviews Hub & SEO Pages', 'pvr-media-reviews-for-woocommerce' ); ?></p>
         <div class="pvr-card">
-            <div class="pvr-card-title"><?php esc_html_e( 'All Reviews Dedicated Page', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-            <div class="pvr-row-desc"><?php esc_html_e( 'Create a dedicated store-wide review page where shoppers can browse and filter all product reviews by category, rating, and media.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+            <div class="pvr-card-title"><?php esc_html_e( 'General & SEO', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+            <div class="pvr-row-desc"><?php esc_html_e( 'Dedicated all-reviews page with interdependent category and manufacturer filters, sorting, media showcase, pagination and "Show more".', 'pvr-media-reviews-for-woocommerce' ); ?></div>
             <div class="pvr-row" style="margin-top: 10px;">
                 <div class="pvr-row-label"><?php esc_html_e( 'Shortcode', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                 <div class="pvr-row-value"><code>[pvr_all_reviews]</code></div>
             </div>
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Dynamic SEO Category Hubs', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <div class="pvr-row-value">
-                    <input type="text" style="width:100%;" value="%category% Customer Reviews — %site_name%" disabled>
-                    <div class="pvr-row-desc"><?php esc_html_e( 'Auto-generate unique SEO titles and meta descriptions for every category filter to capture organic search traffic.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+            <div class="pvr-row" style="align-items: flex-start;">
+                <div class="pvr-row-label"><?php esc_html_e( 'SEO Template Sets', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div class="pvr-row-value" style="flex: 1;">
+                    <div class="pvr-card" style="background: #fafafa; margin: 0 0 8px;">
+                        <div class="pvr-row"><div class="pvr-row-label"><?php esc_html_e( 'Category only', 'pvr-media-reviews-for-woocommerce' ); ?></div><div class="pvr-row-value"><code>%category% Reviews</code></div></div>
+                    </div>
+                    <div class="pvr-card" style="background: #fafafa; margin: 0 0 8px;">
+                        <div class="pvr-row"><div class="pvr-row-label"><?php esc_html_e( 'Manufacturer only', 'pvr-media-reviews-for-woocommerce' ); ?></div><div class="pvr-row-value"><code>%manufacturer% Reviews</code></div></div>
+                    </div>
+                    <div class="pvr-card" style="background: #fafafa; margin: 0;">
+                        <div class="pvr-row"><div class="pvr-row-label"><?php esc_html_e( 'Category + Manufacturer', 'pvr-media-reviews-for-woocommerce' ); ?></div><div class="pvr-row-value"><code>%manufacturer% %category% Reviews</code></div></div>
+                    </div>
+                    <div class="pvr-row-desc" style="margin-top: 8px;"><?php esc_html_e( 'Placeholders: %category%, %manufacturer%, %count%. Auto-generate SEO titles, meta descriptions, H1 and intro text per filter combination.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                 </div>
             </div>
+            <div class="pvr-row" style="border-bottom: 0;">
+                <div class="pvr-row-label"><?php esc_html_e( 'Pagination & Show more', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div class="pvr-row-value"><span class="pvr-stars">✓ <?php esc_html_e( 'Enabled', 'pvr-media-reviews-for-woocommerce' ); ?></span></div>
+            </div>
+        </div>
+
+        <div class="pvr-card" style="margin-top: 12px;">
+            <div class="pvr-card-title"><?php esc_html_e( 'Landing Pages', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+            <div class="pvr-row-desc"><?php esc_html_e( 'Create manual landing pages for exact filter combinations (category, manufacturer, or both) with custom H1, page title, meta description and intro text. Includes a searchable list with status toggles and pagination.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+            <table class="pvr-analytics-table" style="margin-top: 12px;">
+                <thead>
+                    <tr>
+                        <th><?php esc_html_e( 'Filters', 'pvr-media-reviews-for-woocommerce' ); ?></th>
+                        <th><?php esc_html_e( 'H1', 'pvr-media-reviews-for-woocommerce' ); ?></th>
+                        <th><?php esc_html_e( 'Status', 'pvr-media-reviews-for-woocommerce' ); ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><?php esc_html_e( 'Clothing', 'pvr-media-reviews-for-woocommerce' ); ?></td>
+                        <td><?php esc_html_e( 'Discover Clothing Reviews', 'pvr-media-reviews-for-woocommerce' ); ?></td>
+                        <td><span class="pvr-landing-toggle is-active"><span class="pvr-landing-toggle__track"><span class="pvr-landing-toggle__dot"></span></span></span></td>
+                    </tr>
+                    <tr>
+                        <td><?php esc_html_e( 'Electronics + Brand', 'pvr-media-reviews-for-woocommerce' ); ?></td>
+                        <td><?php esc_html_e( 'Brand Electronics — Customer Reviews', 'pvr-media-reviews-for-woocommerce' ); ?></td>
+                        <td><span class="pvr-landing-toggle is-active"><span class="pvr-landing-toggle__track"><span class="pvr-landing-toggle__dot"></span></span></span></td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
         <?php
     }
@@ -689,19 +796,24 @@ class PVREV_Settings {
         <p class="pvr-section-label"><?php esc_html_e( 'Review Widgets', 'pvr-media-reviews-for-woocommerce' ); ?></p>
         <div class="pvr-card-grid">
             <div class="pvr-card">
-                <div class="pvr-card-title"><?php esc_html_e( 'Review Slider', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <div class="pvr-row-desc"><?php esc_html_e( 'Display reviews in a beautiful carousel anywhere on your site.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <div class="pvr-row">
-                    <code>[pvr_reviews_carousel]</code>
-                </div>
+                <div class="pvr-card-title"><?php esc_html_e( 'Review Carousel', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div class="pvr-row-desc"><?php esc_html_e( 'Responsive slider with per-breakpoint slides, nav buttons and pagination, autoplay, inertial scrolling and media-only filtering.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div class="pvr-row"><code>[pvr_reviews_carousel]</code></div>
             </div>
             <div class="pvr-card">
-                <div class="pvr-card-title"><?php esc_html_e( 'Verified Badge', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <div class="pvr-row-desc"><?php esc_html_e( 'Show a summary badge with average rating.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <div class="pvr-row">
-                    <code>[pvr_average_rating]</code>
-                </div>
+                <div class="pvr-card-title"><?php esc_html_e( 'Review Grid', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div class="pvr-row-desc"><?php esc_html_e( 'Grid layout with per-breakpoint column counts, filter by product or category, and a media-only toggle.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div class="pvr-row"><code>[pvr_reviews_grid]</code></div>
             </div>
+        </div>
+        <div class="pvr-card" style="margin-top: 12px;">
+            <div class="pvr-card-title"><?php esc_html_e( 'Settings', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+            <div class="pvr-row"><div class="pvr-row-label"><?php esc_html_e( 'Source: product, category, count, order', 'pvr-media-reviews-for-woocommerce' ); ?></div><div class="pvr-row-value"><span class="pvr-stars">✓</span></div></div>
+            <div class="pvr-row"><div class="pvr-row-label"><?php esc_html_e( 'Review scope: current category / + child categories / all', 'pvr-media-reviews-for-woocommerce' ); ?></div><div class="pvr-row-value"><span class="pvr-stars">✓</span></div></div>
+            <div class="pvr-row"><div class="pvr-row-label"><?php esc_html_e( 'Responsive: slides & columns per breakpoint', 'pvr-media-reviews-for-woocommerce' ); ?></div><div class="pvr-row-value"><span class="pvr-stars">✓</span></div></div>
+            <div class="pvr-row"><div class="pvr-row-label"><?php esc_html_e( 'Animation: autoplay, delay, pagination type, inertia', 'pvr-media-reviews-for-woocommerce' ); ?></div><div class="pvr-row-value"><span class="pvr-stars">✓</span></div></div>
+            <div class="pvr-row" style="border-bottom: 0;"><div class="pvr-row-label"><?php esc_html_e( 'Appearance: avatar, product image and thumbnail sizes', 'pvr-media-reviews-for-woocommerce' ); ?></div><div class="pvr-row-value"><span class="pvr-stars">✓</span></div></div>
+            <div class="pvr-row-desc" style="margin-top: 8px;"><?php esc_html_e( 'Every option can be overridden via shortcode attributes; the Shortcode card builds it for you from current settings.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
         </div>
         <?php
     }
@@ -709,11 +821,90 @@ class PVREV_Settings {
     private static function render_preview_analytics(): void {
         ?>
         <p class="pvr-section-label"><?php esc_html_e( 'Review Analytics', 'pvr-media-reviews-for-woocommerce' ); ?></p>
-        <div class="pvr-card">
-            <div class="pvr-card-title"><?php esc_html_e( 'Review Statistics', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-            <div class="pvr-row-desc"><?php esc_html_e( 'Track review counts, average ratings, and media popularity over time.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-            <div style="height: 200px; background: #f0f0f1; border-radius: 4px; display: flex; align-items: center; justify-content: center; margin-top: 20px;">
-                <span style="color: #646970; font-style: italic;"><?php esc_html_e( 'Charts will be displayed here in Pro version.', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+
+        <div class="pvr-analytics-toolbar" style="pointer-events: none;">
+            <div class="pvr-analytics-ranges">
+                <span class="pvr-analytics-range-btn is-active"><?php esc_html_e( 'Last 30 days', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+                <span class="pvr-analytics-range-btn"><?php esc_html_e( 'Last 90 days', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+                <span class="pvr-analytics-range-btn"><?php esc_html_e( 'All time', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+            </div>
+            <span class="pvr-btn pvr-analytics-refresh"><?php esc_html_e( 'Refresh', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+        </div>
+
+        <div class="pvr-card-grid">
+            <div class="pvr-card">
+                <div class="pvr-card-title"><?php esc_html_e( 'Total Reviews', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div style="font-size: 28px; font-weight: 700; color: var(--pvr-ios-blue); margin: 8px 0;">128</div>
+            </div>
+            <div class="pvr-card">
+                <div class="pvr-card-title"><?php esc_html_e( 'Average Rating', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div style="font-size: 28px; font-weight: 700; color: #FF9500; margin: 8px 0;">4.6 / 5.0</div>
+            </div>
+            <div class="pvr-card">
+                <div class="pvr-card-title"><?php esc_html_e( 'Media Coverage', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div style="font-size: 28px; font-weight: 700; color: #34C759; margin: 8px 0;">38%</div>
+            </div>
+            <div class="pvr-card">
+                <div class="pvr-card-title"><?php esc_html_e( 'Pending Moderation', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div style="font-size: 28px; font-weight: 700; color: #FF9500; margin: 8px 0;">3</div>
+            </div>
+        <div class="pvr-card-grid" style="margin-top: 12px;">
+            <div class="pvr-card">
+                <div class="pvr-card-title"><?php esc_html_e( 'Verified Buyers', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div style="font-size: 28px; font-weight: 700; color: var(--pvr-ios-blue); margin: 8px 0;">72%</div>
+            </div>
+            <div class="pvr-card">
+                <div class="pvr-card-title"><?php esc_html_e( 'Reply Rate', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div style="font-size: 28px; font-weight: 700; color: #5856D6; margin: 8px 0;">41%</div>
+            </div>
+            <div class="pvr-card">
+                <div class="pvr-card-title"><?php esc_html_e( 'Helpful Ratio', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div style="font-size: 28px; font-weight: 700; color: #34C759; margin: 8px 0;">89%</div>
+            </div>
+            <div class="pvr-card">
+                <div class="pvr-card-title"><?php esc_html_e( 'Coupon Usage', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div style="font-size: 28px; font-weight: 700; color: #5856D6; margin: 8px 0;">23%</div>
+            </div>
+        </div>
+
+        <div class="pvr-card" style="margin-top: 12px;">
+            <div class="pvr-card-title"><?php echo esc_html__( 'Reviews Trend (last 30 days)', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+            <div class="pvr-trend-wrap">
+                <svg viewBox="0 0 640 160" preserveAspectRatio="none" class="pvr-trend-svg" aria-hidden="true">
+                    <path d="M4 120 L50 112 L96 124 L142 96 L188 104 L234 84 L280 92 L326 60 L372 88 L418 76 L464 52 L510 64 L556 44 L602 36 L636 28 L636 156 L4 156 Z" fill="rgba(10,132,255,0.12)"></path>
+                    <path d="M4 120 L50 112 L96 124 L142 96 L188 104 L234 96 L280 92 L326 88 L372 76 L418 76 L464 52 L510 44 L556 36 L602 30 L636 28" fill="none" stroke="#0a84ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
+                </svg>
+            </div>
+        </div>
+
+        <div class="pvr-card-grid" style="margin-top: 12px;">
+            <div class="pvr-card">
+                <div class="pvr-card-title"><?php esc_html_e( 'Rating Distribution', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <?php foreach ( [ 5 => 62, 4 => 24, 3 => 8, 2 => 4, 1 => 2 ] as $stars => $share ) : ?>
+                    <div class="pvr-row" style="padding: 4px 0; border: 0;">
+                        <div style="width: 30px; font-size: 12px; font-weight: 600;"><?php echo esc_html( $stars ); ?>★</div>
+                        <div style="flex-grow: 1; background: #F2F2F7; height: 8px; border-radius: 4px; overflow: hidden; margin: 0 12px;">
+                            <div style="width: <?php echo esc_attr( $share ); ?>%; background: #FF9500; height: 100%;"></div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+            <div class="pvr-card">
+                <div class="pvr-card-title"><?php esc_html_e( 'Top Reviewed Products', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <table class="pvr-analytics-table">
+                    <thead>
+                        <tr>
+                            <th><?php esc_html_e( 'Product', 'pvr-media-reviews-for-woocommerce' ); ?></th>
+                            <th class="num"><?php esc_html_e( 'Reviews', 'pvr-media-reviews-for-woocommerce' ); ?></th>
+                            <th class="num"><?php esc_html_e( 'Rating', 'pvr-media-reviews-for-woocommerce' ); ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><?php esc_html_e( 'Sample Product A', 'pvr-media-reviews-for-woocommerce' ); ?></td><td class="num">14</td><td class="num" style="color: #FF9500; font-weight: 600;">4.8</td></tr>
+                        <tr><td><?php esc_html_e( 'Sample Product B', 'pvr-media-reviews-for-woocommerce' ); ?></td><td class="num">11</td><td class="num" style="color: #FF9500; font-weight: 600;">4.5</td></tr>
+                        <tr><td><?php esc_html_e( 'Sample Product C', 'pvr-media-reviews-for-woocommerce' ); ?></td><td class="num">9</td><td class="num" style="color: #FF9500; font-weight: 600;">4.3</td></tr>
+                    </tbody>
+                </table>
             </div>
         </div>
         <?php
@@ -803,7 +994,7 @@ class PVREV_Settings {
             'pvr_can_review'                    => 'enum_access',
             'pvr_can_reply'                     => 'enum_access',
             'pvr_can_vote'                      => 'enum_access',
-            'pvrev_show_pros_cons'                => 'checkbox',
+            'pvr_show_pros_cons'                => 'checkbox',
             'pvr_show_phone'                    => 'checkbox',
             'pvr_show_city'                     => 'checkbox',
             'pvr_auto_approve_all'              => 'checkbox',
@@ -812,6 +1003,10 @@ class PVREV_Settings {
             'pvr_one_review_per_user'           => 'checkbox',
             'pvr_reply_status_default'          => 'enum_reply_status',
             'pvr_privacy_policy_url'            => 'url',
+
+            'pvr_reviews_per_page'              => 'int',
+            'pvr_reviews_pagination'            => 'checkbox',
+            'pvr_reviews_show_more'             => 'checkbox',
 
             'pvr_min_name_len'                  => 'int',
             'pvr_max_name_len'                  => 'int',
@@ -904,12 +1099,15 @@ class PVREV_Settings {
                 'pvr_can_review',
                 'pvr_can_reply',
                 'pvr_can_vote',
-                'pvrev_show_pros_cons',
+                'pvr_show_pros_cons',
                 'pvr_show_phone',
                 'pvr_show_city',
                 'pvr_require_purchase',
                 'pvr_reply_status_default',
                 'pvr_privacy_policy_url',
+                'pvr_reviews_per_page',
+                'pvr_reviews_pagination',
+                'pvr_reviews_show_more',
             ],
             'limits' => [
                 'pvr_min_name_len',
@@ -1138,7 +1336,7 @@ class PVREV_Settings {
             <div class="pvr-row">
                 <div class="pvr-row-label"><?php esc_html_e( 'Pros & Cons', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                 <label class="pvr-toggle">
-                    <input type="checkbox" name="pvrev_show_pros_cons" value="yes" <?php checked( 'yes', get_option( 'pvrev_show_pros_cons', 'yes' ) ); ?>>
+                    <input type="checkbox" name="pvr_show_pros_cons" value="yes" <?php checked( 'yes', get_option( 'pvr_show_pros_cons', 'yes' ) ); ?>>
                     <span class="pvr-toggle-slider"></span>
                 </label>
             </div>
@@ -1170,6 +1368,41 @@ class PVREV_Settings {
             <div class="pvr-row">
                 <div class="pvr-row-label"><?php esc_html_e( 'Privacy Policy URL', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                 <input type="url" id="pvr_privacy_policy_url" name="pvr_privacy_policy_url" value="<?php echo esc_attr( get_option( 'pvr_privacy_policy_url', '' ) ); ?>">
+            </div>
+        </div>
+
+        <p class="pvr-section-label"><?php esc_html_e( 'Reviews List on Product Page', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+        <div class="pvr-card">
+            <p class="pvr-card-title"><?php esc_html_e( 'Pagination & Loading', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Reviews per page', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'How many reviews to show at once on the product page before pagination or "Show more" kicks in.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <input type="number" min="1" max="100" name="pvr_reviews_per_page" value="<?php echo esc_attr( get_option( 'pvr_reviews_per_page', 10 ) ); ?>" style="width: 90px;">
+            </div>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Show more button', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Appends the next batch of reviews without reloading the page.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <label class="pvr-toggle">
+                    <input type="checkbox" name="pvr_reviews_show_more" value="yes" <?php checked( get_option( 'pvr_reviews_show_more', 'yes' ), 'yes' ); ?>>
+                    <span class="pvr-toggle-slider"></span>
+                </label>
+            </div>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Page numbers', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Classic numbered pagination below the list (links are indexable by search engines).', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <label class="pvr-toggle">
+                    <input type="checkbox" name="pvr_reviews_pagination" value="yes" <?php checked( get_option( 'pvr_reviews_pagination', 'yes' ), 'yes' ); ?>>
+                    <span class="pvr-toggle-slider"></span>
+                </label>
             </div>
         </div>
         <?php
@@ -1290,7 +1523,7 @@ class PVREV_Settings {
                         <div class="pvr-row-label"><?php esc_html_e( 'Photo Size (MB)', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                         <div class="pvr-range">
                             <span class="pvr-range-unit"><?php esc_html_e( 'Min', 'pvr-media-reviews-for-woocommerce' ); ?></span>
-                            <input type="number" step="0.1" name="pvr_min_photo_size_mb" value="<?php echo esc_attr( get_option( 'pvr_min_photo_size_mb', 0.1 ) ); ?>" min="0">
+                            <input type="number" step="0.01" name="pvr_min_photo_size_mb" value="<?php echo esc_attr( get_option( 'pvr_min_photo_size_mb', 0.01 ) ); ?>" min="0">
                             <span class="pvr-range-sep">-</span>
                             <span class="pvr-range-unit"><?php esc_html_e( 'Max', 'pvr-media-reviews-for-woocommerce' ); ?></span>
                             <input type="number" step="0.1" name="pvr_max_photo_size_mb" value="<?php echo esc_attr( get_option( 'pvr_max_photo_size_mb', 8 ) ); ?>" min="0">
@@ -1321,7 +1554,7 @@ class PVREV_Settings {
                             <div class="pvr-row-label"><?php esc_html_e( 'Remove watermark', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                             <div class="pvr-row-desc"><?php esc_html_e( 'Clears the uploaded watermark image on save', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                         </div>
-                        <button type="button" class="pvr-btn pvr-btn-delete" onclick="document.getElementById('pvr-remove-watermark-hidden-1').value='yes'; this.closest('form').submit();">
+                        <button type="button" class="pvr-btn pvr-btn-delete pvr-remove-watermark-btn">
                             <?php esc_html_e( 'Remove', 'pvr-media-reviews-for-woocommerce' ); ?>
                         </button>
                         <input type="hidden" name="pvr_remove_watermark_image" id="pvr-remove-watermark-hidden-1" value="">
@@ -1843,7 +2076,7 @@ class PVREV_Settings {
                 <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="pvr-reset-settings-form" style="display:flex;gap:8px;align-items:center;">
                     <input type="hidden" name="action" value="pvr_reset_settings">
                     <?php wp_nonce_field( 'pvr_reset_settings' ); ?>
-                    <button type="submit" class="pvr-btn" style="background:#dc3545;color:#fff;border-color:#dc3545;" onclick="return confirm('<?php echo esc_attr( __( 'Are you sure you want to reset all settings to defaults? This cannot be undone.', 'pvr-media-reviews-for-woocommerce' ) ); ?>');">
+                    <button type="submit" class="pvr-btn pvr-btn-delete pvr-reset-settings-btn">
                         <?php esc_html_e( 'Reset All Settings', 'pvr-media-reviews-for-woocommerce' ); ?>
                     </button>
                 </form>
@@ -2366,7 +2599,11 @@ class PVREV_Settings {
             wp_send_json_error( [ 'message' => __( 'No update available. Please check for updates first.', 'pvr-media-reviews-for-woocommerce' ) ] );
         }
 
-        $result = PVREV_Updater::install_update( $cached['download_url'] );
+        $result = PVREV_Updater::install_update(
+            $cached['download_url'],
+            (string) ( $cached['checksum'] ?? '' ),
+            (string) ( $cached['signature'] ?? '' )
+        );
 
         if ( $result['success'] ) {
             wp_send_json_success( [
@@ -2376,6 +2613,84 @@ class PVREV_Settings {
         } else {
             wp_send_json_error( [ 'message' => $result['error'] ] );
         }
+    }
+
+    /**
+     * AJAX handler: create a backup of the current plugin installation.
+     */
+    public static function ajax_create_backup() {
+        check_ajax_referer( 'pvrev_admin', 'nonce' );
+
+        if ( ! current_user_can( 'manage_woocommerce' ) ) {
+            wp_send_json_error( [ 'message' => __( 'Forbidden', 'pvr-media-reviews-for-woocommerce' ) ], 403 );
+        }
+
+        $result = PVREV_Updater::create_backup();
+
+        if ( $result['success'] ) {
+            wp_send_json_success( [
+                'message' => __( 'Backup created successfully.', 'pvr-media-reviews-for-woocommerce' ),
+                'name'    => $result['name'],
+                'backups' => PVREV_Updater::list_backups(),
+            ] );
+        } else {
+            wp_send_json_error( [ 'message' => $result['error'] ] );
+        }
+    }
+
+    /**
+     * AJAX handler: list available backups.
+     */
+    public static function ajax_list_backups() {
+        check_ajax_referer( 'pvrev_admin', 'nonce' );
+
+        if ( ! current_user_can( 'manage_woocommerce' ) ) {
+            wp_send_json_error( [ 'message' => __( 'Forbidden', 'pvr-media-reviews-for-woocommerce' ) ], 403 );
+        }
+
+        wp_send_json_success( [ 'backups' => PVREV_Updater::list_backups() ] );
+    }
+
+    /**
+     * AJAX handler: restore the plugin from a backup.
+     */
+    public static function ajax_restore_backup() {
+        check_ajax_referer( 'pvrev_admin', 'nonce' );
+
+        if ( ! current_user_can( 'manage_woocommerce' ) ) {
+            wp_send_json_error( [ 'message' => __( 'Forbidden', 'pvr-media-reviews-for-woocommerce' ) ], 403 );
+        }
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified above.
+        $name = isset( $_POST['backup'] ) ? sanitize_file_name( wp_unslash( (string) $_POST['backup'] ) ) : '';
+
+        $result = PVREV_Updater::restore_backup( $name );
+
+        if ( $result['success'] ) {
+            wp_send_json_success( [
+                'message' => __( 'Backup restored successfully! The page will reload.', 'pvr-media-reviews-for-woocommerce' ),
+                'reload'  => true,
+            ] );
+        } else {
+            wp_send_json_error( [ 'message' => $result['error'] ] );
+        }
+    }
+
+    /**
+     * AJAX handler: stream a backup ZIP to the browser.
+     */
+    public static function ajax_download_backup() {
+        check_ajax_referer( 'pvrev_admin', 'nonce' );
+
+        if ( ! current_user_can( 'manage_woocommerce' ) ) {
+            status_header( 403 );
+            exit;
+        }
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce verified above.
+        $name = isset( $_REQUEST['backup'] ) ? sanitize_file_name( wp_unslash( (string) $_REQUEST['backup'] ) ) : '';
+
+        PVREV_Updater::download_backup( $name );
     }
 
     /**

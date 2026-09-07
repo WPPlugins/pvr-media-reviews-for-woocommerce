@@ -91,21 +91,28 @@
 	}
 
 	async function postAction(action, payload) {
-		const formData = new FormData();
+		let formData;
+		if (payload instanceof FormData) {
+			// Pass-through: the caller provides the full request body (files
+			// and inputs of a form). Action and nonce are appended on top.
+			formData = payload;
+		} else {
+			formData = new FormData();
+			Object.keys(payload || {}).forEach(function(key) {
+				if (key === '_nonce') return;
+				const val = payload[key];
+				if (Array.isArray(val)) {
+					val.forEach(function(item) {
+						formData.append(key + '[]', item);
+					});
+				} else {
+					formData.append(key, val);
+				}
+			});
+		}
 		formData.append('action', action);
 		const nonceOverride = payload && payload._nonce;
 		formData.append('nonce', nonceOverride || ((window.PVREV_Admin && window.PVREV_Admin.nonce) ? window.PVREV_Admin.nonce : ''));
-		Object.keys(payload || {}).forEach(function(key) {
-			if (key === '_nonce') return;
-			const val = payload[key];
-			if (Array.isArray(val)) {
-				val.forEach(function(item) {
-					formData.append(key + '[]', item);
-				});
-			} else {
-				formData.append(key, val);
-			}
-		});
 		const response = await fetch(window.PVREV_Admin.ajax_url, {
 			method: 'POST',
 			credentials: 'same-origin',
@@ -1799,6 +1806,109 @@
 		const activeTabInput = document.getElementById('pvr_active_tab');
 		const saveRow = document.getElementById('pvr-save-row');
 		const tabs = tabsWrapper.querySelectorAll('.pvr-sidebar-tab, .nav-tab');
+		const settingsForm = document.querySelector('.pvr-settings-form');
+
+		// ---- Unsaved-changes (dirty) tracking -------------------------------
+		let cleanSnapshot = settingsForm ? serializeSettingsForm(settingsForm) : '';
+		let settingsDirty = false;
+
+		function serializeSettingsForm(form) {
+			const data = new FormData(form);
+			const parts = [];
+			data.forEach(function(value, key) {
+				// File inputs and watermark removal flag are not part of the
+				// dirty signature.
+				if (key === 'pvr_remove_watermark_image') return;
+				parts.push(key + '=' + (typeof value === 'string' ? value : String(value)));
+			});
+			return parts.join('&');
+		}
+
+		function isSettingsDirty() {
+			if (!settingsForm) return false;
+			return serializeSettingsForm(settingsForm) !== cleanSnapshot;
+		}
+
+		function markSettingsClean() {
+			if (!settingsForm) return;
+			cleanSnapshot = serializeSettingsForm(settingsForm);
+			settingsDirty = false;
+		}
+
+		function confirmLeaveUnsaved() {
+			if (!isSettingsDirty()) return true;
+			return window.confirm(t('unsaved_changes', 'You have unsaved changes. Leave without saving?'));
+		}
+
+		if (settingsForm) {
+			settingsForm.addEventListener('input', function() { settingsDirty = true; }, true);
+			settingsForm.addEventListener('change', function() { settingsDirty = true; }, true);
+			window.addEventListener('beforeunload', function(e) {
+				if (isSettingsDirty()) {
+					e.preventDefault();
+					e.returnValue = t('unsaved_changes', 'You have unsaved changes. Leave without saving?');
+					return e.returnValue;
+				}
+			});
+		}
+
+		// ---- AJAX save (no full-page reload) --------------------------------
+		async function ajaxSaveSettings() {
+			if (!settingsForm) return false;
+			const msgEl = document.getElementById('pvr-settings-ajax-message');
+			const saveBtn = saveRow ? saveRow.querySelector('button[type="submit"]') : null;
+			const savingText = t('saving', 'Saving...');
+			if (saveBtn) { saveBtn.disabled = true; saveBtn.dataset.origText = saveBtn.textContent; saveBtn.textContent = savingText; }
+
+			try {
+				const formData = new FormData(settingsForm);
+				const response = await postAction('pvrev_save_settings_tab', formData);
+				if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = saveBtn.dataset.origText || t('save_changes', 'Save Changes'); }
+
+				if (response && response.success && response.data && response.data.html) {
+					const tabId = response.data.tab;
+					container.innerHTML = response.data.html;
+					if (activeTabInput) activeTabInput.value = tabId;
+					// Invalidate stale cache: keep only the freshly saved tab.
+					Object.keys(tabCache).forEach(function(k) {
+						if (k.indexOf(':show_save') === -1 && k !== tabId) delete tabCache[k];
+					});
+					tabCache[tabId] = response.data.html;
+					tabCache[tabId + ':show_save'] = !!response.data.show_save;
+					if (saveRow) saveRow.style.display = response.data.show_save ? 'flex' : 'none';
+
+					const url = new URL(window.location.href);
+					url.searchParams.set('tab', tabId);
+					['saved', 'synced', 'error', 'imported', 'import_error', 'reset'].forEach(function(p) { url.searchParams.delete(p); });
+					window.history.replaceState({ tab: tabId }, '', url.toString());
+
+					markSettingsClean();
+					const nestedNav = container.querySelector('.pvr-nested-tabs-nav');
+					if (nestedNav) initNestedTabs(container);
+					initRangeOutputs(container);
+					initCustomSelects(document);
+					showSettingsNoticesAsToasts(container);
+					initLicenseTab();
+					initSettingsTabHandlers(container);
+					pvrAdminNotify('success', response.data.message || t('settings_saved', 'Settings saved.'));
+					return true;
+				}
+				pvrAdminNotify('error', (response && response.data && response.data.message) || t('save_failed', 'Failed to save settings.'));
+				return false;
+			} catch (err) {
+				if (saveBtn) { saveBtn.disabled = false; }
+				console.error('PVR: save failed', err);
+				pvrAdminNotify('error', t('save_failed', 'Failed to save settings.'));
+				return false;
+			}
+		}
+
+		if (settingsForm) {
+			settingsForm.addEventListener('submit', function(e) {
+				e.preventDefault();
+				ajaxSaveSettings();
+			});
+		}
 
 		// Cache loaded tab HTML for instant switching on revisits
 		const tabCache = {};
@@ -1845,6 +1955,11 @@
 
 				e.preventDefault();
 
+				// Protect unsaved edits before leaving the tab.
+				if (!confirmLeaveUnsaved()) {
+					return;
+				}
+
 				// Update UI state
 				tabs.forEach(function(t) {
 					t.classList.remove('nav-tab-active');
@@ -1857,6 +1972,9 @@
 				if (tabCache[tabId]) {
 					container.innerHTML = tabCache[tabId];
 					if (activeTabInput) activeTabInput.value = tabId;
+					// New tab = fresh baseline for the dirty-check.
+					markSettingsClean();
+					updateAllShortcodes();
 					if (saveRow) {
 						const cachedData = tabCache[tabId + ':show_save'];
 						saveRow.style.display = cachedData === true ? 'flex' : (cachedData === false ? 'none' : '');
@@ -1900,6 +2018,9 @@
 						if (activeTabInput) {
 							activeTabInput.value = tabId;
 						}
+						// New tab = fresh baseline for the dirty-check.
+						markSettingsClean();
+						updateAllShortcodes();
 						
 						// Show/hide save button
 						if (saveRow) {
@@ -1964,6 +2085,9 @@
 					if (targetContent) {
 						targetContent.classList.add('active');
 					}
+					if (typeof persistSubtab === 'function') {
+						persistSubtab(targetId);
+					}
 				});
 			});
 		}
@@ -1989,6 +2113,56 @@
 	}
 
 	function initSettingsTabHandlers(scope) {
+		// Remove watermark: confirm, then run the normal AJAX save flow with
+		// the removal flag set (replaces inline onclick form submit).
+		scope.querySelectorAll('.pvr-remove-watermark-btn').forEach(function(btn) {
+			if (btn.dataset.pvrBound) return;
+			btn.dataset.pvrBound = '1';
+			btn.addEventListener('click', function() {
+				if (!window.confirm(t('remove_watermark_confirm', 'Remove the watermark image? Unsaved changes on this tab will be saved too.'))) {
+					return;
+				}
+				const hidden = document.getElementById('pvr-remove-watermark-hidden-1');
+				const form = btn.closest('form');
+				if (hidden) hidden.value = 'yes';
+				if (form && typeof form.requestSubmit === 'function') {
+					form.requestSubmit();
+				} else if (form) {
+					form.submit();
+				}
+			});
+		});
+
+		// Reset to defaults: confirm only (native POST keeps the redirect flow).
+		scope.querySelectorAll('.pvr-reset-settings-btn').forEach(function(btn) {
+			if (btn.dataset.pvrBound) return;
+			btn.dataset.pvrBound = '1';
+			btn.addEventListener('click', function(e) {
+				if (!window.confirm(t('reset_confirm', 'Are you sure you want to reset all settings to defaults? This cannot be undone.'))) {
+					e.preventDefault();
+				}
+			});
+		});
+
+		// Restore the last selected sub-tab for this main tab (persisted).
+		function restoreSubtab() {
+			const group = document.getElementById('pvr_active_tab');
+			if (!group) return;
+			const saved = (function() {
+				try { return window.localStorage.getItem('pvr_subtab_' + group.value); } catch (e) { return null; }
+			})();
+			if (!saved) return;
+			const btn = scope.querySelector('.pvr-nested-tab-btn[data-target="' + saved + '"], .pvr-seo-tab[data-tab="' + saved + '"], .pvr-manual-tab-btn[data-target="' + saved + '"]');
+			if (btn) btn.click();
+		}
+		setTimeout(restoreSubtab, 0);
+
+		function persistSubtab(id) {
+			const group = document.getElementById('pvr_active_tab');
+			if (!group || !id) return;
+			try { window.localStorage.setItem('pvr_subtab_' + group.value, id); } catch (e) {}
+		}
+
 		// SEO sub-tabs (Reviews Page tab). Buttons are re-created whenever the
 		// tab content is injected via innerHTML, so per-button dataset.pvrBound
 		// guards keep the binding safe on repeated initSettingsTabHandlers calls.
@@ -2003,6 +2177,7 @@
 				btn.classList.add('pvr-seo-tab--active');
 				const target = card.querySelector('#' + btn.dataset.tab);
 				if (target) target.classList.add('pvr-seo-panel--active');
+				persistSubtab(btn.dataset.tab);
 			});
 		});
 
@@ -2105,6 +2280,99 @@
 			});
 		}
 
+		// Plugin backups
+		function renderBackups(backups) {
+			const list = scope.querySelector('#pvr-backups-list');
+			if (!list) return;
+			if (!backups || !backups.length) {
+				list.innerHTML = '<div class="pvr-row"><div class="pvr-row-value" style="color:#6b7280;font-size:13px;">' + t('no_backups', 'No backups yet.') + '</div></div>';
+				return;
+			}
+			const esc = function(s) { return String(s).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+			let html = '';
+			backups.forEach(function(b) {
+				const sizeMb = (b.size / (1024 * 1024)).toFixed(1);
+				const date = new Date(b.created_at * 1000).toLocaleString();
+				html += '<div class="pvr-row" style="align-items:center;">' +
+					'<div class="pvr-row-value" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
+					'<span style="font-size:13px;">' + esc(b.name) + '</span>' +
+					'<span style="color:#6b7280;font-size:12px;">(' + sizeMb + ' MB, ' + esc(date) + ')</span>' +
+					'<button type="button" class="pvr-btn pvr-btn-gray pvr-backup-download" data-backup="' + esc(b.name) + '">' + t('download', 'Download') + '</button>' +
+					'<button type="button" class="pvr-btn pvr-btn-gray pvr-backup-restore" data-backup="' + esc(b.name) + '">' + t('restore', 'Restore') + '</button>' +
+					'</div></div>';
+			});
+			list.innerHTML = html;
+		}
+
+		function bindBackupActions() {
+			scope.querySelectorAll('.pvr-backup-download').forEach(function(btn) {
+				if (btn.dataset.pvrBound) return;
+				btn.dataset.pvrBound = '1';
+				btn.addEventListener('click', function() {
+					const url = (window.PVREV_Admin && window.PVREV_Admin.ajax_url ? window.PVREV_Admin.ajax_url : 'admin-ajax.php') +
+						'?action=pvrev_admin_download_backup&backup=' + encodeURIComponent(btn.dataset.backup) +
+						'&nonce=' + encodeURIComponent(window.PVREV_Admin && window.PVREV_Admin.nonce ? window.PVREV_Admin.nonce : '');
+					window.location.href = url;
+				});
+			});
+			scope.querySelectorAll('.pvr-backup-restore').forEach(function(btn) {
+				if (btn.dataset.pvrBound) return;
+				btn.dataset.pvrBound = '1';
+				btn.addEventListener('click', function() {
+					if (!confirm(t('confirm_restore', 'This will overwrite the current plugin files with the backup version. Continue?'))) return;
+					const msgEl = scope.querySelector('#pvr-backup-message');
+					btn.disabled = true;
+					if (msgEl) { msgEl.style.display = ''; msgEl.textContent = t('restoring', 'Restoring...'); msgEl.style.color = '#2563eb'; }
+					postAction('pvrev_admin_restore_backup', { backup: btn.dataset.backup }).then(function(resp) {
+						if (resp.success) {
+							if (msgEl) { msgEl.textContent = resp.data.message || ''; msgEl.style.color = '#059669'; }
+							setTimeout(function() { location.reload(); }, 2000);
+						} else {
+							btn.disabled = false;
+							if (msgEl) { msgEl.textContent = resp.data ? resp.data.message : 'Error'; msgEl.style.color = '#d63638'; }
+						}
+					}).catch(function() {
+						btn.disabled = false;
+						if (msgEl) { msgEl.textContent = t('network_error', 'Network error.'); msgEl.style.color = '#d63638'; }
+					});
+				});
+			});
+		}
+
+		const createBackupBtn = scope.querySelector('#pvr-create-backup-btn');
+		if (createBackupBtn && !createBackupBtn.dataset.pvrBound) {
+			createBackupBtn.dataset.pvrBound = '1';
+			createBackupBtn.addEventListener('click', function() {
+				const msgEl = scope.querySelector('#pvr-backup-message');
+				createBackupBtn.disabled = true;
+				createBackupBtn.textContent = t('creating_backup', 'Creating...');
+				if (msgEl) { msgEl.style.display = ''; msgEl.textContent = t('creating_backup', 'Creating...'); msgEl.style.color = '#2563eb'; }
+				postAction('pvrev_admin_create_backup', {}).then(function(resp) {
+					if (resp.success) {
+						if (msgEl) { msgEl.textContent = resp.data.message || ''; msgEl.style.color = '#059669'; }
+						renderBackups(resp.data.backups);
+						bindBackupActions();
+					} else {
+						if (msgEl) { msgEl.textContent = resp.data ? resp.data.message : 'Error'; msgEl.style.color = '#d63638'; }
+					}
+				}).catch(function() {
+					if (msgEl) { msgEl.textContent = t('network_error', 'Network error.'); msgEl.style.color = '#d63638'; }
+				}).finally(function() {
+					createBackupBtn.disabled = false;
+					createBackupBtn.textContent = t('create_backup', 'Create Backup');
+				});
+			});
+		}
+
+		if (scope.querySelector('#pvr-backups-list')) {
+			postAction('pvrev_admin_list_backups', {}).then(function(resp) {
+				if (resp.success && resp.data && resp.data.backups) {
+					renderBackups(resp.data.backups);
+					bindBackupActions();
+				}
+			}).catch(function() {});
+		}
+
 		// System limits form
 		const limitsForm = scope.querySelector('#pvr-system-limits-form');
 		if (limitsForm && !limitsForm.dataset.pvrBound) {
@@ -2166,6 +2434,7 @@
 				btn.classList.add('active');
 				const target = scope.querySelector('#' + targetId);
 				if (target) target.classList.add('active');
+				persistSubtab(targetId);
 			});
 		});
 
@@ -2245,9 +2514,233 @@
 				formEl.submit();
 			}
 
+			// Landing pages (Reviews Page tab → Landing Pages)
+			var landingList = { search: '', status: '', page: 1 };
+			var landingSearchTimer = null;
+
+			function landingSubmit(fields) {
+				var $ = window.jQuery;
+				if (!$) return;
+				// Fresh nonce from the localized config (DOM copy can be stale
+				// when the tab content was injected via a cached AJAX response).
+				var nonce = (window.PVREV_Admin && window.PVREV_Admin.landing_nonce) || '';
+				if (!nonce) {
+					var nonceInput = document.getElementById('pvr-landing-nonce');
+					nonce = nonceInput ? nonceInput.value : '';
+				}
+				var formEl = $('<form method="post" action="?page=pvr-settings&tab=reviews_page"></form>');
+				formEl.append('<input type="hidden" name="pvrev_action" value="' + fields.pvrev_action + '">');
+				formEl.append('<input type="hidden" name="_wpnonce" value="' + nonce + '">');
+				fields.landing_id = fields.landing_id || '0';
+				fields.lp_page = fields.lp_page || String(landingList.page || 1);
+				Object.keys(fields).forEach(function(name) {
+					var input = document.createElement('input');
+					input.type = 'hidden';
+					input.name = name;
+					input.value = fields[name];
+					formEl[0].appendChild(input);
+				});
+				document.body.appendChild(formEl[0]);
+				formEl.submit();
+			}
+
+			function landingReset() {
+				var ids = ['pvr-landing-category', 'pvr-landing-manufacturer', 'pvr-landing-h1', 'pvr-landing-seo-title', 'pvr-landing-seo-desc', 'pvr-landing-description'];
+				ids.forEach(function(id) {
+					var el = document.getElementById(id);
+					if (el) el.value = '';
+				});
+				var statusEl = document.getElementById('pvr-landing-status');
+				if (statusEl) statusEl.value = 'active';
+				var idEl = document.getElementById('pvr-landing-id');
+				if (idEl) idEl.value = '0';
+				var saveBtn = document.getElementById('pvr-landing-save');
+				if (saveBtn) saveBtn.textContent = saveBtn.getAttribute('data-default-label') || 'Save Landing Page';
+				var editingLabel = document.getElementById('pvr-landing-editing-label');
+				if (editingLabel) editingLabel.style.display = 'none';
+				var listWrap = document.getElementById('pvr-landing-list-wrap');
+				if (listWrap) listWrap.querySelectorAll('.pvr-landing-row.is-editing').forEach(function(row) { row.classList.remove('is-editing'); });
+			}
+
+			function setLandingEditingState(row, label) {
+				var listWrap = document.getElementById('pvr-landing-list-wrap');
+				if (listWrap) listWrap.querySelectorAll('.pvr-landing-row.is-editing').forEach(function(r) { r.classList.remove('is-editing'); });
+				if (row) row.classList.add('is-editing');
+				var editingLabel = document.getElementById('pvr-landing-editing-label');
+				if (editingLabel) {
+					editingLabel.textContent = label;
+					editingLabel.style.display = label ? 'flex' : 'none';
+				}
+				var saveBtn = document.getElementById('pvr-landing-save');
+				if (saveBtn) saveBtn.textContent = label ? (saveBtn.getAttribute('data-update-label') || 'Update Landing Page') : (saveBtn.getAttribute('data-default-label') || 'Save Landing Page');
+			}
+
+			async function loadLandingList(page) {
+				var wrap = document.getElementById('pvr-landing-list-wrap');
+				if (!wrap) return;
+				landingList.page = parseInt(page, 10) || 1;
+				var nonce = (window.PVREV_Admin && window.PVREV_Admin.landing_nonce) || '';
+				try {
+					var data = await postAction('pvrev_landing_list', {
+						search: landingList.search,
+						status: landingList.status,
+						page: String(landingList.page),
+						_nonce: nonce
+					});
+					if (data && data.success && data.data && data.data.html) {
+						wrap.innerHTML = data.data.html;
+					} else {
+						window.pvrShowError && window.pvrShowError(getErrorMessage(data, 'Failed to load landing pages.'));
+					}
+				} catch (e) {
+					window.pvrShowError && window.pvrShowError('Failed to load landing pages.');
+				}
+			}
+
+			function bindLandingList() {
+				var wrap = document.getElementById('pvr-landing-list-wrap');
+				if (!wrap || wrap.dataset.pvrLandingBound) return;
+				wrap.dataset.pvrLandingBound = '1';
+
+				// Live search (debounced)
+				wrap.addEventListener('input', function(e) {
+					if (e.target && e.target.id === 'pvr-landing-search') {
+						clearTimeout(landingSearchTimer);
+						landingSearchTimer = setTimeout(function() {
+							landingList.search = e.target.value || '';
+							loadLandingList(1);
+						}, 300);
+					}
+				});
+
+				// Status filter
+				wrap.addEventListener('change', function(e) {
+					if (e.target && e.target.id === 'pvr-landing-status-filter') {
+						landingList.status = e.target.value || '';
+						loadLandingList(1);
+					}
+				});
+
+				wrap.addEventListener('click', async function(e) {
+					// Pagination
+					var pageBtn = e.target.closest('.pvr-landing-page-btn');
+					if (pageBtn) {
+						e.preventDefault();
+						loadLandingList(pageBtn.getAttribute('data-page'));
+						return;
+					}
+
+					// Status toggle
+					var toggle = e.target.closest('.pvr-landing-toggle');
+					if (toggle) {
+						e.preventDefault();
+						var tId = toggle.getAttribute('data-id');
+						toggle.disabled = true;
+						try {
+							var res = await postAction('pvrev_landing_toggle', {
+								id: tId,
+								_nonce: (window.PVREV_Admin && window.PVREV_Admin.landing_nonce) || ''
+							});
+							if (res && res.success) {
+								await loadLandingList(landingList.page);
+							} else {
+								toggle.disabled = false;
+								window.pvrShowError && window.pvrShowError(getErrorMessage(res, 'Failed to update status.'));
+							}
+						} catch (err) {
+							toggle.disabled = false;
+							window.pvrShowError && window.pvrShowError('Failed to update status.');
+						}
+						return;
+					}
+
+					// Edit
+					var editBtn = e.target.closest('.pvr-landing-edit');
+					if (editBtn) {
+						e.preventDefault();
+						var data;
+						try { data = JSON.parse(editBtn.getAttribute('data-landing')); } catch (err) { return; }
+						if (!data) return;
+						var cat = document.getElementById('pvr-landing-category');
+						var brand = document.getElementById('pvr-landing-manufacturer');
+						if (cat) {
+							cat.value = data.category || '';
+							// Custom-select wrapper redraws its trigger on the change event.
+							cat.dispatchEvent(new Event('change', { bubbles: true }));
+						}
+						if (brand) {
+							brand.value = data.manufacturer || '';
+							brand.dispatchEvent(new Event('change', { bubbles: true }));
+						}
+						var h1 = document.getElementById('pvr-landing-h1');
+						if (h1) h1.value = data.h1 || '';
+						var title = document.getElementById('pvr-landing-seo-title');
+						if (title) title.value = data.seo_title || '';
+						var sdesc = document.getElementById('pvr-landing-seo-desc');
+						if (sdesc) sdesc.value = data.seo_desc || '';
+						var desc = document.getElementById('pvr-landing-description');
+						if (desc) desc.value = data.description || '';
+						var status = document.getElementById('pvr-landing-status');
+						if (status) status.value = data.status || 'active';
+						var idEl = document.getElementById('pvr-landing-id');
+						if (idEl) idEl.value = String(data.id || 0);
+						var row = editBtn.closest('.pvr-landing-row');
+						setLandingEditingState(row, (data.h1 || 'Landing page') + ' (#' + (data.id || 0) + ')');
+						var formCard = document.getElementById('pvr-landing-form-card');
+						if (formCard && formCard.scrollIntoView) formCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+						return;
+					}
+
+					// Delete
+					var delBtn = e.target.closest('.pvr-landing-delete');
+					if (delBtn) {
+						e.preventDefault();
+						if (!confirm('Delete this landing page? The filter combination will fall back to the standard templates.')) return;
+						landingSubmit({ pvrev_action: 'pvrev_delete_landing', pvr_landing_id: delBtn.getAttribute('data-id') });
+						return;
+					}
+				});
+			}
+
+			var landingSave = document.getElementById('pvr-landing-save');
+			if (landingSave && !landingSave.dataset.pvrBound) {
+				landingSave.dataset.pvrBound = '1';
+				landingSave.setAttribute('data-default-label', landingSave.textContent || 'Save Landing Page');
+				landingSave.setAttribute('data-update-label', 'Update Landing Page');
+				landingSave.addEventListener('click', function() {
+					var cat = (document.getElementById('pvr-landing-category') || {}).value || '';
+					var brand = (document.getElementById('pvr-landing-manufacturer') || {}).value || '';
+					if (!cat && !brand) {
+						window.pvrShowError && window.pvrShowError('Select a category or a manufacturer for the landing page.');
+						return;
+					}
+					landingSubmit({
+						pvrev_action: 'pvrev_save_landing',
+						pvr_landing_id: (document.getElementById('pvr-landing-id') || {}).value || '0',
+						pvr_landing_category: cat,
+						pvr_landing_manufacturer: brand,
+						pvr_landing_h1: (document.getElementById('pvr-landing-h1') || {}).value || '',
+						pvr_landing_seo_title: (document.getElementById('pvr-landing-seo-title') || {}).value || '',
+						pvr_landing_seo_desc: (document.getElementById('pvr-landing-seo-desc') || {}).value || '',
+						pvr_landing_description: (document.getElementById('pvr-landing-description') || {}).value || '',
+						pvr_landing_status: (document.getElementById('pvr-landing-status') || {}).value || 'active'
+					});
+				});
+			}
+
+			var landingCancel = document.getElementById('pvr-landing-cancel');
+			if (landingCancel && !landingCancel.dataset.pvrBound) {
+				landingCancel.dataset.pvrBound = '1';
+				landingCancel.addEventListener('click', landingCancelReset);
+			}
+			function landingCancelReset() {
+				landingReset();
+			}
+
+			bindLandingList();
+
 			// Delete Criterion
-			scope.querySelectorAll('.pvr-delete-criterion').forEach(function(btn) {
-				if (btn.dataset.pvrBound) return;
+			scope.querySelectorAll('.pvr-delete-criterion').forEach(function(btn) {				if (btn.dataset.pvrBound) return;
 				btn.dataset.pvrBound = '1';
 				btn.addEventListener('click', function(e) {
 					e.preventDefault();
@@ -2561,9 +3054,9 @@
 
 			if (saved || synced || error) {
 				const cleanUrl = new URL(window.location.href);
-				cleanUrl.searchParams.delete('saved');
-				cleanUrl.searchParams.delete('synced');
-				cleanUrl.searchParams.delete('error');
+				['saved', 'synced', 'error', 'imported', 'import_error', 'reset'].forEach(function(p) {
+					cleanUrl.searchParams.delete(p);
+				});
 				window.history.replaceState(window.history.state, '', cleanUrl.toString());
 			}
 			return;
@@ -2593,6 +3086,13 @@
 			url.searchParams.delete('error');
 			changed = true;
 		}
+
+		['imported', 'import_error', 'reset'].forEach(function(p) {
+			if (url.searchParams.has(p)) {
+				url.searchParams.delete(p);
+				changed = true;
+			}
+		});
 
 		if (changed) {
 			window.history.replaceState(window.history.state, '', url.toString());
@@ -2927,8 +3427,9 @@
 		var count = pvrGetVal('pvr_grid_count', '6');
 		var onlyMedia = pvrGetChecked('pvr_grid_only_media') ? 'yes' : 'no';
 		var orderby = pvrGetVal('pvr_grid_orderby', 'date');
+		var scope = pvrGetVal('pvr_grid_scope', 'all');
 
-		var attrs = 'product_id="' + pid + '" category_id="' + catId + '" count="' + count + '" only_media="' + onlyMedia + '" orderby="' + orderby + '"';
+		var attrs = 'product_id="' + pid + '" category_id="' + catId + '" count="' + count + '" only_media="' + onlyMedia + '" orderby="' + orderby + '" scope="' + scope + '"';
 
 		['desktop','tablet_lg','tablet','mobile_lg','mobile'].forEach(function(b) {
 			var cols = document.querySelector('[name="pvr_grid_bp_' + b + '_cols"]');
@@ -2946,12 +3447,13 @@
 		var onlyMedia = pvrGetChecked('pvr_carousel_only_media') ? 'yes' : 'no';
 		var autoplay = pvrGetChecked('pvr_carousel_autoplay') ? 'yes' : 'no';
 		var orderby = pvrGetVal('pvr_carousel_orderby', 'date');
+		var scope = pvrGetVal('pvr_carousel_scope', 'all');
 		var delay = pvrGetVal('pvr_carousel_autoplay_delay', '5000');
 		var pagType = pvrGetVal('pvr_carousel_pagination_type', 'scrollbar');
 		var inertia = pvrGetVal('pvr_carousel_inertia_power', '3');
 		var maxInertia = pvrGetVal('pvr_carousel_max_inertia_slides', '10');
 
-		var attrs = 'product_id="' + pid + '" count="' + count + '" only_media="' + onlyMedia + '" autoplay="' + autoplay + '" orderby="' + orderby + '" autoplay_delay="' + delay + '" pagination_type="' + pagType + '" inertia_power="' + inertia + '" max_inertia_slides="' + maxInertia + '"';
+		var attrs = 'product_id="' + pid + '" count="' + count + '" only_media="' + onlyMedia + '" autoplay="' + autoplay + '" orderby="' + orderby + '" scope="' + scope + '" autoplay_delay="' + delay + '" pagination_type="' + pagType + '" inertia_power="' + inertia + '" max_inertia_slides="' + maxInertia + '"';
 
 		['desktop','tablet_lg','tablet','mobile_lg','mobile'].forEach(function(b) {
 			var slides = document.querySelector('[name="pvr_carousel_bp_' + b + '_slides"]');
@@ -2981,6 +3483,9 @@
 			updateAllShortcodes();
 		}
 	});
+
+	// Build shortcodes from current settings on initial load.
+	updateAllShortcodes();
 
 	// ==========================================
 	// Autocomplete for Product & Category search

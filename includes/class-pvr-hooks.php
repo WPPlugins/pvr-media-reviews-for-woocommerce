@@ -82,6 +82,8 @@ class PVREV_Hooks {
         // Голосование за отзыв
         add_action( 'wp_ajax_pvrev_vote',        [ __CLASS__, 'handle_vote' ] );
         add_action( 'wp_ajax_nopriv_pvrev_vote', [ __CLASS__, 'handle_vote' ] );
+        add_action( 'wp_ajax_pvrev_load_more_product_reviews',        [ __CLASS__, 'handle_load_more_product_reviews' ] );
+        add_action( 'wp_ajax_nopriv_pvrev_load_more_product_reviews', [ __CLASS__, 'handle_load_more_product_reviews' ] );
 
         // Ответ на отзыв
         add_action( 'wp_ajax_pvrev_add_reply',        [ __CLASS__, 'handle_add_reply' ] );
@@ -702,7 +704,7 @@ class PVREV_Hooks {
             'max_photos'      => absint( get_option( 'pvr_max_photos', 5 ) ),
             'max_videos'      => max( 0, min( 10, absint( get_option( 'pvr_max_videos', 3 ) ) ) ),
             'max_photo_mb'    => max( 1, (float) get_option( 'pvr_max_photo_size_mb', 8 ) ),
-            'min_photo_mb'    => max( 0, (float) get_option( 'pvr_min_photo_size_mb', 0.1 ) ),
+            'min_photo_mb'    => max( 0, (float) get_option( 'pvr_min_photo_size_mb', 0.01 ) ),
             'max_avatar_mb'   => max( 0.1, (float) get_option( 'pvr_max_avatar_size_mb', 5 ) ),
             'image_target_resolution'   => $image_target_resolution,
             'image_compress_max_width'  => max( 320, $image_dims['width'] ),
@@ -714,6 +716,11 @@ class PVREV_Hooks {
             'max_video_mb'    => max( 0.01, (float) get_option( 'pvr_max_video_size_mb', 500 ) ),
             'min_video_mb'    => max( 0, (float) get_option( 'pvr_min_video_size_mb', 0.1 ) ),
             'server_max_upload_mb' => round( wp_max_upload_size() / ( 1024 * 1024 ), 1 ),
+            'max_photo_mb'    => (float) get_option( 'pvr_max_photo_size_mb', 8 ),
+            'min_video_mb'    => (float) get_option( 'pvr_min_video_size_mb', 0.1 ),
+            'max_video_mb'    => (float) get_option( 'pvr_max_video_size_mb', 500 ),
+            'allowed_photo_types' => array_values( array_filter( (array) get_option( 'pvr_allowed_photo_types', [ 'image/jpeg', 'image/png', 'image/webp', 'image/gif' ] ) ) ),
+            'allowed_video_types' => array_values( array_filter( (array) get_option( 'pvr_allowed_video_types', [ 'video/mp4', 'video/webm', 'video/quicktime' ] ) ) ),
             'min_video_duration_sec' => max( 0, absint( get_option( 'pvr_min_video_duration_sec', 3 ) ) ),
             'max_video_duration_sec' => max( 1, absint( get_option( 'pvr_max_video_duration_sec', 120 ) ) ),
             'video_compress_above_mb' => $video_compress_above_mb,
@@ -907,6 +914,142 @@ class PVREV_Hooks {
             wp_send_json_success( [ 'message' => 'Uploads finished and processed' ] );
         }
         wp_send_json_error( [ 'message' => 'Invalid comment ID' ] );
+    }
+
+    /**
+     * Render "Show more" + numbered pagination for the product page reviews list.
+     * Mirrors the all-reviews page blocks.
+     *
+     * @param int  $product_id    Product ID.
+     * @param int  $cpage         Current page.
+     * @param int  $per_page      Reviews per page.
+     * @param int  $total         Total review count.
+     * @param bool $has_more      Whether more pages exist.
+     * @param bool $show_more_on  Whether the "Show more" toggle is enabled.
+     * @param bool $pagination_on Whether the numbered pagination toggle is enabled.
+     * @return string
+     */
+    public static function render_product_reviews_nav( $product_id, $cpage, $per_page, $total, $has_more, $show_more_on, $pagination_on ) {
+        $product_id = absint( $product_id );
+        $per_page   = max( 1, absint( $per_page ) );
+        $cpage      = max( 1, absint( $cpage ) );
+        $total      = max( 0, absint( $total ) );
+        $total_pages = $per_page > 0 ? (int) ceil( $total / $per_page ) : 0;
+        $out        = '';
+
+        $remaining = max( 0, $total - $cpage * $per_page );
+        $next_batch = min( $per_page, $remaining );
+
+        if ( $show_more_on && $has_more ) {
+            if ( $remaining < $per_page ) {
+                $label = sprintf(
+                    /* translators: %d is the number of reviews still hidden */
+                    __( 'Show %d more reviews', 'pvr-media-reviews-for-woocommerce' ),
+                    $remaining
+                );
+            } else {
+                $label = sprintf(
+                    /* translators: 1: number of reviews to load, 2: number of reviews still hidden */
+                    __( 'Show %1$d more reviews out of %2$d', 'pvr-media-reviews-for-woocommerce' ),
+                    $next_batch,
+                    $remaining
+                );
+            }
+
+            $out .= '<div class="pvr-all-reviews__pagination" id="pvr-product-load-more-wrap">';
+            $out .= '<div class="pvr-load-more-block pvr-load-more-btn" id="pvr-product-load-more" role="button" tabindex="0"'
+                . ' data-product-id="' . esc_attr( $product_id ) . '"'
+                . ' data-page="' . esc_attr( $cpage + 1 ) . '"'
+                . ' data-per-page="' . esc_attr( $per_page ) . '">'
+                . '<svg class="pvr-load-more-arrow" viewBox="0 0 19 21" aria-hidden="true" focusable="false">'
+                . '<path fill-rule="evenodd" clip-rule="evenodd" d="M8.827.118c-.27-.203-.74-.135-.943.134-.202.27-.202.741.135.943l1.14.874a9.134 9.134 0 00-3.363.743c-2.29 1.01-4.11 2.83-5.052 5.187-.943 2.358-.876 4.917.067 7.208a9.106 9.106 0 002.83 3.705c.201.202.336.202.47.202.203 0 .405-.068.54-.27.202-.27.202-.74-.135-.943-1.078-.808-1.886-1.953-2.425-3.166-.876-1.953-.876-4.176-.068-6.197.809-2.021 2.358-3.57 4.312-4.446 1.024-.41 2.086-.664 3.188-.673L8.49 4.766c-.202.269-.202.74.135.943.067.067.202.067.337.067.202 0 .404-.067.539-.27l1.953-2.56c.202-.269.202-.74-.134-.942L8.827.118zm9.364 7.814c-.135-.337-.54-.472-.876-.337-.337.135-.472.539-.337.876.135.269.27.606.337.943.067.202.337.404.606.404h.202c.337-.135.54-.472.472-.809-.135-.404-.27-.74-.404-1.077zm-.607 3.974c0 .539-.134 1.078-.27 1.617-.066.337.136.74.473.808.067.135.134.135.202.135.269 0 .538-.202.673-.472.135-.606.27-1.28.27-1.953a.733.733 0 00-.607-.741.79.79 0 00-.74.606zm-3.166 6.063c.741-.54 1.348-1.213 1.886-2.021.203-.337.607-.405.944-.202.336.202.404.606.202.943a10.516 10.516 0 01-2.223 2.357c-.135.068-.27.135-.405.135-.202 0-.404-.067-.538-.27-.203-.269-.135-.74.134-.942zm-7.342 1.28c-.337-.135-.741.067-.876.471-.135.404.067.741.472.876.943.27 1.886.404 2.829.404a9.45 9.45 0 002.762-.404c.337-.135.539-.472.471-.876-.134-.337-.471-.539-.876-.471a8.263 8.263 0 01-4.782 0z"/>'
+                . '</svg>'
+                . '<span class="pvr-load-more-label">' . esc_html( $label ) . '</span>'
+                . '</div></div>';
+        }
+
+        if ( $pagination_on && $total_pages > 1 ) {
+            $permalink = get_permalink( $product_id );
+            if ( $permalink ) {
+                $out .= '<nav class="pvr-pagination" id="pvr-product-pagination" data-current="' . esc_attr( $cpage ) . '" aria-label="' . esc_attr__( 'Reviews pagination', 'pvr-media-reviews-for-woocommerce' ) . '">';
+                $sep  = false !== strpos( $permalink, '?' ) ? '&' : '?';
+
+                if ( $cpage > 1 ) {
+                    $prev_url = ( 2 === $cpage ) ? $permalink : $permalink . $sep . 'cpage=' . ( $cpage - 1 );
+                    $out .= '<a href="' . esc_url( $prev_url ) . '">&laquo;</a>';
+                }
+
+                for ( $i = 1; $i <= $total_pages; $i++ ) {
+                    $url = ( 1 === $i ) ? $permalink : $permalink . $sep . 'cpage=' . $i;
+                    if ( $i === $cpage ) {
+                        $out .= '<span class="current">' . absint( $i ) . '</span>';
+                    } else {
+                        $out .= '<a href="' . esc_url( $url ) . '">' . absint( $i ) . '</a>';
+                    }
+                }
+
+                if ( $cpage < $total_pages ) {
+                    $out .= '<a href="' . esc_url( $permalink . $sep . 'cpage=' . ( $cpage + 1 ) ) . '">&raquo;</a>';
+                }
+
+                $out .= '</nav>';
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * AJAX: append the next batch of product reviews (product page "Show more").
+     */
+    public static function handle_load_more_product_reviews() {
+        $nonce = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
+        if ( ! wp_verify_nonce( $nonce, 'pvrev_nonce' ) ) {
+            wp_send_json_error( [ 'message' => __( 'Invalid nonce', 'pvr-media-reviews-for-woocommerce' ) ], 403 );
+        }
+
+        $product_id = absint( $_POST['product_id'] ?? 0 );
+        $page       = max( 1, absint( $_POST['page'] ?? 1 ) );
+        $per_page   = max( 1, absint( $_POST['per_page'] ?? 10 ) );
+
+        if ( $product_id <= 0 || ! wc_get_product( $product_id ) ) {
+            wp_send_json_error( [ 'message' => __( 'Product not found', 'pvr-media-reviews-for-woocommerce' ) ], 404 );
+        }
+
+        $args = [
+            'post_id' => $product_id,
+            'status'  => 'approve',
+            'type'    => 'review',
+            'orderby' => 'comment_date',
+            'order'   => 'DESC',
+        ];
+        $all_reviews = get_comments( $args );
+
+        $total = count( $all_reviews );
+        $has_more = $page * $per_page < $total;
+        $page_reviews = array_slice( $all_reviews, ( $page - 1 ) * $per_page, $per_page );
+
+        ob_start();
+        foreach ( $page_reviews as $review ) {
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+            $GLOBALS['pvr_is_widget'] = false;
+            include PVREV_PLUGIN_DIR . 'frontend/templates/review-item.php';
+        }
+        $html = (string) ob_get_clean();
+
+        wp_send_json_success( [
+            'html'      => $html,
+            'has_more'  => $has_more,
+            'show_more' => self::render_product_reviews_nav(
+                $product_id,
+                $page,
+                $per_page,
+                $total,
+                $has_more,
+                'yes' === (string) get_option( 'pvr_reviews_show_more', 'yes' ),
+                'yes' === (string) get_option( 'pvr_reviews_pagination', 'yes' )
+            ),
+        ] );
     }
 
     public static function handle_vote() {

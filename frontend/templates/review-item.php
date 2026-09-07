@@ -210,7 +210,7 @@ $review_data = apply_filters( 'pvrev_review_item_data', $review_data );
             </div>
         <?php endif; ?>
 
-        <?php if ( ! $is_widget && 'yes' === get_option( 'pvrev_show_pros_cons', 'yes' ) ) : 
+        <?php if ( ! $is_widget && 'yes' === get_option( 'pvr_show_pros_cons', 'yes' ) ) : 
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
             $pros = get_comment_meta( $comment_id, 'pvr_pros', true );
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.

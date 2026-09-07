@@ -130,6 +130,18 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 
 == Changelog ==
 
+= 1.0.9 =
+* Landing Pages (Pro): the list moved below the form with live search (category/manufacturer/H1), status filter, pagination and inline status toggles; editing highlights the row, and the form stays on the Landing Pages sub-tab after saving
+* Landing Pages (Pro): fixed "The link you followed has expired" error when saving or deleting landing pages
+* Analytics (Pro): new date-range filter (7/30/90 days / all time), cached aggregates with manual refresh, reviews trend chart, monthly dynamics, "Needs Attention" low-rated products table, and new KPIs: pending moderation, verified buyers, reply rate, helpful ratio
+* Widgets (Pro): new "Review scope" option — show reviews of products from the current product category (optionally including child categories) when the shortcode is placed on a category page; shortcode attribute scope="" added
+* Widgets (Pro): [pvr_reviews_carousel] and [pvr_reviews_grid] shortcodes are now built from current settings immediately, not only after changes
+* Landing Pages / SEO: fixed %category% and similar placeholders being corrupted on save (WordPress sanitize_text_field strips %XX sequences); templates are now sanitized with a placeholder-safe helper
+* Admin: fixed %placeholders% being corrupted when saving SEO template sets and landing page fields
+* Pro tab previews (free version) updated to reflect the actual Pro features
+* Performance: widget review queries and category product lists are now cached (1 hour, auto-invalidated on review changes)
+* Landing Pages (Pro): fixed a stale-nonce "link expired" error caused by the criteria admin handler intercepting landing POST actions
+
 = 1.0.8 =
 * Reviews Page (Pro): customer media strip between filters and sorting — all media from loaded reviews with a "Show all media" grid; new thumbnails append after "Show more"
 * Reviews Page (Pro): filter sections now have headers (Categories / Manufacturers), smaller filter buttons

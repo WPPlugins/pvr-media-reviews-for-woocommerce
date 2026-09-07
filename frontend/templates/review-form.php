@@ -82,7 +82,11 @@ if ( ! PVREV_Hooks::check_permission( 'review' ) ) {
     <?php endif; ?>
 
     <?php if ( $use_criteria ) : ?>
-        <?php echo wp_kses_post( apply_filters( 'pvrev_review_form_fields', '', $product_id ) ); ?>
+        <?php
+        // Output without wp_kses_post(): the criteria fields include inline SVG stars,
+        // which kses strips. Content is rendered by the module and escaped there.
+        echo apply_filters( 'pvrev_review_form_fields', '', $product_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Module-rendered markup, escaped internally.
+        ?>
     <?php endif; ?>
 
     <?php if ( ! $is_logged_in ) : ?>
@@ -131,7 +135,7 @@ if ( ! PVREV_Hooks::check_permission( 'review' ) ) {
         <?php endif; ?>
     </div>
 
-    <?php if ( 'yes' === get_option( 'pvrev_show_pros_cons', 'yes' ) ) : ?>
+    <?php if ( 'yes' === get_option( 'pvr_show_pros_cons', 'yes' ) ) : ?>
     <div class="pvr-form__group">
         <label class="pvr-form__label" for="pvr-pros">
             <?php esc_html_e( 'Pros', 'pvr-media-reviews-for-woocommerce' ); ?>
