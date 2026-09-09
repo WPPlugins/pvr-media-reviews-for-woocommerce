@@ -60,6 +60,7 @@ class PVREV_Review {
 			$min_review  = max( 0, absint( get_option( 'pvr_min_review_len', 10 ) ) );
 			$max_review  = max( 0, absint( get_option( 'pvr_max_review_len', 5000 ) ) );
 			$max_pc      = max( 0, absint( get_option( 'pvr_max_pros_cons_len', 500 ) ) );
+			$min_pc      = max( 0, absint( get_option( 'pvr_min_pros_cons_len', 0 ) ) );
 
 			if ( ! is_user_logged_in() ) {
 				if ( $min_name > 0 && mb_strlen( $author_name ) < $min_name ) {
@@ -83,6 +84,10 @@ class PVREV_Review {
 			if ( $max_pc > 0 && ( mb_strlen( $pros ) > $max_pc || mb_strlen( $cons ) > $max_pc ) ) {
 				/* translators: %d: maximum character count */
 				wp_send_json_error( [ 'message' => sprintf( __( 'Pros/Cons too long (max %d chars)', 'pvr-media-reviews-for-woocommerce' ), $max_pc ) ], 400 );
+			}
+			if ( $min_pc > 0 && ( mb_strlen( $pros ) < $min_pc || mb_strlen( $cons ) < $min_pc ) ) {
+				/* translators: %d: minimum character count */
+				wp_send_json_error( [ 'message' => sprintf( __( 'Pros/Cons too short (min %d chars)', 'pvr-media-reviews-for-woocommerce' ), $min_pc ) ], 400 );
 			}
 			// --- End of limit enforcement ---
 

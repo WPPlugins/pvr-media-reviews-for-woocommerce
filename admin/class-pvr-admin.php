@@ -210,6 +210,8 @@ class PVREV_Admin {
 					'media_upload_error' => __( 'Failed to upload media.', 'pvr-media-reviews-for-woocommerce' ),
 					'media_remove'       => __( 'Remove', 'pvr-media-reviews-for-woocommerce' ),
 					'products_not_found' => __( 'No products found', 'pvr-media-reviews-for-woocommerce' ),
+					'no_results_found'   => __( 'No results found.', 'pvr-media-reviews-for-woocommerce' ),
+					'remove_item'        => __( 'Remove', 'pvr-media-reviews-for-woocommerce' ),
 					'selected'           => __( 'Selected', 'pvr-media-reviews-for-woocommerce' ),
 					'media_library_unavailable' => __( 'WordPress media manager is unavailable on this screen.', 'pvr-media-reviews-for-woocommerce' ),
 					'select_product_first' => __( 'Please select a product before adding media.', 'pvr-media-reviews-for-woocommerce' ),

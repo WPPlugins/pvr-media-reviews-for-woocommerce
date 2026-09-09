@@ -270,6 +270,7 @@ class PVREV_Installer {
 			'pvr_min_reply_len'              => 10,
 			'pvr_max_reply_len'              => 2000,
 			'pvr_max_pros_cons_len'          => 500,
+			'pvr_min_pros_cons_len'          => 0,
 			'pvr_ip_limit_reviews_day'       => 10,
 			'pvr_user_limit_reviews_day'     => 20,
 			'pvr_ip_limit_media_count_day'   => 12,

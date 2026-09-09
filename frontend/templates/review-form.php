@@ -135,23 +135,26 @@ if ( ! PVREV_Hooks::check_permission( 'review' ) ) {
         <?php endif; ?>
     </div>
 
+    <?php $pros_cons_required = absint( get_option( 'pvr_min_pros_cons_len', 0 ) ) > 0; ?>
     <?php if ( 'yes' === get_option( 'pvr_show_pros_cons', 'yes' ) ) : ?>
     <div class="pvr-form__group">
         <label class="pvr-form__label" for="pvr-pros">
             <?php esc_html_e( 'Pros', 'pvr-media-reviews-for-woocommerce' ); ?>
+            <?php if ( $pros_cons_required ) : ?><span class="pvr-required">*</span><?php endif; ?>
         </label>
         <textarea id="pvr-pros" name="pros"
                   class="pvr-form__textarea pvr-form__limitations" rows="1"
-                  placeholder="<?php esc_attr_e( 'What did you like?', 'pvr-media-reviews-for-woocommerce' ); ?>"></textarea>
+                  placeholder="<?php esc_attr_e( 'What did you like?', 'pvr-media-reviews-for-woocommerce' ); ?>"<?php echo $pros_cons_required ? ' required' : ''; ?>></textarea>
     </div>
 
     <div class="pvr-form__group">
         <label class="pvr-form__label" for="pvr-cons">
             <?php esc_html_e( 'Cons', 'pvr-media-reviews-for-woocommerce' ); ?>
+            <?php if ( $pros_cons_required ) : ?><span class="pvr-required">*</span><?php endif; ?>
         </label>
         <textarea id="pvr-cons" name="cons"
                   class="pvr-form__textarea pvr-form__limitations" rows="1"
-                  placeholder="<?php esc_attr_e( 'What could be better?', 'pvr-media-reviews-for-woocommerce' ); ?>"></textarea>
+                  placeholder="<?php esc_attr_e( 'What could be better?', 'pvr-media-reviews-for-woocommerce' ); ?>"<?php echo $pros_cons_required ? ' required' : ''; ?>></textarea>
     </div>
     <?php endif; ?>
 
@@ -165,38 +168,73 @@ if ( ! PVREV_Hooks::check_permission( 'review' ) ) {
                   placeholder="<?php esc_attr_e( 'Share your experience...', 'pvr-media-reviews-for-woocommerce' ); ?>"></textarea>
     </div>
 
+    <?php if ( $max_photos > 0 || $max_videos > 0 ) : ?>
     <div class="pvr-form__group">
         <div class="pvr-form__label-row">
             <label class="pvr-form__label">
-                <?php esc_html_e( 'Photos & Videos', 'pvr-media-reviews-for-woocommerce' ); ?>
+                <?php
+                if ( $max_photos > 0 && $max_videos > 0 ) {
+                    esc_html_e( 'Photos & Videos', 'pvr-media-reviews-for-woocommerce' );
+                } elseif ( $max_photos > 0 ) {
+                    esc_html_e( 'Photos', 'pvr-media-reviews-for-woocommerce' );
+                } else {
+                    esc_html_e( 'Videos', 'pvr-media-reviews-for-woocommerce' );
+                }
+                ?>
             </label>
             <span class="pvr-form__hint">
-                <?php printf(
-                    /* translators: %d is the maximum number of photos allowed */
-                    esc_html__( 'Up to %d photos', 'pvr-media-reviews-for-woocommerce' ),
-                    esc_html( get_option( 'pvr_max_photos', 5 ) )
-                ); ?>
+                <?php
+                if ( $max_photos > 0 && $max_videos > 0 ) {
+                    printf(
+                        /* translators: 1: maximum number of photos, 2: maximum number of videos */
+                        esc_html__( 'Up to %1$d photos and %2$d videos', 'pvr-media-reviews-for-woocommerce' ),
+                        esc_html( $max_photos ),
+                        esc_html( $max_videos )
+                    );
+                } elseif ( $max_photos > 0 ) {
+                    printf(
+                        /* translators: %d is the maximum number of photos allowed */
+                        esc_html__( 'Up to %d photos', 'pvr-media-reviews-for-woocommerce' ),
+                        esc_html( $max_photos )
+                    );
+                } else {
+                    printf(
+                        /* translators: %d is the maximum number of videos allowed */
+                        esc_html__( 'Up to %d videos', 'pvr-media-reviews-for-woocommerce' ),
+                        esc_html( $max_videos )
+                    );
+                }
+                ?>
             </span>
         </div>
         <div class="pvr-upload-zone" id="pvr-upload-zone">
             <input type="file" id="pvr-file-input"
-                   accept="image/*,video/*" multiple
+                   accept="<?php
+                        $accepts = [];
+                        if ( $max_photos > 0 ) { $accepts[] = 'image/*'; }
+                        if ( $max_videos > 0 ) { $accepts[] = 'video/*'; }
+                        echo esc_attr( implode( ',', $accepts ) );
+                    ?>" multiple
                    class="pvr-file-input">
             <div class="pvr-upload-zone__inner">
                 <span class="pvr-upload-zone__text">
                     <?php esc_html_e( 'Click or drag files here', 'pvr-media-reviews-for-woocommerce' ); ?>
                 </span>
                 <div class="pvr-upload-zone__limits">
+                    <?php if ( $max_photos > 0 ) : ?>
                     <span class="pvr-upload-zone__hint">
                         <?php printf(
                             /* translators: 1: maximum number of photos, 2: maximum photo size in MB */
                             esc_html__( 'Maximum %1$d photos, JPG/PNG/WEBP/GIF, up to %2$s MB each', 'pvr-media-reviews-for-woocommerce' ), esc_html( $max_photos ), esc_html( $max_photo_mb_label ) ); ?>
                     </span>
+                    <?php endif; ?>
+                    <?php if ( $max_videos > 0 ) : ?>
                     <span class="pvr-upload-zone__hint">
                         <?php printf(
                             /* translators: 1: maximum number of videos, 2: maximum video size in MB */
                             esc_html__( 'Maximum %1$d videos, MP4/WebM/MOV, up to %2$s MB each', 'pvr-media-reviews-for-woocommerce' ), esc_html( $max_videos ), esc_html( $max_video_mb_label ) ); ?>
                     </span>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
@@ -213,6 +251,7 @@ if ( ! PVREV_Hooks::check_permission( 'review' ) ) {
             <span class="pvr-progress-text" id="pvr-progress-text"></span>
         </div>
     </div>
+    <?php endif; ?>
 
     <input type="hidden" name="media_ids" id="pvr-media-ids" value="">
 

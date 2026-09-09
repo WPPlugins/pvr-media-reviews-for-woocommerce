@@ -2900,6 +2900,10 @@
             setFormMessage(messageEl, 'error', getText('limit_pros_cons_long', 'Pros/Cons too long').replace('%d', limits.max_pros_cons));
             return;
         }
+        if (limits.min_pros_cons && (prosLen < limits.min_pros_cons || consLen < limits.min_pros_cons)) {
+            setFormMessage(messageEl, 'error', getText('limit_pros_cons_short', 'Pros/Cons too short').replace('%d', limits.min_pros_cons));
+            return;
+        }
         // --- Character limit checks end ---
 
         if (authorInput && !author) {

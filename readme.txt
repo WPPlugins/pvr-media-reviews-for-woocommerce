@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.0.8
+Stable tag: 1.1.0
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -129,6 +129,18 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.1.0 =
+* License server migrated to a new domain (admin.pv-reviews.site) — license validation, Pro upgrades and automatic updates now point to the new address; installs must update to 1.1.0 to keep checking licenses after the old domain shutdown
+* Coupons (Pro): default texts for the customer email message and the review-form notice are now prefilled in settings as editable examples
+* Coupons (Pro): usage restrictions moved to a dedicated sub-tab with searchable multi-select pickers for products and categories (no more manual ID lists) and detailed field descriptions
+* Coupons (Pro): the tab is now organized into sub-tabs (General / Usage Restrictions / Email Template / Frontend Display)
+* Pros/Cons: new "Min" length limit setting; when set, Pros/Cons fields become required and are validated on the client and server ("Pros/Cons too short (min %d chars)")
+* Review form: media section title and limits are now dynamic ("Photos", "Videos" or "Photos & Videos" with correct per-type limits); the section is hidden when both limits are 0
+* Upload previews now display the file size of each prepared (compressed) file
+* Admin: fixed settings assets not loading when the screen hook differs from the menu slug
+* Admin: reply auto-approve setting clarified ("Auto-approve comments" with description) and moved up in the Replies tab
+* Admin: third-party Sortable.js library updated to 1.15.7; update-check AJAX errors now return a readable message instead of a fatal
 
 = 1.0.9 =
 * Landing Pages (Pro): the list moved below the form with live search (category/manufacturer/H1), status filter, pagination and inline status toggles; editing highlights the row, and the form stays on the Landing Pages sub-tab after saving

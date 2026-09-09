@@ -741,6 +741,7 @@ class PVREV_Hooks {
                 'max_review'    => absint( get_option( 'pvr_max_review_len', 5000 ) ),
                 'min_reply'     => absint( get_option( 'pvr_min_reply_len', 10 ) ),
                 'max_reply'     => absint( get_option( 'pvr_max_reply_len', 2000 ) ),
+                'min_pros_cons' => absint( get_option( 'pvr_min_pros_cons_len', 0 ) ),
                 'max_pros_cons' => absint( get_option( 'pvr_max_pros_cons_len', 500 ) ),
             ],
             'user_avatar'     => is_user_logged_in()
@@ -798,6 +799,8 @@ class PVREV_Hooks {
                 'limit_reply_long'         => __( 'Reply is too long (max %d characters)', 'pvr-media-reviews-for-woocommerce' ),
                 /* translators: %d: maximum character count */
                 'limit_pros_cons_long'     => __( 'Pros/Cons are too long (max %d characters)', 'pvr-media-reviews-for-woocommerce' ),
+                /* translators: %d: minimum character count */
+                'limit_pros_cons_short'    => __( 'Pros/Cons are too short (min %d characters)', 'pvr-media-reviews-for-woocommerce' ),
                 'limit_daily_ip'           => __( 'Daily review limit reached for your IP', 'pvr-media-reviews-for-woocommerce' ),
                 'limit_daily_user'         => __( 'Daily review limit reached for your account', 'pvr-media-reviews-for-woocommerce' ),
                 'limit_daily_media'        => __( 'Daily media upload limit reached for your IP', 'pvr-media-reviews-for-woocommerce' ),

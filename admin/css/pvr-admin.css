@@ -3254,6 +3254,101 @@ body.woocommerce_page_pvr-review-edit .ui-datepicker td.ui-datepicker-today a:no
 	color: #888;
 }
 
+/* Entity picker (multi-select search, e.g. coupon usage restrictions) */
+.pvr-entity-picker {
+	max-width: 480px;
+}
+
+.pvr-entity-picker__tokens {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-bottom: 8px;
+}
+
+.pvr-entity-picker__token {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 8px;
+	background: #f0f6fc;
+	border: 1px solid #c5d9ed;
+	border-radius: 6px;
+	font-size: 12px;
+	line-height: 1.3;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
+.pvr-entity-picker__token-thumb {
+	width: 20px;
+	height: 20px;
+	border-radius: 4px;
+	object-fit: cover;
+	flex-shrink: 0;
+}
+
+.pvr-entity-picker__token-name {
+	font-weight: 500;
+	color: #1d2327;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 260px;
+}
+
+.pvr-entity-picker__token-id {
+	color: #787c82;
+	font-size: 11px;
+	flex-shrink: 0;
+}
+
+.pvr-entity-picker__token-remove {
+	appearance: none;
+	border: none;
+	background: transparent;
+	color: #787c82;
+	cursor: pointer;
+	font-size: 14px;
+	line-height: 1;
+	padding: 0 2px;
+	border-radius: 4px;
+	flex-shrink: 0;
+}
+
+.pvr-entity-picker__token-remove:hover {
+	color: #d63638;
+	background: rgba(214, 54, 56, 0.08);
+}
+
+.pvr-entity-picker__empty {
+	margin: 0 0 8px;
+	font-size: 12px;
+	color: #8c8f94;
+	font-style: italic;
+}
+
+.pvr-entity-picker__search {
+	width: 100%;
+}
+
+.pvr-entity-picker__hint {
+	margin: 6px 0 0;
+	font-size: 11px;
+	color: #8c8f94;
+}
+
+.pvr-entity-picker__none {
+	padding: 8px 12px;
+	font-size: 12px;
+	color: #8c8f94;
+}
+
+.pvr-autocomplete-item.is-added {
+	opacity: 0.45;
+	pointer-events: none;
+}
+
 .pvr-limits-badge {
 	display: inline-flex;
 	align-items: center;

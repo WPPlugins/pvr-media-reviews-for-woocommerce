@@ -53,14 +53,19 @@ class PVREV_Settings {
      * @return void
      */
     public static function enqueue_admin_scripts( $hook ) {
-        if ( 'pvr-reviews_page_pvr-settings' !== $hook ) {
+        // The hook name for a submenu under a top-level menu is derived from
+        // the sanitized menu title (PV Reviews -> pv-reviews), not the menu
+        // slug, so check the page slug as well.
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only page detection.
+        $page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+        if ( 'pvr-settings' !== $page && ! in_array( $hook, [ 'pvr-reviews_page_pvr-settings', 'pv-reviews_page_pvr-settings' ], true ) ) {
             return;
         }
         wp_enqueue_script(
             'pvr-sortable',
             PVREV_PLUGIN_URL . 'admin/js/sortable.min.js',
             [],
-            '1.15.0',
+            '1.15.7',
             true
         );
     }
@@ -1014,6 +1019,7 @@ class PVREV_Settings {
             'pvr_max_review_len'                => 'int',
             'pvr_min_reply_len'                 => 'int',
             'pvr_max_reply_len'                 => 'int',
+            'pvr_min_pros_cons_len'             => 'int',
             'pvr_max_pros_cons_len'             => 'int',
             'pvr_max_photos'                    => 'int',
             'pvr_max_videos'                    => 'int',
@@ -1116,6 +1122,7 @@ class PVREV_Settings {
                 'pvr_max_review_len',
                 'pvr_min_reply_len',
                 'pvr_max_reply_len',
+                'pvr_min_pros_cons_len',
                 'pvr_max_pros_cons_len',
             ],
             'security' => [
@@ -1281,6 +1288,17 @@ class PVREV_Settings {
 
             <div class="pvr-row">
                 <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Auto-approve comments', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Select which comments should be published automatically', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <select id="pvr_reply_status_default" name="pvr_reply_status_default">
+                    <option value="approved" <?php selected( get_option( 'pvr_reply_status_default', 'hold' ), 'approved' ); ?>><?php esc_html_e( 'Enabled', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                    <option value="hold" <?php selected( get_option( 'pvr_reply_status_default', 'hold' ), 'hold' ); ?>><?php esc_html_e( 'Disabled', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                </select>
+            </div>
+
+            <div class="pvr-row">
+                <div>
                     <div class="pvr-row-label"><?php esc_html_e( 'One review per product', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                     <div class="pvr-row-desc"><?php esc_html_e( 'Review rules', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                 </div>
@@ -1318,14 +1336,6 @@ class PVREV_Settings {
                     <option value="all" <?php selected( get_option( 'pvr_can_vote', 'all' ), 'all' ); ?>><?php esc_html_e( 'All visitors', 'pvr-media-reviews-for-woocommerce' ); ?></option>
                     <option value="registered" <?php selected( get_option( 'pvr_can_vote', 'all' ), 'registered' ); ?>><?php esc_html_e( 'Registered users', 'pvr-media-reviews-for-woocommerce' ); ?></option>
                     <option value="buyers" <?php selected( get_option( 'pvr_can_vote', 'all' ), 'buyers' ); ?>><?php esc_html_e( 'Only customers (bought product)', 'pvr-media-reviews-for-woocommerce' ); ?></option>
-                </select>
-            </div>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Default reply status', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <select id="pvr_reply_status_default" name="pvr_reply_status_default">
-                    <option value="approved" <?php selected( get_option( 'pvr_reply_status_default', 'hold' ), 'approved' ); ?>><?php esc_html_e( 'Enabled', 'pvr-media-reviews-for-woocommerce' ); ?></option>
-                    <option value="hold" <?php selected( get_option( 'pvr_reply_status_default', 'hold' ), 'hold' ); ?>><?php esc_html_e( 'Disabled', 'pvr-media-reviews-for-woocommerce' ); ?></option>
                 </select>
             </div>
         </div>
@@ -1453,9 +1463,13 @@ class PVREV_Settings {
             </div>
 
             <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Pros/Cons Max', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div class="pvr-row-label"><?php esc_html_e( 'Pros/Cons', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                 <div class="pvr-range">
-                    <input type="number" class="pvr-input-single" name="pvr_max_pros_cons_len" value="<?php echo esc_attr( get_option( 'pvr_max_pros_cons_len', 500 ) ); ?>" min="0">
+                    <span class="pvr-range-unit"><?php esc_html_e( 'Pros/Cons Min', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+                    <input type="number" name="pvr_min_pros_cons_len" value="<?php echo esc_attr( get_option( 'pvr_min_pros_cons_len', 0 ) ); ?>" min="0">
+                    <span class="pvr-range-sep">-</span>
+                    <span class="pvr-range-unit"><?php esc_html_e( 'Max', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+                    <input type="number" name="pvr_max_pros_cons_len" value="<?php echo esc_attr( get_option( 'pvr_max_pros_cons_len', 500 ) ); ?>" min="0">
                 </div>
             </div>
         </div>
@@ -2558,7 +2572,19 @@ class PVREV_Settings {
             wp_send_json_error( [ 'message' => __( 'Forbidden', 'pvr-media-reviews-for-woocommerce' ) ], 403 );
         }
 
-        $result = PVREV_Updater::check_for_update();
+        try {
+            $result = PVREV_Updater::check_for_update();
+        } catch ( Throwable $e ) {
+            wp_send_json_error( [
+                'message' => sprintf(
+                    /* translators: 1: exception message, 2: file, 3: line */
+                    __( 'Fatal: %1$s in %2$s on line %3$d', 'pvr-media-reviews-for-woocommerce' ),
+                    $e->getMessage(),
+                    $e->getFile(),
+                    $e->getLine()
+                ),
+            ] );
+        }
 
         if ( ! $result['success'] ) {
             wp_send_json_error( [ 'message' => $result['error'] ] );

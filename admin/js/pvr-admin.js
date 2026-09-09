@@ -118,7 +118,16 @@
 			credentials: 'same-origin',
 			body: formData
 		});
-		return response.json();
+		const text = await response.text();
+		try {
+			return JSON.parse(text);
+		} catch (parseError) {
+			// Surface the real reason (PHP fatal, 404 page, auth redirect...) in UI.
+			var detail = 'HTTP ' + response.status + (text ? ': ' + text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) : '');
+			var err = new Error(detail);
+			err.pvrHttpStatus = response.status;
+			throw err;
+		}
 	}
 
 	async function generateVideoThumbnail(file) {
@@ -197,7 +206,16 @@
 			credentials: 'same-origin',
 			body: formData
 		});
-		return response.json();
+		const text = await response.text();
+		try {
+			return JSON.parse(text);
+		} catch (parseError) {
+			// Surface the real reason (PHP fatal, 404 page, auth redirect...) in UI.
+			var detail = 'HTTP ' + response.status + (text ? ': ' + text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) : '');
+			var err = new Error(detail);
+			err.pvrHttpStatus = response.status;
+			throw err;
+		}
 	}
 
 	async function generateVideoThumbnailFromUrl(videoUrl) {
@@ -1814,14 +1832,27 @@
 
 		function serializeSettingsForm(form) {
 			const data = new FormData(form);
+			// Controls managed by their own proxy forms (criteria editor,
+			// landing page form) are not part of the settings snapshot.
+			const proxied = new Set();
+			form.querySelectorAll('.pvr-criteria-form-proxy input, .pvr-criteria-form-proxy select, .pvr-criteria-form-proxy textarea').forEach(function(el) {
+				if (el.name) proxied.add(el.name);
+			});
 			const parts = [];
 			data.forEach(function(value, key) {
 				// File inputs and watermark removal flag are not part of the
 				// dirty signature.
 				if (key === 'pvr_remove_watermark_image') return;
+				if (proxied.has(key)) return;
 				parts.push(key + '=' + (typeof value === 'string' ? value : String(value)));
 			});
 			return parts.join('&');
+		}
+
+		// Editing a criterion happens inside its own proxy form and is saved
+		// via submitProxy(); it must never mark the settings form dirty.
+		function isProxiedEventTarget(target) {
+			return !!(target && target.closest && target.closest('.pvr-criteria-form-proxy'));
 		}
 
 		function isSettingsDirty() {
@@ -1841,10 +1872,16 @@
 		}
 
 		if (settingsForm) {
-			settingsForm.addEventListener('input', function() { settingsDirty = true; }, true);
-			settingsForm.addEventListener('change', function() { settingsDirty = true; }, true);
+			settingsForm.addEventListener('input', function(e) {
+				if (isProxiedEventTarget(e.target)) return;
+				settingsDirty = true;
+			}, true);
+			settingsForm.addEventListener('change', function(e) {
+				if (isProxiedEventTarget(e.target)) return;
+				settingsDirty = true;
+			}, true);
 			window.addEventListener('beforeunload', function(e) {
-				if (isSettingsDirty()) {
+				if (settingsDirty && isSettingsDirty()) {
 					e.preventDefault();
 					e.returnValue = t('unsaved_changes', 'You have unsaved changes. Leave without saving?');
 					return e.returnValue;
@@ -2087,6 +2124,13 @@
 					}
 					if (typeof persistSubtab === 'function') {
 						persistSubtab(targetId);
+					} else {
+						// persistSubtab lives in initSettingsTabHandlers; fall back
+						// to the same localStorage key used for sub-tab restore.
+						const group = document.getElementById('pvr_active_tab');
+						if (group && targetId) {
+							try { window.localStorage.setItem('pvr_subtab_' + group.value, targetId); } catch (e) {}
+						}
 					}
 				});
 			});
@@ -2181,6 +2225,179 @@
 			});
 		});
 
+		// Multi-select entity pickers (Coupon Rewards usage restrictions):
+		// search products/categories by name, add results as tokens, keep the
+		// hidden CSV input in sync so the server-side save flow stays unchanged.
+		scope.querySelectorAll('.pvr-entity-picker').forEach(function(picker) {
+			if (picker.dataset.pvrBound) return;
+			picker.dataset.pvrBound = '1';
+
+			const idsInput = picker.querySelector('.pvr-entity-picker__ids');
+			const tokensEl = picker.querySelector('.pvr-entity-picker__tokens');
+			const emptyEl = picker.querySelector('.pvr-entity-picker__empty');
+			const search = picker.querySelector('.pvr-entity-picker__search');
+			const dropdown = picker.querySelector('.pvr-autocomplete-dropdown');
+			const isCategory = picker.dataset.type === 'category';
+			const action = isCategory ? 'pvrev_admin_search_categories' : 'pvrev_admin_search_products';
+			let debounceTimer = null;
+			let activeIndex = -1;
+
+			if (!idsInput || !tokensEl || !search || !dropdown) return;
+
+			function currentIds() {
+				return Array.prototype.map.call(
+					tokensEl.querySelectorAll('.pvr-entity-picker__token'),
+					function(el) { return parseInt(el.dataset.id, 10) || 0; }
+				).filter(function(id) { return id > 0; });
+			}
+
+			function syncIds() {
+				idsInput.value = currentIds().join(',');
+				if (emptyEl) emptyEl.style.display = currentIds().length ? 'none' : '';
+				// Mark the settings form dirty (token changes are programmatic).
+				idsInput.dispatchEvent(new Event('input', { bubbles: true }));
+			}
+
+			function itemHtml(item) {
+				if (isCategory) {
+					return '<div class="pvr-autocomplete-item-info"><div class="pvr-autocomplete-item-name">' + escHtml(item.name || '') + '</div><div class="pvr-autocomplete-item-meta">ID: ' + escHtml(String(item.id || '')) + '</div></div>';
+				}
+				const thumb = item.thumbnail_url ? '<img class="pvr-autocomplete-item-thumb" src="' + escHtml(item.thumbnail_url) + '">' : '';
+				return thumb + '<div class="pvr-autocomplete-item-info"><div class="pvr-autocomplete-item-name">' + escHtml(item.post_title || '') + '</div><div class="pvr-autocomplete-item-meta">ID: ' + escHtml(String(item.ID || '')) + '</div></div>';
+			}
+
+			function closeDropdown() {
+				dropdown.classList.remove('is-open');
+				dropdown.innerHTML = '';
+				activeIndex = -1;
+			}
+
+			function addToken(item) {
+				const id = isCategory ? parseInt(item.id, 10) : parseInt(item.ID, 10);
+				const name = isCategory ? (item.name || '') : (item.post_title || '');
+				if (!id || currentIds().indexOf(id) !== -1) return;
+
+				const token = document.createElement('span');
+				token.className = 'pvr-entity-picker__token';
+				token.dataset.id = String(id);
+
+				if (!isCategory && item.thumbnail_url) {
+					const img = document.createElement('img');
+					img.className = 'pvr-entity-picker__token-thumb';
+					img.src = item.thumbnail_url;
+					img.alt = '';
+					token.appendChild(img);
+				}
+
+				const nameEl = document.createElement('span');
+				nameEl.className = 'pvr-entity-picker__token-name';
+				nameEl.textContent = name || ('ID: ' + id);
+				token.appendChild(nameEl);
+
+				const idEl = document.createElement('span');
+				idEl.className = 'pvr-entity-picker__token-id';
+				idEl.textContent = '#' + id;
+				token.appendChild(idEl);
+
+				const remove = document.createElement('button');
+				remove.type = 'button';
+				remove.className = 'pvr-entity-picker__token-remove';
+				remove.setAttribute('aria-label', t('remove_item', 'Remove'));
+				remove.innerHTML = '&times;';
+				remove.addEventListener('click', function() {
+					if (token.parentNode) token.parentNode.removeChild(token);
+					syncIds();
+				});
+				token.appendChild(remove);
+
+				tokensEl.appendChild(token);
+				syncIds();
+			}
+
+			function renderDropdown(items) {
+				dropdown.innerHTML = '';
+				activeIndex = -1;
+				const existing = currentIds();
+				const list = Array.isArray(items) ? items : [];
+
+				if (!list.length) {
+					const none = document.createElement('div');
+					none.className = 'pvr-entity-picker__none';
+					none.textContent = t('no_results_found', 'No results found.');
+					dropdown.appendChild(none);
+					dropdown.classList.add('is-open');
+					return;
+				}
+
+				list.forEach(function(item, i) {
+					const id = isCategory ? parseInt(item.id, 10) : parseInt(item.ID, 10);
+					const row = document.createElement('div');
+					row.className = 'pvr-autocomplete-item' + (existing.indexOf(id) !== -1 ? ' is-added' : '');
+					row.dataset.index = i;
+					row.innerHTML = itemHtml(item);
+					row.addEventListener('mousedown', function(e) {
+						e.preventDefault();
+						addToken(item);
+						search.value = '';
+						closeDropdown();
+						search.focus();
+					});
+					dropdown.appendChild(row);
+				});
+
+				dropdown.classList.add('is-open');
+			}
+
+			function runSearch() {
+				const val = search.value.trim();
+				if (val.length < 2) {
+					closeDropdown();
+					return;
+				}
+				postAction(action, { query: val }).then(function(resp) {
+					if (resp && resp.success) renderDropdown(resp.data);
+				}).catch(function() {
+					closeDropdown();
+				});
+			}
+
+			search.addEventListener('input', function() {
+				clearTimeout(debounceTimer);
+				debounceTimer = setTimeout(runSearch, 300);
+			});
+
+			search.addEventListener('focus', function() {
+				if (search.value.trim().length >= 2) runSearch();
+			});
+
+			search.addEventListener('keydown', function(e) {
+				const items = dropdown.querySelectorAll('.pvr-autocomplete-item');
+				if (e.key === 'Enter') {
+					// Always block Enter: this input lives inside the settings form.
+					e.preventDefault();
+					if (dropdown.classList.contains('is-open') && activeIndex >= 0 && items[activeIndex]) {
+						items[activeIndex].dispatchEvent(new Event('mousedown'));
+					}
+				} else if (e.key === 'ArrowDown') {
+					if (!items.length || !dropdown.classList.contains('is-open')) return;
+					e.preventDefault();
+					activeIndex = Math.min(activeIndex + 1, items.length - 1);
+					items.forEach(function(el, i) { el.classList.toggle('is-active', i === activeIndex); });
+				} else if (e.key === 'ArrowUp') {
+					if (!items.length || !dropdown.classList.contains('is-open')) return;
+					e.preventDefault();
+					activeIndex = Math.max(activeIndex - 1, 0);
+					items.forEach(function(el, i) { el.classList.toggle('is-active', i === activeIndex); });
+				} else if (e.key === 'Escape') {
+					closeDropdown();
+				}
+			});
+
+			document.addEventListener('click', function(e) {
+				if (!picker.contains(e.target)) closeDropdown();
+			});
+		});
+
 		// Watermark preview
 		const watermarkSelect = scope.querySelector('#pvr_watermark_image_file');
 		const watermarkPreview = scope.querySelector('#pvr-watermark-preview');
@@ -2244,8 +2461,11 @@
 					} else {
 						if (msgEl) { msgEl.textContent = resp.data ? resp.data.message : 'Error'; msgEl.style.color = '#d63638'; }
 					}
-				}).catch(function() {
-					if (msgEl) { msgEl.textContent = t('network_error', 'Network error.'); msgEl.style.color = '#d63638'; }
+				}).catch(function(err) {
+					if (msgEl) {
+						msgEl.textContent = t('network_error', 'Network error.') + (err && err.message ? ' — ' + err.message : '');
+						msgEl.style.color = '#d63638';
+					}
 				}).finally(function() {
 					checkBtn.disabled = false;
 					checkBtn.textContent = t('check_now', 'Check Now');
@@ -2446,18 +2666,25 @@
 			const addedZone = scope.querySelector('#added-criteria');
 
 			if (availZone && addedZone && window.Sortable) {
+				function stylePill(item, borderColor, shadow, iconColor) {
+					if (!item || !item.style) return;
+					item.style.borderColor = borderColor;
+					item.style.boxShadow = shadow;
+					var icon = item.querySelector('.dashicons');
+					if (icon) icon.style.color = iconColor;
+				}
 				new Sortable(availZone, {
 					group: 'criteria',
 					animation: 150,
 					onAdd: function(evt) {
-						$(evt.item).css({'border-color': '#d1d5db', 'box-shadow': '0 1px 3px rgba(0,0,0,0.05)'}).find('.dashicons').css('color', '#9ca3af');
+						stylePill(evt.item, '#d1d5db', '0 1px 3px rgba(0,0,0,0.05)', '#9ca3af');
 					}
 				});
 				new Sortable(addedZone, {
 					group: 'criteria',
 					animation: 150,
 					onAdd: function(evt) {
-						$(evt.item).css({'border-color': '#2563eb', 'box-shadow': '0 2px 4px rgba(37, 99, 235, 0.1)'}).find('.dashicons').css('color', '#2563eb');
+						stylePill(evt.item, '#2563eb', '0 2px 4px rgba(37, 99, 235, 0.1)', '#2563eb');
 					}
 				});
 			}
@@ -2496,21 +2723,28 @@
 
 			// Helper to submit via a hidden form created on the fly outside the main settings form
 			function submitProxy(pvrAction, id, additionalFields) {
-				var $ = window.jQuery;
-				if (!$) return;
 				additionalFields = additionalFields || {};
 				var activeSubtab = scope.getAttribute('data-active-subtab') || 'list';
-				var formEl = $('<form method="post" action="?page=pvr-settings&tab=criteria"></form>');
-				formEl.append('<input type="hidden" name="pvrev_action" value="' + pvrAction + '">');
-				formEl.append('<input type="hidden" name="id" value="' + id + '">');
-				formEl.append('<input type="hidden" name="subtab" value="' + activeSubtab + '">');
-				formEl.append('<input type="hidden" name="_wpnonce" value="' + (window.PVREV_Admin && window.PVREV_Admin.criteria_nonce ? window.PVREV_Admin.criteria_nonce : '') + '">');
-
+				var formEl = document.createElement('form');
+				formEl.method = 'post';
+				formEl.action = '?page=pvr-settings&tab=criteria';
+				var fields = {
+					pvrev_action: pvrAction,
+					id: id,
+					subtab: activeSubtab,
+					_wpnonce: (window.PVREV_Admin && window.PVREV_Admin.criteria_nonce ? window.PVREV_Admin.criteria_nonce : '')
+				};
 				Object.keys(additionalFields).forEach(function(name) {
-					formEl.append('<input type="hidden" name="' + name + '" value="' + additionalFields[name] + '">');
+					fields[name] = additionalFields[name];
 				});
-
-				document.body.appendChild(formEl[0]);
+				Object.keys(fields).forEach(function(name) {
+					var input = document.createElement('input');
+					input.type = 'hidden';
+					input.name = name;
+					input.value = fields[name];
+					formEl.appendChild(input);
+				});
+				document.body.appendChild(formEl);
 				formEl.submit();
 			}
 
@@ -2519,8 +2753,6 @@
 			var landingSearchTimer = null;
 
 			function landingSubmit(fields) {
-				var $ = window.jQuery;
-				if (!$) return;
 				// Fresh nonce from the localized config (DOM copy can be stale
 				// when the tab content was injected via a cached AJAX response).
 				var nonce = (window.PVREV_Admin && window.PVREV_Admin.landing_nonce) || '';
@@ -2528,19 +2760,20 @@
 					var nonceInput = document.getElementById('pvr-landing-nonce');
 					nonce = nonceInput ? nonceInput.value : '';
 				}
-				var formEl = $('<form method="post" action="?page=pvr-settings&tab=reviews_page"></form>');
-				formEl.append('<input type="hidden" name="pvrev_action" value="' + fields.pvrev_action + '">');
-				formEl.append('<input type="hidden" name="_wpnonce" value="' + nonce + '">');
+				var formEl = document.createElement('form');
+				formEl.method = 'post';
+				formEl.action = '?page=pvr-settings&tab=reviews_page';
 				fields.landing_id = fields.landing_id || '0';
 				fields.lp_page = fields.lp_page || String(landingList.page || 1);
+				fields._wpnonce = nonce;
 				Object.keys(fields).forEach(function(name) {
 					var input = document.createElement('input');
 					input.type = 'hidden';
 					input.name = name;
 					input.value = fields[name];
-					formEl[0].appendChild(input);
+					formEl.appendChild(input);
 				});
-				document.body.appendChild(formEl[0]);
+				document.body.appendChild(formEl);
 				formEl.submit();
 			}
 
