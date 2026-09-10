@@ -37,18 +37,14 @@ $feedback_error  = isset( $_GET['error'] ) ? sanitize_key( wp_unslash( $_GET['er
 	<nav class="pvr-settings-sidebar">
 		<?php // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable. ?>
 		<?php foreach ( $tabs as $tab_id => $tab_label ) : ?>
-			<?php
+		<?php
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable in foreach loop.
+		$tab_classes = [ 'pvr-sidebar-tab' ];
+		if ( $active_tab === $tab_id ) {
 			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable in foreach loop.
-			$tab_classes = [ 'pvr-sidebar-tab' ];
-			if ( $active_tab === $tab_id ) {
-				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable in foreach loop.
-				$tab_classes[] = 'pvr-sidebar-tab--active';
-			}
-			if ( 'license' === $tab_id ) {
-				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable in foreach loop.
-				$tab_classes[] = $license_active ? 'pvr-license-tab--active' : 'pvr-license-tab--inactive';
-			}
-			?>
+			$tab_classes[] = 'pvr-sidebar-tab--active';
+		}
+		?>
 			<a href="<?php echo esc_url( add_query_arg( 'tab', $tab_id ) ); ?>" class="<?php echo esc_attr( implode( ' ', $tab_classes ) ); ?>" data-tab="<?php echo esc_attr( $tab_id ); ?>">
 				<?php echo esc_html( $tab_label ); ?>
 			</a>

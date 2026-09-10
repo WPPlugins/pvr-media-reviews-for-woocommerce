@@ -146,6 +146,11 @@ $review_count = $rating_count;
         <?php endif; ?>
     </div>
 
+    <?php
+    // Reward banner (Pro Coupons) and other content right after the list header.
+    do_action( 'pvrev_review_list_after_header', $product_id );
+    ?>
+
     <?php if ( comments_open() && PVREV_Hooks::check_permission( 'review' ) ) : ?>
         <div class="pvr-review-form-modal" id="pvr-review-form-modal" hidden aria-hidden="true">
             <div class="pvr-review-form-modal__wrapper">

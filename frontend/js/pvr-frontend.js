@@ -527,6 +527,14 @@
             return true;
         }
 
+        function getCropOutputSize(sourceSize) {
+            var targetSize = 500;
+            if (window.PVREV && window.PVREV.avatar_target_size) {
+                targetSize = Math.max(64, parseInt(window.PVREV.avatar_target_size, 10) || 500);
+            }
+            return Math.max(1, Math.min(targetSize, Math.round(sourceSize)));
+        }
+
         function openCropModal(file) {
             return new Promise(function(resolve) {
                 var objectUrl;
@@ -592,9 +600,10 @@
 
                     sourceImage = new Image();
                     sourceImage.onload = function() {
+                        var outputSize = getCropOutputSize(sourceSize);
                         canvas = document.createElement('canvas');
-                        canvas.width = 200;
-                        canvas.height = 200;
+                        canvas.width = outputSize;
+                        canvas.height = outputSize;
                         context = canvas.getContext('2d');
                         if (!context) {
                             finish(file);
@@ -608,8 +617,8 @@
                             sourceSize,
                             0,
                             0,
-                            200,
-                            200
+                            outputSize,
+                            outputSize
                         );
                         canvas.toBlob(function(blob) {
                             if (!blob) {
@@ -920,6 +929,14 @@
             return true;
         }
 
+        function getCropOutputSize(sourceSize) {
+            var targetSize = 500;
+            if (window.PVREV && window.PVREV.avatar_target_size) {
+                targetSize = Math.max(64, parseInt(window.PVREV.avatar_target_size, 10) || 500);
+            }
+            return Math.max(1, Math.min(targetSize, Math.round(sourceSize)));
+        }
+
         function openCropModal(file) {
             return new Promise(function(resolve) {
                 var objectUrl, previewImage;
@@ -964,12 +981,13 @@
                     sourceSize = Math.max(1, Math.min(cropState.naturalWidth - sourceX, cropState.naturalHeight - sourceY, sourceSize));
                     sourceImage = new Image();
                     sourceImage.onload = function() {
+                        var outputSize = getCropOutputSize(sourceSize);
                         canvas = document.createElement('canvas');
-                        canvas.width = 200;
-                        canvas.height = 200;
+                        canvas.width = outputSize;
+                        canvas.height = outputSize;
                         context = canvas.getContext('2d');
                         if (!context) { finish(file); return; }
-                        context.drawImage(sourceImage, sourceX, sourceY, sourceSize, sourceSize, 0, 0, 200, 200);
+                        context.drawImage(sourceImage, sourceX, sourceY, sourceSize, sourceSize, 0, 0, outputSize, outputSize);
                         canvas.toBlob(function(blob) {
                             if (!blob) { finish(file); return; }
                             finish(blob);

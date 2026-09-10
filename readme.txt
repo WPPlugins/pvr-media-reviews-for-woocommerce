@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -129,6 +129,18 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.1.1 =
+* Emails & Notifications: admin notification, customer confirmation and reply emails are rebuilt with a shared branded template; new accent color settings (gradient + text color) style the email header, buttons and coupon badge; store logo, name, phone and email are shared across all emails
+* Emails & Notifications: the admin now receives a media follow-up email when photos/videos finish uploading to an already-approved review; duplicate admin/author notifications are fixed; the customer confirmation is sent when a review is approved manually, including bulk approve
+* Emails & Notifications: the plugin From name/address is now applied only to plugin emails instead of overriding all site emails
+* Reviewer avatars: avatar URLs are now versioned by file modification time, so updated avatars appear immediately instead of staying cached in the browser
+* Admin: the License tab shows the license type ("Lifetime" or "Expires: date"), adds a Renew row after a failed renewal attempt and a "Re-install" button on the Plugin Updates card; new confirmation dialogs for deleting an issued coupon and restoring reminder templates
+* Review Widgets (Pro): new per-breakpoint display settings for the carousel and grid (slides, columns, navigation, pagination, autoplay, inertia, avatar and thumbnail sizes) with a live shortcode builder, previewable in the free version
+* Review editor: the bottom of the admin review editor is now extensible via the pvrev_admin_review_edit_bottom hook
+* Reviews: approving reviews via bulk actions now sends the customer confirmation email (numeric status was not recognized)
+* Landing Pages (Pro): fixed landing pages silently failing to save after a plugin update — the database table is now created automatically on save and any database error is reported in the admin instead of being swallowed
+* Translations updated (ES, FR, DE, PL, PT-BR)
 
 = 1.1.0 =
 * License server migrated to a new domain (admin.pv-reviews.site) — license validation, Pro upgrades and automatic updates now point to the new address; installs must update to 1.1.0 to keep checking licenses after the old domain shutdown

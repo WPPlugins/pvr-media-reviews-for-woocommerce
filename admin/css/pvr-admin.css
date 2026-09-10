@@ -1918,9 +1918,10 @@ a.pvr-btn{
 }
 
 .pvr-sidebar-tab.pvr-sidebar-tab--active {
-	background: var(--pvr-ios-card);
-	color: var(--pvr-ios-blue);
-	box-shadow: 0 2px 8px rgba(10, 132, 255, 0.1);
+	background: #e4e7ec;
+	color: var(--pvr-ios-text);
+	background: rgba(10, 132, 255, 0.06);
+	border-radius: 10px;
 }
 
 .pvr-settings-content {
@@ -1959,10 +1960,10 @@ a.pvr-btn{
 	}
 
 	.pvr-sidebar-tab.pvr-sidebar-tab--active {
-		background: var(--pvr-ios-card);
-		color: var(--pvr-ios-blue);
-		border-color: rgba(10, 132, 255, 0.12);
-		box-shadow: 0 12px 26px rgba(10, 132, 255, 0.14);
+		background: #e4e7ec;
+		color: var(--pvr-ios-text);
+		border-color: transparent;
+		box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
 	}
 }
 
@@ -2842,6 +2843,22 @@ body.woocommerce_page_pvr-review-edit .ui-datepicker td.ui-datepicker-today a:no
 	min-width: 300px;
 }
 
+/* Emails & Notifications tab: wide text inputs */
+.pvr-card input[type="text"].pvr-notifications-input,
+.pvr-card input[type="email"].pvr-notifications-input,
+.pvr-card input[type="tel"].pvr-notifications-input {
+	min-width: 480px;
+}
+
+@media (max-width: 782px) {
+	.pvr-card input[type="text"].pvr-notifications-input,
+	.pvr-card input[type="email"].pvr-notifications-input,
+	.pvr-card input[type="tel"].pvr-notifications-input {
+		min-width: 0;
+		width: 100%;
+	}
+}
+
 /* Range sliders */
 .pvr-row input[type="range"],
 .pvr-card input[type="range"] {
@@ -2991,35 +3008,12 @@ body.woocommerce_page_pvr-review-edit .ui-datepicker td.ui-datepicker-today a:no
 	font-size: 12px;
 }
 
-/* License tab status indicators */
-.pvr-settings-sidebar .pvr-sidebar-tab.pvr-license-tab--inactive,
-.pvr-settings-tabs .nav-tab.pvr-license-tab--inactive {
-    background: linear-gradient(180deg, #fff9e6 0%, #fff3cc 100%);
-    color: #856404;
-    border-color: rgba(255, 193, 7, 0.35);
+.pvr-license-renew--expired {
+	color: #d63638;
 }
 
-.pvr-settings-sidebar .pvr-sidebar-tab.pvr-license-tab--active,
-.pvr-settings-tabs .nav-tab.pvr-license-tab--active {
-    background: linear-gradient(180deg, #e6f9ec 0%, #d4edda 100%);
-    color: #155724;
-    border-color: rgba(40, 167, 69, 0.35);
-}
-
-.pvr-settings-sidebar .pvr-sidebar-tab.pvr-license-tab--inactive.pvr-sidebar-tab--active,
-.pvr-settings-tabs .nav-tab.pvr-license-tab--inactive.nav-tab-active {
-    background: linear-gradient(180deg, #fff3cc 0%, #ffeaa7 100%);
-    color: #856404;
-    border-color: rgba(255, 193, 7, 0.6);
-    box-shadow: 0 12px 26px rgba(255, 193, 7, 0.18);
-}
-
-.pvr-settings-sidebar .pvr-sidebar-tab.pvr-license-tab--active.pvr-sidebar-tab--active,
-.pvr-settings-tabs .nav-tab.pvr-license-tab--active.nav-tab-active {
-	background: linear-gradient(180deg, #d4edda 0%, #c3e6cb 100%);
-	color: #155724;
-	border-color: rgba(40, 167, 69, 0.6);
-	box-shadow: 0 12px 26px rgba(40, 167, 69, 0.18);
+.pvr-license-renew--soon {
+	color: #996800;
 }
 
 /* Admin menu badge for pending reviews */
@@ -3342,6 +3336,60 @@ body.woocommerce_page_pvr-review-edit .ui-datepicker td.ui-datepicker-today a:no
 	padding: 8px 12px;
 	font-size: 12px;
 	color: #8c8f94;
+}
+
+/* Email accent color (Emails & Notifications tab) */
+.pvr-email-accent {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.pvr-email-accent__pickers {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.pvr-email-accent__pickers input[type="color"] {
+	appearance: none;
+	-webkit-appearance: none;
+	width: 44px;
+	height: 34px;
+	padding: 2px;
+	border: 1px solid #c3c4c7;
+	border-radius: 6px;
+	background: #fff;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.pvr-email-accent__pickers input[type="color"]::-webkit-color-swatch-wrapper {
+	padding: 0;
+}
+
+.pvr-email-accent__pickers input[type="color"]::-webkit-color-swatch {
+	border: none;
+	border-radius: 4px;
+}
+
+.pvr-email-accent__preview {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 90px;
+	height: 34px;
+	border-radius: 6px;
+	border: 1px solid rgba(0, 0, 0, 0.08);
+	background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+	flex-shrink: 0;
+}
+
+.pvr-email-accent__preview span {
+	font-size: 13px;
+	font-weight: 700;
+	line-height: 1;
+	color: #ffffff;
 }
 
 .pvr-autocomplete-item.is-added {

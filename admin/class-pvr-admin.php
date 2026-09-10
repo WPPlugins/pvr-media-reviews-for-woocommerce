@@ -212,6 +212,16 @@ class PVREV_Admin {
 					'products_not_found' => __( 'No products found', 'pvr-media-reviews-for-woocommerce' ),
 					'no_results_found'   => __( 'No results found.', 'pvr-media-reviews-for-woocommerce' ),
 					'remove_item'        => __( 'Remove', 'pvr-media-reviews-for-woocommerce' ),
+					'coupon_delete_confirm' => __( 'Delete the issued coupon? It will stop working immediately.', 'pvr-media-reviews-for-woocommerce' ),
+					'reminder_reset_confirm' => __( 'Restore the default reminder email texts? Your current texts will be replaced.', 'pvr-media-reviews-for-woocommerce' ),
+					'reinstall_confirm' => __( 'Re-install the latest version from the server? Your settings and data will not be affected.', 'pvr-media-reviews-for-woocommerce' ),
+					'reinstalling' => __( 'Re-installing...', 'pvr-media-reviews-for-woocommerce' ),
+					'reinstall' => __( 'Re-install', 'pvr-media-reviews-for-woocommerce' ),
+					'expires' => __( 'Expires', 'pvr-media-reviews-for-woocommerce' ),
+					'license_type' => __( 'License type', 'pvr-media-reviews-for-woocommerce' ),
+					'lifetime' => __( 'Lifetime', 'pvr-media-reviews-for-woocommerce' ),
+					'license_grace_note' => __( 'Your license has expired — renew to keep Pro features.', 'pvr-media-reviews-for-woocommerce' ),
+					'license_expired_note' => __( 'Your license has expired — renew to restore Pro features and updates.', 'pvr-media-reviews-for-woocommerce' ),
 					'selected'           => __( 'Selected', 'pvr-media-reviews-for-woocommerce' ),
 					'media_library_unavailable' => __( 'WordPress media manager is unavailable on this screen.', 'pvr-media-reviews-for-woocommerce' ),
 					'select_product_first' => __( 'Please select a product before adding media.', 'pvr-media-reviews-for-woocommerce' ),
@@ -599,9 +609,17 @@ class PVREV_Admin {
 			$data = [];
 			foreach ( $rows as $row ) {
 				$user_id    = isset( $row->ID ) ? (int) $row->ID : 0;
-				$avatar_url = $user_id > 0 ? (string) get_user_meta( $user_id, 'pvr_avatar_url', true ) : '';
-				if ( '' !== $avatar_url && class_exists( 'PVREV_Media' ) ) {
-					$avatar_url = (string) PVREV_Media::get_media_url( $avatar_url );
+				$avatar_path = $user_id > 0 ? (string) get_user_meta( $user_id, 'pvr_avatar_url', true ) : '';
+				$avatar_url = '';
+				if ( '' !== $avatar_path && class_exists( 'PVREV_Media' ) ) {
+					$avatar_url = (string) PVREV_Media::get_media_url( $avatar_path );
+					// Cache-bust by file modification time — a re-uploaded avatar must show up.
+					if ( '' !== $avatar_url && ! class_exists( 'PVREV_Avatar' ) ) {
+						require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-avatar.php';
+					}
+					if ( '' !== $avatar_url && class_exists( 'PVREV_Avatar' ) ) {
+						$avatar_url = (string) PVREV_Avatar::versioned_url( $avatar_path, $avatar_url );
+					}
 				}
 				if ( '' === $avatar_url && $user_id > 0 ) {
 					$avatar_url = (string) get_avatar_url( $user_id, [ 'size' => 96 ] );

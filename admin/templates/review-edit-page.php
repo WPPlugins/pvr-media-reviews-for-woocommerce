@@ -257,7 +257,7 @@ $comment_id = isset( $_GET['comment_id'] ) ? absint( wp_unslash( $_GET['comment_
 			</div>
 		</div>
 
-		<div class="pvr-editor-media">
+			<div class="pvr-editor-media">
 			<div class="pvr-editor-media__row">
 				<div class="pvr-editor-media__header">
 					<strong><?php echo esc_html__( 'Images', 'pvr-media-reviews-for-woocommerce' ); ?></strong>
@@ -273,6 +273,11 @@ $comment_id = isset( $_GET['comment_id'] ) ? absint( wp_unslash( $_GET['comment_
 				<div id="pvr-editor-media-list-videos" class="pvr-editor-media__list"></div>
 			</div>
 		</div>
+
+		<?php
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable; nonce verified in AJAX handlers.
+		do_action( 'pvrev_admin_review_edit_bottom', $comment_id );
+		?>
 
 	</div>
 </div>

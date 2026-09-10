@@ -83,7 +83,7 @@ class PVREV_Plugin {
 		add_filter(
 			'wp_mail_from',
 			function( $email ) {
-				if ( ! PVREV_Notifications::$use_plugin_from ) {
+				if ( ! PVREV_Notifications::is_using_plugin_from() ) {
 					return $email;
 				}
 				$from = PVREV_Notifications::get_email_from();
@@ -93,9 +93,11 @@ class PVREV_Plugin {
 		add_filter(
 			'wp_mail_from_name',
 			function( $name ) {
-				if ( ! PVREV_Notifications::$use_plugin_from ) {
+				if ( ! PVREV_Notifications::is_using_plugin_from() ) {
 					return $name;
 				}
+				// From name is a plain-text header: decode entities stored in blogname.
+				$name = wp_specialchars_decode( (string) $name, ENT_QUOTES );
 				$from = PVREV_Notifications::get_email_from();
 				return ! empty( $from['from_name'] ) ? $from['from_name'] : $name;
 			}

@@ -171,7 +171,7 @@ class PVREV_Settings {
                     </div>
                     <div class="pvr-upgrade-actions" style="display: flex; align-items: center; gap: 10px;">
                         <a href="https://pv-reviews.site/?utm_source=pvr_plugin&utm_medium=pro_tab_banner&utm_campaign=upgrade_pro" target="_blank" rel="noopener noreferrer" class="pvr-btn pvr-btn-primary" style="padding: 10px 20px; font-weight: 600;">
-                            <?php esc_html_e( 'Get Pro ($39) ↗', 'pvr-media-reviews-for-woocommerce' ); ?>
+                            <?php esc_html_e( 'Get Pro ($59) ↗', 'pvr-media-reviews-for-woocommerce' ); ?>
                         </a>
                     </div>
                 </div>
@@ -371,12 +371,19 @@ class PVREV_Settings {
         }
 
         $schema = self::get_option_schema();
+        $defaults = self::get_defaults_from_installer();
         $settings = [];
         foreach ( $schema as $key => $type ) {
             if ( 'programmatic' === $type ) {
                 continue;
             }
-            $settings[ $key] = get_option( $key );
+            $value = get_option( $key );
+            // Resolve installer defaults for options that were never saved,
+            // so exports contain complete configuration instead of `false`.
+            if ( false === $value && isset( $defaults[ $key ] ) ) {
+                $value = $defaults[ $key ];
+            }
+            $settings[ $key] = $value;
         }
 
         $export = [
@@ -1072,21 +1079,121 @@ class PVREV_Settings {
             'pvr_email_from_address'            => 'email',
             'pvr_email_subject_confirmation'    => 'text',
             'pvr_email_logo'                    => 'url',
+            'pvr_email_accent_from'             => 'color',
+            'pvr_email_accent_to'               => 'color',
+            'pvr_email_accent_text'             => 'color',
             'pvr_email_store_name'              => 'text',
             'pvr_email_store_phone'             => 'text',
             'pvr_email_store_email'             => 'email',
 
-            // Programmatic/system option, not shown in UI:
+            // Programmatic/system option, not shown in UI and not exported:
             'pvr_thumbnails_config_version'     => 'programmatic',
 
-            // Pro coupon options are managed by pro/modules/class-pvr-coupons.php:
-            'pvr_coupon_reward_enabled'         => 'programmatic',
-            'pvr_coupon_discount_type'          => 'programmatic',
-            'pvr_coupon_amount_text'            => 'programmatic',
-            'pvr_coupon_amount_photo'           => 'programmatic',
-            'pvr_coupon_amount_video'           => 'programmatic',
-            'pvr_coupon_expiry_days'            => 'programmatic',
-            'pvr_coupon_min_order_amount'       => 'programmatic',
+            /*
+             * Pro module options. Saved by the Pro modules themselves
+             * (never via the generic tab save flow — Pro keys are absent
+             * from get_options_for_tab()), but included in Import/Export.
+             */
+
+            // pro/modules/class-pvr-coupons.php
+            'pvr_coupon_reward_enabled'         => 'checkbox',
+            'pvr_coupon_discount_type'          => 'text',
+            'pvr_coupon_amount_text'            => 'float',
+            'pvr_coupon_amount_photo'           => 'float',
+            'pvr_coupon_amount_video'           => 'float',
+            'pvr_coupon_expiry_days'            => 'int',
+            'pvr_coupon_min_order_amount'       => 'float',
+            'pvr_coupon_min_content_len'        => 'int',
+            'pvr_coupon_exclude_sale_items'     => 'checkbox',
+            'pvr_coupon_product_ids'            => 'text',
+            'pvr_coupon_category_ids'           => 'text',
+            'pvr_coupon_excluded_product_ids'   => 'text',
+            'pvr_coupon_excluded_category_ids'  => 'text',
+            'pvr_coupon_email_subject'          => 'text',
+            'pvr_coupon_email_message'          => 'textarea',
+            'pvr_coupon_show_notice_form'       => 'checkbox',
+            'pvr_coupon_notice_form_text'       => 'textarea',
+
+            // pro/modules/class-pvr-email-reminders.php
+            'pvr_reminders_enabled'             => 'checkbox',
+            'pvr_reminders_delay_days'          => 'int',
+            'pvr_reminders_repeat_enabled'      => 'checkbox',
+            'pvr_reminders_repeat_delay_days'   => 'int',
+            'pvr_reminders_max_retries'         => 'int',
+            'pvr_reminders_exclude_categories'  => 'text',
+            'pvr_reminders_email_subject'       => 'text',
+            'pvr_reminders_email_heading'       => 'text',
+            'pvr_reminders_email_message'       => 'textarea',
+            'pvr_reminders_email_subject_2'     => 'text',
+            'pvr_reminders_email_heading_2'     => 'text',
+            'pvr_reminders_email_message_2'     => 'textarea',
+
+            // pro/modules/class-pvr-widgets.php — Reviews Grid.
+            'pvr_grid_product_id'               => 'int',
+            'pvr_grid_category_id'              => 'int',
+            'pvr_grid_count'                    => 'int',
+            'pvr_grid_only_media'               => 'checkbox',
+            'pvr_grid_orderby'                  => 'text',
+            'pvr_grid_scope'                    => 'text',
+            'pvr_grid_bp_desktop_cols'          => 'int',
+            'pvr_grid_bp_tablet_lg_cols'        => 'int',
+            'pvr_grid_bp_tablet_cols'           => 'int',
+            'pvr_grid_bp_mobile_lg_cols'        => 'int',
+            'pvr_grid_bp_mobile_cols'           => 'int',
+            'pvr_grid_avatar_size'              => 'int',
+            'pvr_grid_product_img_size'         => 'int',
+            'pvr_grid_thumb_size'               => 'int',
+
+            // pro/modules/class-pvr-widgets.php — Review Carousel.
+            'pvr_carousel_product_id'           => 'int',
+            'pvr_carousel_category_id'          => 'int',
+            'pvr_carousel_count'                => 'int',
+            'pvr_carousel_only_media'           => 'checkbox',
+            'pvr_carousel_autoplay'             => 'checkbox',
+            'pvr_carousel_orderby'              => 'text',
+            'pvr_carousel_scope'                => 'text',
+            'pvr_carousel_autoplay_delay'       => 'int',
+            'pvr_carousel_pagination_type'      => 'text',
+            'pvr_carousel_inertia_power'        => 'int',
+            'pvr_carousel_max_inertia_slides'   => 'int',
+            'pvr_carousel_bp_desktop_slides'     => 'int',
+            'pvr_carousel_bp_tablet_lg_slides'   => 'int',
+            'pvr_carousel_bp_tablet_slides'      => 'int',
+            'pvr_carousel_bp_mobile_lg_slides'   => 'int',
+            'pvr_carousel_bp_mobile_slides'      => 'int',
+            'pvr_carousel_bp_desktop_nav'        => 'checkbox',
+            'pvr_carousel_bp_tablet_lg_nav'      => 'checkbox',
+            'pvr_carousel_bp_tablet_nav'         => 'checkbox',
+            'pvr_carousel_bp_mobile_lg_nav'      => 'checkbox',
+            'pvr_carousel_bp_mobile_nav'         => 'checkbox',
+            'pvr_carousel_bp_desktop_pagination'   => 'checkbox',
+            'pvr_carousel_bp_tablet_lg_pagination' => 'checkbox',
+            'pvr_carousel_bp_tablet_pagination'    => 'checkbox',
+            'pvr_carousel_bp_mobile_lg_pagination' => 'checkbox',
+            'pvr_carousel_bp_mobile_pagination'    => 'checkbox',
+            'pvr_carousel_avatar_size'          => 'int',
+            'pvr_carousel_product_img_size'     => 'int',
+            'pvr_carousel_thumb_size'           => 'int',
+
+            // pro/modules/class-pvr-reviews-page.php
+            'pvrev_reviews_page_title'                      => 'text',
+            'pvrev_reviews_page_h1'                         => 'text',
+            'pvrev_reviews_page_description'                => 'textarea',
+            'pvrev_reviews_page_per_page'                   => 'int',
+            'pvrev_reviews_page_pagination'                 => 'checkbox',
+            'pvrev_reviews_page_show_more'                  => 'checkbox',
+            'pvrev_reviews_page_h1_template'                => 'text',
+            'pvrev_reviews_page_seo_title_template'         => 'text',
+            'pvrev_reviews_page_seo_desc_template'          => 'text',
+            'pvrev_reviews_page_h1_brand_template'          => 'text',
+            'pvrev_reviews_page_seo_title_brand_template'   => 'text',
+            'pvrev_reviews_page_seo_desc_brand_template'    => 'text',
+            'pvrev_reviews_page_h1_cat_brand_template'      => 'text',
+            'pvrev_reviews_page_seo_title_cat_brand_template' => 'text',
+            'pvrev_reviews_page_seo_desc_cat_brand_template'  => 'text',
+
+            // pro/modules/class-pvr-criteria.php
+            'pvr_criteria_show_list'            => 'checkbox',
         ];
     }
 
@@ -1177,6 +1284,9 @@ class PVREV_Settings {
                 'pvr_email_from_address',
                 'pvr_email_subject_confirmation',
                 'pvr_email_logo',
+                'pvr_email_accent_from',
+                'pvr_email_accent_to',
+                'pvr_email_accent_text',
                 'pvr_email_store_name',
                 'pvr_email_store_phone',
                 'pvr_email_store_email',
@@ -1226,6 +1336,10 @@ class PVREV_Settings {
                 break;
             case 'email':
                 update_option( $option_name, sanitize_email( (string) $raw ) );
+                break;
+            case 'color':
+                $value = strtolower( trim( (string) $raw ) );
+                update_option( $option_name, preg_match( '/^#([0-9a-f]{3}|[0-9a-f]{6})$/', $value ) ? $value : '' );
                 break;
             case 'csv_array':
                 $items = array_filter(
@@ -1926,18 +2040,33 @@ class PVREV_Settings {
             </div>
 
             <div class="pvr-row">
+                <div class="pvr-row-label">
+                    <?php esc_html_e( 'Email Accent Color', 'pvr-media-reviews-for-woocommerce' ); ?>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Used for the email header and buttons. Pick two colors for the gradient and the text color shown on top of it.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <div class="pvr-email-accent">
+                    <div class="pvr-email-accent__pickers">
+                        <input type="color" id="pvr_email_accent_from" name="pvr_email_accent_from" value="<?php echo esc_attr( get_option( 'pvr_email_accent_from', '#667eea' ) ); ?>">
+                        <input type="color" id="pvr_email_accent_to" name="pvr_email_accent_to" value="<?php echo esc_attr( get_option( 'pvr_email_accent_to', '#764ba2' ) ); ?>">
+                        <input type="color" id="pvr_email_accent_text" name="pvr_email_accent_text" value="<?php echo esc_attr( get_option( 'pvr_email_accent_text', '#ffffff' ) ); ?>">
+                    </div>
+                    <span class="pvr-email-accent__preview" id="pvr-email-accent-preview"><span id="pvr-email-accent-preview-text">Aa</span></span>
+                </div>
+            </div>
+
+            <div class="pvr-row">
                 <div class="pvr-row-label"><?php esc_html_e( 'Store Name', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <input type="text" name="pvr_email_store_name" value="<?php echo esc_attr( get_option( 'pvr_email_store_name' ) ); ?>" placeholder="<?php esc_attr_e( 'Leave empty to use site name', 'pvr-media-reviews-for-woocommerce' ); ?>">
+                <input type="text" class="pvr-notifications-input" name="pvr_email_store_name" value="<?php echo esc_attr( get_option( 'pvr_email_store_name' ) ); ?>" placeholder="<?php esc_attr_e( 'Leave empty to use site name', 'pvr-media-reviews-for-woocommerce' ); ?>">
             </div>
 
             <div class="pvr-row">
                 <div class="pvr-row-label"><?php esc_html_e( 'Phone', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <input type="tel" name="pvr_email_store_phone" value="<?php echo esc_attr( get_option( 'pvr_email_store_phone' ) ); ?>" placeholder="<?php esc_attr_e( 'Leave empty to use WooCommerce store phone', 'pvr-media-reviews-for-woocommerce' ); ?>">
+                <input type="tel" class="pvr-notifications-input" name="pvr_email_store_phone" value="<?php echo esc_attr( get_option( 'pvr_email_store_phone' ) ); ?>" placeholder="<?php esc_attr_e( 'Leave empty to use WooCommerce store phone', 'pvr-media-reviews-for-woocommerce' ); ?>">
             </div>
 
             <div class="pvr-row">
                 <div class="pvr-row-label"><?php esc_html_e( 'Contact Email', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <input type="email" name="pvr_email_store_email" value="<?php echo esc_attr( get_option( 'pvr_email_store_email' ) ); ?>" placeholder="<?php esc_attr_e( 'Shown in email footer as contact address', 'pvr-media-reviews-for-woocommerce' ); ?>">
+                <input type="email" class="pvr-notifications-input" name="pvr_email_store_email" value="<?php echo esc_attr( get_option( 'pvr_email_store_email' ) ); ?>" placeholder="<?php esc_attr_e( 'Shown in email footer as contact address', 'pvr-media-reviews-for-woocommerce' ); ?>">
             </div>
         </div>
 
@@ -1950,7 +2079,7 @@ class PVREV_Settings {
                     <?php esc_html_e( 'Admin Email', 'pvr-media-reviews-for-woocommerce' ); ?>
                     <div class="pvr-row-desc"><?php esc_html_e( 'Receives new review notifications', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                 </div>
-                <input type="email" id="pvr_admin_email" name="pvr_admin_email" value="<?php echo esc_attr( get_option( 'pvr_admin_email', get_option( 'admin_email' ) ) ); ?>">
+                <input type="email" id="pvr_admin_email" class="pvr-notifications-input" name="pvr_admin_email" value="<?php echo esc_attr( get_option( 'pvr_admin_email', get_option( 'admin_email' ) ) ); ?>">
             </div>
 
             <div class="pvr-row">
@@ -1958,7 +2087,7 @@ class PVREV_Settings {
                     <?php esc_html_e( 'From Name', 'pvr-media-reviews-for-woocommerce' ); ?>
                     <div class="pvr-row-desc"><?php esc_html_e( 'Sender name in email headers', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                 </div>
-                <input type="text" name="pvr_email_from_name" value="<?php echo esc_attr( get_option( 'pvr_email_from_name', get_bloginfo( 'name' ) ) ); ?>">
+                <input type="text" class="pvr-notifications-input" name="pvr_email_from_name" value="<?php echo esc_attr( get_option( 'pvr_email_from_name', get_bloginfo( 'name' ) ) ); ?>">
             </div>
 
             <div class="pvr-row">
@@ -1966,12 +2095,15 @@ class PVREV_Settings {
                     <?php esc_html_e( 'From Address', 'pvr-media-reviews-for-woocommerce' ); ?>
                     <div class="pvr-row-desc"><?php esc_html_e( 'Sender address in email headers', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                 </div>
-                <input type="email" name="pvr_email_from_address" value="<?php echo esc_attr( get_option( 'pvr_email_from_address', get_option( 'admin_email' ) ) ); ?>">
+                <input type="email" class="pvr-notifications-input" name="pvr_email_from_address" value="<?php echo esc_attr( get_option( 'pvr_email_from_address', get_option( 'admin_email' ) ) ); ?>">
             </div>
 
             <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Confirmation Subject', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <input type="text" id="pvr_email_subject_confirmation" name="pvr_email_subject_confirmation" value="<?php echo esc_attr( get_option( 'pvr_email_subject_confirmation', '' ) ); ?>">
+                <div class="pvr-row-label">
+                    <?php esc_html_e( 'Confirmation Subject', 'pvr-media-reviews-for-woocommerce' ); ?>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Subject of the "review received" email sent to the customer. Leave empty for the default: "Thank you for your review of {product name}".', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <input type="text" id="pvr_email_subject_confirmation" class="pvr-notifications-input" name="pvr_email_subject_confirmation" value="<?php echo esc_attr( get_option( 'pvr_email_subject_confirmation', '' ) ); ?>">
             </div>
         </div>
 
@@ -2590,7 +2722,7 @@ class PVREV_Settings {
             wp_send_json_error( [ 'message' => $result['error'] ] );
         }
 
-        if ( ! empty( $result['update'] ) ) {
+        if ( ! empty( $result['has_update'] ) ) {
             wp_send_json_success( [
                 'has_update' => true,
                 'message'    => sprintf(
@@ -2611,6 +2743,10 @@ class PVREV_Settings {
     /**
      * AJAX handler: install a plugin update.
      *
+     * With force=1 (Re-install button) a fresh check is performed with
+     * reinstall=1 so the server returns the latest package even when the
+     * installed version already matches.
+     *
      * @return void
      */
     public static function ajax_install_update() {
@@ -2620,9 +2756,23 @@ class PVREV_Settings {
             wp_send_json_error( [ 'message' => __( 'Forbidden', 'pvr-media-reviews-for-woocommerce' ) ], 403 );
         }
 
-        $cached = PVREV_Updater::get_cached_update();
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce verified above, value compared as string.
+        $force = ( isset( $_POST['force'] ) ? sanitize_key( wp_unslash( $_POST['force'] ) ) : '' ) === '1';
+
+        if ( $force ) {
+            // Re-install always fetches the latest package from the server.
+            $fresh   = PVREV_Updater::check_for_update( true );
+            $cached  = is_array( $fresh['update'] ?? null ) ? $fresh['update'] : [];
+        } else {
+            $cached = PVREV_Updater::get_cached_update();
+        }
+
         if ( empty( $cached['download_url'] ) ) {
-            wp_send_json_error( [ 'message' => __( 'No update available. Please check for updates first.', 'pvr-media-reviews-for-woocommerce' ) ] );
+            wp_send_json_error( [
+                'message' => $force
+                    ? __( 'Server did not return a package. Make sure a version is uploaded and active on the server.', 'pvr-media-reviews-for-woocommerce' )
+                    : __( 'No update available. Please check for updates first.', 'pvr-media-reviews-for-woocommerce' ),
+            ] );
         }
 
         $result = PVREV_Updater::install_update(
@@ -2633,7 +2783,9 @@ class PVREV_Settings {
 
         if ( $result['success'] ) {
             wp_send_json_success( [
-                'message' => __( 'Update installed successfully! The page will reload.', 'pvr-media-reviews-for-woocommerce' ),
+                'message' => $force
+                    ? __( 'Plugin re-installed successfully! The page will reload.', 'pvr-media-reviews-for-woocommerce' )
+                    : __( 'Update installed successfully! The page will reload.', 'pvr-media-reviews-for-woocommerce' ),
                 'reload'  => true,
             ] );
         } else {

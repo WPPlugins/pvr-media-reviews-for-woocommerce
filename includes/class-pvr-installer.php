@@ -30,11 +30,70 @@ class PVREV_Installer {
 	public static function sync_database_structure() {
 		self::create_tables();
 		self::migrate_v102();
+		self::seed_default_criteria();
 
 		// Run one-time media path migration to relative format
 		if ( ! get_option( 'pvr_media_paths_relative_migrated' ) ) {
 			self::migrate_media_paths_to_relative();
 		}
+	}
+
+	/**
+	 * Seed default review criteria when the criteria table is empty.
+	 *
+	 * Restores the original installer behavior: a fresh (Pro) install gets
+	 * three ready-to-use criteria instead of an empty list.
+	 */
+	private static function seed_default_criteria() {
+		global $wpdb;
+
+		// One-time guard: never resurrect criteria an admin has deleted later.
+		if ( get_option( 'pvr_criteria_seeded' ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from $wpdb is safe, read-only count.
+		$count = $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->pvr_criteria}" );
+		if ( null === $count || (int) $count > 0 ) {
+			update_option( 'pvr_criteria_seeded', 'yes' );
+			return;
+		}
+
+		$default_criteria = [
+			[ 'slug' => 'quality', 'title' => 'Quality', 'description' => 'Overall product quality' ],
+			[ 'slug' => 'shipping', 'title' => 'Shipping Speed', 'description' => 'Delivery speed' ],
+			[ 'slug' => 'accuracy', 'title' => 'Match Description', 'description' => 'Match with product description' ],
+		];
+
+		$lang = substr( get_locale(), 0, 2 );
+
+		foreach ( $default_criteria as $crit ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Seed insert into $wpdb-registered table.
+			$wpdb->insert(
+				$wpdb->pvr_criteria,
+				[
+					'slug'        => $crit['slug'],
+					'scale'       => 5,
+					'is_required' => 0,
+					'status'      => 'active',
+				]
+			);
+
+			$criteria_id = (int) $wpdb->insert_id;
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- See above.
+			$wpdb->insert(
+				$wpdb->pvr_criteria_meta,
+				[
+					'criteria_id' => $criteria_id,
+					'language'    => $lang,
+					'title'       => $crit['title'],
+					'description' => $crit['description'],
+				]
+			);
+		}
+
+		update_option( 'pvr_criteria_seeded', 'yes' );
 	}
 
 	/**
@@ -161,6 +220,44 @@ class PVREV_Installer {
             KEY idx_category (category_slug),
             KEY idx_manufacturer (manufacturer_slug)
         ) $charset;" );
+
+		dbDelta( "CREATE TABLE $wpdb->pvr_criteria (
+            id bigint(20) NOT NULL AUTO_INCREMENT,
+            slug varchar(50) NOT NULL,
+            scale tinyint(1) DEFAULT 5,
+            is_required tinyint(1) DEFAULT 0,
+            status varchar(20) DEFAULT 'active',
+            PRIMARY KEY (id),
+            UNIQUE KEY slug (slug)
+        ) $charset;" );
+
+		dbDelta( "CREATE TABLE $wpdb->pvr_criteria_meta (
+            id bigint(20) NOT NULL AUTO_INCREMENT,
+            criteria_id bigint(20) NOT NULL,
+            language varchar(10) NOT NULL,
+            title varchar(200) NOT NULL,
+            description text DEFAULT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY criteria_lang (criteria_id, language)
+        ) $charset;" );
+
+		dbDelta( "CREATE TABLE $wpdb->pvr_criteria_category (
+            id bigint(20) NOT NULL AUTO_INCREMENT,
+            criteria_id bigint(20) NOT NULL,
+            category_id bigint(20) NOT NULL DEFAULT 0,
+            sort_order int(11) DEFAULT 0,
+            PRIMARY KEY (id),
+            KEY idx_category (category_id)
+        ) $charset;" );
+
+		dbDelta( "CREATE TABLE $wpdb->pvr_criteria_ratings (
+            id bigint(20) NOT NULL AUTO_INCREMENT,
+            comment_id bigint(20) NOT NULL,
+            criteria_id bigint(20) NOT NULL,
+            rating tinyint(1) NOT NULL,
+            PRIMARY KEY (id),
+            KEY idx_comment (comment_id)
+        ) $charset;" );
 	}
 
 	public static function migrate_v102() {
@@ -176,12 +273,13 @@ class PVREV_Installer {
 	}
 
 	/**
-	 * Get all default option values.
+	 * Get all default option values (free + Pro defaults registered via
+	 * the pvrev_installer_defaults filter).
 	 *
 	 * @return array
 	 */
 	public static function get_defaults(): array {
-		return self::build_defaults( false );
+		return self::build_defaults( true );
 	}
 
 	public static function get_free_defaults(): array {
@@ -248,6 +346,9 @@ class PVREV_Installer {
 			'pvr_email_from_address'         => get_option( 'admin_email' ),
 			'pvr_email_subject_confirmation' => '',
 			'pvr_email_logo'                 => '',
+			'pvr_email_accent_from'          => '#667eea',
+			'pvr_email_accent_to'            => '#764ba2',
+			'pvr_email_accent_text'          => '#ffffff',
 			'pvr_email_store_name'           => '',
 			'pvr_email_store_phone'          => '',
 			'pvr_email_store_email'          => '',

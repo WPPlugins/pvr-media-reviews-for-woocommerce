@@ -626,6 +626,56 @@
 			images: addImagesBtn ? addImagesBtn.textContent : '',
 			videos: addVideosBtn ? addVideosBtn.textContent : ''
 		};
+
+		// Coupon block (Coupon Rewards Pro): server-rendered card, state
+		// comes back as fresh HTML after every action.
+		const couponCard = document.getElementById('pvr-review-coupon-card');
+		if (couponCard && editorState.commentId > 0 && !couponCard.dataset.pvrBound) {
+			couponCard.dataset.pvrBound = '1';
+			const couponBody = couponCard.querySelector('.pvr-coupon-edit-body');
+
+			const loadCouponState = async function() {
+				if (!couponBody) return;
+				try {
+					const resp = await postAction('pvrev_admin_coupon_get', { comment_id: editorState.commentId });
+					if (resp && resp.success && resp.data && resp.data.html) {
+						couponBody.innerHTML = resp.data.html;
+					}
+				} catch (e) {
+					couponBody.innerHTML = '<p class="pvr-row-desc" style="margin:0;padding:0;">' + escHtml(e.message || 'Error') + '</p>';
+				}
+			};
+
+			couponCard.addEventListener('click', async function(e) {
+				const btn = e.target.closest('[data-coupon-action]');
+				if (!btn) return;
+				const action = btn.dataset.couponAction;
+				if (action === 'delete' && !window.confirm(t('coupon_delete_confirm', 'Delete the issued coupon? It will stop working immediately.'))) {
+					return;
+				}
+				btn.disabled = true;
+				const payload = { comment_id: editorState.commentId };
+				if (action === 'issue') {
+					const typeSelect = couponBody ? couponBody.querySelector('#pvr-review-coupon-type') : null;
+					payload.coupon_type = typeSelect ? (typeSelect.value || 'auto') : 'auto';
+				}
+				try {
+					const resp = await postAction('pvrev_admin_coupon_' + action, payload);
+					if (resp && resp.success && resp.data && resp.data.html) {
+						couponBody.innerHTML = resp.data.html;
+						pvrAdminNotify('success', (resp.data && resp.data.message) || '');
+					} else {
+						pvrAdminNotify('error', (resp && resp.data && resp.data.message) || t('error', 'An error occurred. Please try again.'));
+						btn.disabled = false;
+					}
+				} catch (e2) {
+					pvrAdminNotify('error', e2.message || t('error', 'An error occurred. Please try again.'));
+					btn.disabled = false;
+				}
+			});
+
+			loadCouponState();
+		}
 		const fields = {
 			commentId: document.getElementById('pvr-editor-comment-id'),
 			authorName: document.getElementById('pvr-editor-author-name'),
@@ -2398,6 +2448,166 @@
 			});
 		});
 
+		// Email Reminders (Pro): manual queue trigger + test email send.
+		// These buttons live inside the main settings form, so they must never
+		// submit it — they call their own AJAX actions with per-button nonces.
+		const sendRemindersBtn = scope.querySelector('#pvr-send-reminders-now');
+		if (sendRemindersBtn && !sendRemindersBtn.dataset.pvrBound) {
+			sendRemindersBtn.dataset.pvrBound = '1';
+			sendRemindersBtn.addEventListener('click', async function() {
+				const btn = sendRemindersBtn;
+				const origText = btn.textContent;
+				btn.disabled = true;
+				btn.textContent = t('working', 'Working...');
+				try {
+					const resp = await postAction('pvr_manual_send_reminders', { _nonce: btn.dataset.nonce });
+					if (resp && resp.success) {
+						pvrAdminNotify('success', (resp.data && resp.data.message) || t('working', 'Working...'));
+						const desc = document.getElementById('pvr-reminders-pending-desc');
+						if (desc && desc.dataset.pending) {
+							const oldCount = parseInt(desc.dataset.pending, 10) || 0;
+							const newCount = Math.max(0, oldCount - (parseInt(resp.data.sent, 10) || 0));
+							desc.dataset.pending = String(newCount);
+							desc.textContent = desc.textContent.replace(String(oldCount), String(newCount));
+							btn.disabled = newCount === 0;
+						}
+					} else {
+						pvrAdminNotify('error', (resp && resp.data && resp.data.message) || t('error', 'An error occurred. Please try again.'));
+						btn.disabled = false;
+					}
+					btn.textContent = origText;
+				} catch (e) {
+					pvrAdminNotify('error', e.message || t('error', 'An error occurred. Please try again.'));
+					btn.disabled = false;
+					btn.textContent = origText;
+				}
+			});
+		}
+
+		const sendTestEmailBtn = scope.querySelector('#pvr-send-test-email');
+		if (sendTestEmailBtn && !sendTestEmailBtn.dataset.pvrBound) {
+			sendTestEmailBtn.dataset.pvrBound = '1';
+			sendTestEmailBtn.addEventListener('click', async function() {
+				const btn = sendTestEmailBtn;
+				const input = document.getElementById('pvr-test-email-input');
+				const origText = btn.textContent;
+				btn.disabled = true;
+				btn.textContent = t('working', 'Working...');
+				try {
+					const resp = await postAction('pvr_test_reminder', {
+						_nonce: btn.dataset.nonce,
+						test_email: input ? input.value : ''
+					});
+					if (resp && resp.success) {
+						pvrAdminNotify('success', (resp.data && resp.data.message) || t('working', 'Working...'));
+					} else {
+						pvrAdminNotify('error', (resp && resp.data && resp.data.message) || t('error', 'An error occurred. Please try again.'));
+					}
+					btn.disabled = false;
+					btn.textContent = origText;
+				} catch (e) {
+					pvrAdminNotify('error', e.message || t('error', 'An error occurred. Please try again.'));
+					btn.disabled = false;
+					btn.textContent = origText;
+				}
+			});
+		}
+
+		// Email Reminders (Pro): restore built-in default template texts.
+		const resetTemplatesBtn = scope.querySelector('#pvr-reset-reminder-templates');
+		if (resetTemplatesBtn && !resetTemplatesBtn.dataset.pvrBound) {
+			resetTemplatesBtn.dataset.pvrBound = '1';
+			resetTemplatesBtn.addEventListener('click', async function() {
+				if (!window.confirm(t('reminder_reset_confirm', 'Restore the default reminder email texts? Your current texts will be replaced.'))) {
+					return;
+				}
+				const btn = resetTemplatesBtn;
+				const origText = btn.textContent;
+				btn.disabled = true;
+				btn.textContent = t('working', 'Working...');
+				try {
+					const resp = await postAction('pvr_reminders_reset_templates', { _nonce: btn.dataset.nonce });
+					if (resp && resp.success && resp.data && resp.data.defaults) {
+						const defaults = resp.data.defaults;
+						const map = {
+							subject_1: 'pvr_reminders_email_subject',
+							heading_1: 'pvr_reminders_email_heading',
+							message_1: 'pvr_reminders_email_message',
+							subject_2: 'pvr_reminders_email_subject_2',
+							heading_2: 'pvr_reminders_email_heading_2',
+							message_2: 'pvr_reminders_email_message_2'
+						};
+						Object.keys(map).forEach(function(key) {
+							const field = document.querySelector('[name="' + map[key] + '"]');
+							if (field && typeof defaults[key] === 'string') {
+								field.value = defaults[key];
+							}
+						});
+						pvrAdminNotify('success', (resp.data && resp.data.message) || t('working', 'Working...'));
+					} else {
+						pvrAdminNotify('error', (resp && resp.data && resp.data.message) || t('error', 'An error occurred. Please try again.'));
+					}
+				} catch (e) {
+					pvrAdminNotify('error', e.message || t('error', 'An error occurred. Please try again.'));
+				}
+				btn.disabled = false;
+				btn.textContent = origText;
+			});
+		}
+
+		// Email accent color: live gradient + text color preview (Emails & Notifications tab).
+		const accentFrom = scope.querySelector('#pvr_email_accent_from');
+		const accentTo = scope.querySelector('#pvr_email_accent_to');
+		const accentText = scope.querySelector('#pvr_email_accent_text');
+		if (accentFrom && accentTo && accentText && !accentFrom.dataset.pvrBound) {
+			accentFrom.dataset.pvrBound = '1';
+			const accentPreview = document.getElementById('pvr-email-accent-preview');
+			const accentPreviewText = document.getElementById('pvr-email-accent-preview-text');
+			const updateAccentPreview = function() {
+				if (accentPreview) {
+					accentPreview.style.background = 'linear-gradient(135deg, ' + accentFrom.value + ' 0%, ' + accentTo.value + ' 100%)';
+				}
+				if (accentPreviewText) {
+					accentPreviewText.style.color = accentText.value;
+				}
+			};
+			accentFrom.addEventListener('input', updateAccentPreview);
+			accentTo.addEventListener('input', updateAccentPreview);
+			accentText.addEventListener('input', updateAccentPreview);
+			updateAccentPreview();
+		}
+
+		// Coupon Rewards (Pro): send a preview of the reward email
+		// (demo coupon code, no real WC_Coupon is created).
+		const sendCouponTestBtn = scope.querySelector('#pvr-coupon-test-email-btn');
+		if (sendCouponTestBtn && !sendCouponTestBtn.dataset.pvrBound) {
+			sendCouponTestBtn.dataset.pvrBound = '1';
+			sendCouponTestBtn.addEventListener('click', async function() {
+				const btn = sendCouponTestBtn;
+				const input = document.getElementById('pvr-coupon-test-email-input');
+				const origText = btn.textContent;
+				btn.disabled = true;
+				btn.textContent = t('working', 'Working...');
+				try {
+					const resp = await postAction('pvr_coupon_test_email', {
+						_nonce: btn.dataset.nonce,
+						test_email: input ? input.value : ''
+					});
+					if (resp && resp.success) {
+						pvrAdminNotify('success', (resp.data && resp.data.message) || t('working', 'Working...'));
+					} else {
+						pvrAdminNotify('error', (resp && resp.data && resp.data.message) || t('error', 'An error occurred. Please try again.'));
+					}
+					btn.disabled = false;
+					btn.textContent = origText;
+				} catch (e) {
+					pvrAdminNotify('error', e.message || t('error', 'An error occurred. Please try again.'));
+					btn.disabled = false;
+					btn.textContent = origText;
+				}
+			});
+		}
+
 		// Watermark preview
 		const watermarkSelect = scope.querySelector('#pvr_watermark_image_file');
 		const watermarkPreview = scope.querySelector('#pvr-watermark-preview');
@@ -2486,7 +2696,8 @@
 				postAction('pvrev_admin_install_update', {}).then(function(resp) {
 					if (resp.success) {
 						if (msgEl) { msgEl.textContent = resp.data.message || t('update_installed', 'Update installed successfully! Reloading...'); msgEl.style.color = '#059669'; }
-						setTimeout(function() { location.reload(); }, 2000);
+						pvrAdminNotify('success', resp.data.message || t('update_installed', 'Update installed successfully! Reloading...'));
+						setTimeout(function() { location.reload(); }, 4000);
 					} else {
 						if (msgEl) { msgEl.textContent = resp.data ? resp.data.message : 'Error'; msgEl.style.color = '#d63638'; }
 						installBtn.disabled = false;
@@ -2496,6 +2707,34 @@
 					if (msgEl) { msgEl.textContent = t('network_error', 'Network error.'); msgEl.style.color = '#d63638'; }
 					installBtn.disabled = false;
 					installBtn.textContent = t('install_update', 'Install Update');
+				});
+			});
+		}
+
+		// Re-install button: force re-download of the latest package
+		const reinstallBtn = scope.querySelector('#pvr-reinstall-btn');
+		if (reinstallBtn && !reinstallBtn.dataset.pvrBound) {
+			reinstallBtn.dataset.pvrBound = '1';
+			reinstallBtn.addEventListener('click', function() {
+				if (!window.confirm(t('reinstall_confirm', 'Re-install the latest version from the server? Your settings and data will not be affected.'))) return;
+				reinstallBtn.disabled = true;
+				reinstallBtn.textContent = t('reinstalling', 'Re-installing...');
+				const msgEl = scope.querySelector('#pvr-update-message');
+				if (msgEl) { msgEl.style.display = ''; msgEl.textContent = t('downloading_pro', 'Downloading and installing update...'); msgEl.style.color = '#2563eb'; }
+				postAction('pvrev_admin_install_update', { force: '1' }).then(function(resp) {
+					if (resp.success) {
+						if (msgEl) { msgEl.textContent = resp.data.message || t('update_installed', 'Update installed successfully! Reloading...'); msgEl.style.color = '#059669'; }
+						pvrAdminNotify('success', resp.data.message || t('update_installed', 'Update installed successfully! Reloading...'));
+						setTimeout(function() { location.reload(); }, 4000);
+					} else {
+						if (msgEl) { msgEl.textContent = resp.data ? resp.data.message : 'Error'; msgEl.style.color = '#d63638'; }
+						reinstallBtn.disabled = false;
+						reinstallBtn.textContent = t('reinstall', 'Re-install');
+					}
+				}).catch(function() {
+					if (msgEl) { msgEl.textContent = t('network_error', 'Network error.'); msgEl.style.color = '#d63638'; }
+					reinstallBtn.disabled = false;
+					reinstallBtn.textContent = t('reinstall', 'Re-install');
 				});
 			});
 		}
@@ -3036,11 +3275,6 @@
 						const message = details.message || data.message || '';
 						pvrAdminNotify(data.type === 'success' ? 'success' : 'error', data.message || '');
 						renderLicenseCard(details, label, severity, description, message);
-						const tabLink = document.querySelector('.pvr-settings-sidebar .pvr-sidebar-tab[data-tab="license"]') || document.querySelector('.pvr-settings-tabs .nav-tab[data-tab="license"]');
-						if (tabLink) {
-							tabLink.classList.remove('pvr-license-tab--active', 'pvr-license-tab--inactive');
-							tabLink.classList.add(data.active ? 'pvr-license-tab--active' : 'pvr-license-tab--inactive');
-						}
 					} catch (e) {
 						pvrAdminNotify('error', (e && e.message) ? e.message : t('error', 'An error occurred. Please try again.'));
 						console.error('PVR License check error:', e);
@@ -3192,14 +3426,43 @@
 
 		const expiryRow = document.getElementById('pvr-license-expiry-row');
 		const expiryEl = document.getElementById('pvr-license-expiry');
+		const expiryLabel = document.getElementById('pvr-license-expiry-label');
 		if (expiryRow && expiryEl) {
-			const expiresTs = parseInt(details.expires_at, 10) || 0;
-			if (expiresTs > 0) {
-				expiryEl.setAttribute('data-license-timestamp', String(expiresTs));
-				expiryEl.textContent = formatTimestamp(expiresTs);
+			const licenseTs = parseInt(details.license_expires, 10) || 0;
+			if (licenseTs > 0) {
+				if (expiryLabel) expiryLabel.textContent = t('expires', 'Expires');
+				expiryEl.setAttribute('data-license-timestamp', String(licenseTs));
+				expiryEl.textContent = formatTimestamp(licenseTs);
+				expiryRow.removeAttribute('hidden');
+			} else if (details.is_active) {
+				if (expiryLabel) expiryLabel.textContent = t('license_type', 'License type');
+				expiryEl.removeAttribute('data-license-timestamp');
+				expiryEl.textContent = t('lifetime', 'Lifetime');
 				expiryRow.removeAttribute('hidden');
 			} else {
 				expiryRow.setAttribute('hidden', '');
+			}
+		}
+
+		const renewRow = document.getElementById('pvr-license-renew-row');
+		if (renewRow) {
+			// Показываем только после того, как продление явно не прошло:
+			// сервер отказал в реактивации (grace_started > 0). У подписчиков
+			// с автопродлением блок не появляется вовсе.
+			const graceStarted = parseInt(details.grace_started, 10) || 0;
+			const noteEl = document.getElementById('pvr-license-renew-note');
+			if (graceStarted > 0) {
+				if (noteEl) {
+					noteEl.className = details.is_active
+						? 'pvr-license-renew--soon'
+						: 'pvr-license-renew--expired';
+					noteEl.textContent = details.is_active
+						? t('license_grace_note', 'Your license has expired — renew to keep Pro features.')
+						: t('license_expired_note', 'Your license has expired — renew to restore Pro features and updates.');
+				}
+				renewRow.removeAttribute('hidden');
+			} else {
+				renewRow.setAttribute('hidden', '');
 			}
 		}
 

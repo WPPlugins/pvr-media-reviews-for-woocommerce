@@ -65,18 +65,14 @@ class PVREV_Avatar {
 			wp_send_json_error( [ 'message' => __( 'Failed to create avatar directory', 'pvr-media-reviews-for-woocommerce' ) ], 500 );
 		}
 
-		$path       = trailingslashit( $dir ) . 'avatar.jpg';
-		$url_base   = trailingslashit( $upload['baseurl'] ) . $relative_dir . 'avatar.jpg';
+		// Unique filename for every upload: browsers cache avatars by URL, so a
+		// new avatar must never reuse the previous path (for logged-in users the
+		// file previously always landed on avatar.jpg, serving stale images).
+		$filename = 'avatar-' . wp_generate_password( 8, false ) . '.jpg';
+		$path     = trailingslashit( $dir ) . $filename;
+		$url_base = trailingslashit( $upload['baseurl'] ) . $relative_dir . $filename;
 		$saved_path = '';
 		$target_size = max( 64, absint( get_option( 'pvr_avatar_target_size_px', 500 ) ) );
-
-		// For logged-in users, save to user profile directory (pvr-avatars/{user_id}/avatar.jpg)
-		// For guests on review form, generate a unique filename
-		if ( $user_id <= 0 && $is_review_form ) {
-			$filename = 'avatar-' . wp_generate_password( 8, false ) . '.jpg';
-			$path     = trailingslashit( $dir ) . $filename;
-			$url_base = trailingslashit( $upload['baseurl'] ) . $relative_dir . $filename;
-		}
 
 		$editor = wp_get_image_editor( $tmp_name );
 		if ( ! is_wp_error( $editor ) ) {
@@ -147,9 +143,8 @@ class PVREV_Avatar {
 			if ( class_exists( 'PVREV_Media' ) ) {
 				$url = PVREV_Media::get_media_url( $path );
 				if ( ! empty( $url ) ) {
-					$url .= '?v=' . time();
+					return self::versioned_url( (string) $path, $url );
 				}
-				return $url;
 			}
 		}
 
@@ -179,11 +174,56 @@ class PVREV_Avatar {
 
 		if ( is_string( $path ) && '' !== $path ) {
 			if ( class_exists( 'PVREV_Media' ) ) {
-				return PVREV_Media::get_media_url( $path );
+				return self::versioned_url( $path, PVREV_Media::get_media_url( $path ) );
 			}
 		}
 
 		return '';
+	}
+
+	/**
+	 * Append a stable cache-busting version to an avatar URL.
+	 *
+	 * The version is the file's modification time, so the URL only changes
+	 * when the underlying image changes. Falls back to the current time when
+	 * the file cannot be resolved (remote URL etc.).
+	 *
+	 * @param string $path Relative path (or URL) of the avatar file.
+	 * @param string $url  Resolved avatar URL.
+	 * @return string
+	 */
+	public static function versioned_url( string $path, string $url ): string {
+		if ( '' === $url || '' === $path ) {
+			return $url;
+		}
+
+		$version = (string) time();
+		$abs     = self::absolute_path( $path );
+		if ( '' !== $abs && file_exists( $abs ) ) {
+			$version = (string) filemtime( $abs );
+		}
+
+		$url .= ( false === strpos( $url, '?' ) ? '?' : '&' ) . 'v=' . rawurlencode( $version );
+		return $url;
+	}
+
+	/**
+	 * Resolve a relative path (or URL) to an absolute filesystem path.
+	 *
+	 * @param string $relative Relative path under uploads.
+	 * @return string Empty when the path is a URL or uploads are unavailable.
+	 */
+	private static function absolute_path( string $relative ): string {
+		if ( '' === $relative || preg_match( '#^https?://#i', $relative ) ) {
+			return '';
+		}
+
+		$upload = wp_upload_dir();
+		if ( ! empty( $upload['error'] ) || empty( $upload['basedir'] ) ) {
+			return '';
+		}
+
+		return trailingslashit( $upload['basedir'] ) . ltrim( $relative, '/' );
 	}
 
 	public static function has_avatar_url_column() {

@@ -41,6 +41,14 @@ if ( $meta && isset( $meta->avatar_url ) && ! empty( $meta->avatar_url ) ) {
         // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
         $avatar_url = PVREV_Media::get_media_url( $avatar_url );
     }
+    // Cache-bust by file modification time — a re-uploaded avatar must show up.
+    if ( ! class_exists( 'PVREV_Avatar' ) ) {
+        require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-avatar.php';
+    }
+    if ( class_exists( 'PVREV_Avatar' ) ) {
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+        $avatar_url = PVREV_Avatar::versioned_url( (string) $meta->avatar_url, $avatar_url );
+    }
     // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
     $avatar_url = esc_url_raw( $avatar_url );
 }

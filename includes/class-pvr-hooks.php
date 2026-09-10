@@ -93,6 +93,12 @@ class PVREV_Hooks {
         add_action( 'comment_post', [ __CLASS__, 'notify_on_review_post' ], 10, 3 );
         add_action( 'pvrev_review_media_uploaded', [ __CLASS__, 'notify_on_review_post' ], 10, 1 );
 
+        // Admin media follow-up letter (only for auto-approved reviews)
+        add_action( 'pvrev_review_media_uploaded', function( $comment_id ) {
+            require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-notifications.php';
+            PVREV_Notifications::on_media_uploaded( (int) $comment_id );
+        }, 20, 1 );
+
         // Disable WooCommerce's own review notification email to avoid duplicates
         add_filter( 'woocommerce_email_enabled_new_review', function( $enabled ) {
             if ( 'yes' === (string) get_option( 'pvr_notify_admin_new_review', 'yes' ) ) {
@@ -109,7 +115,9 @@ class PVREV_Hooks {
         }, 10, 2 );
 
         add_action( 'wp_set_comment_status', function( $comment_id, $status ) {
-            if ( 'approve' === $status ) {
+            // wp_set_comment_status() passes the status as given: WP core screens
+            // use 'approve', our bulk-approve action uses the numeric '1'.
+            if ( 'approve' === $status || '1' === (string) $status ) {
                 do_action( 'pvrev_review_approved', (int) $comment_id );
                 // Author confirmation for manually approved reviews (meta-flag prevents
                 // duplicates when the review was auto-approved earlier).
@@ -706,6 +714,7 @@ class PVREV_Hooks {
             'max_photo_mb'    => max( 1, (float) get_option( 'pvr_max_photo_size_mb', 8 ) ),
             'min_photo_mb'    => max( 0, (float) get_option( 'pvr_min_photo_size_mb', 0.01 ) ),
             'max_avatar_mb'   => max( 0.1, (float) get_option( 'pvr_max_avatar_size_mb', 5 ) ),
+            'avatar_target_size' => max( 64, absint( get_option( 'pvr_avatar_target_size_px', 500 ) ) ),
             'image_target_resolution'   => $image_target_resolution,
             'image_compress_max_width'  => max( 320, $image_dims['width'] ),
             'image_compress_max_height' => max( 320, $image_dims['height'] ),

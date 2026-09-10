@@ -41,15 +41,18 @@ if ( ! PVREV_Hooks::check_permission( 'review' ) ) {
             <p class="pvr-form__description">
                 <?php esc_html_e( 'Your review helps other buyers make a confident decision.', 'pvr-media-reviews-for-woocommerce' ); ?>
             </p>
-            <?php do_action( 'pvrev_review_form_before_fields' ); ?>
         </div>
     </div>
+
+    <?php do_action( 'pvrev_review_form_before_fields' ); ?>
 
     <div class="pvr-avatar-upload">
         <div class="pvr-avatar-upload__media">
             <div class="pvr-avatar-preview" id="pvr-avatar-preview">
                 <img id="pvr-avatar-img" src="" alt="<?php esc_attr_e( 'Avatar', 'pvr-media-reviews-for-woocommerce' ); ?>" style="display:none;">
-                <span class="pvr-avatar-placeholder">👤</span>
+                <span class="pvr-avatar-placeholder">
+                    <svg aria-hidden="true" focusable="false"><use href="#user-plus" xlink:href="#user-plus"></use></svg>
+                </span>
             </div>
             <label class="pvr-avatar-label" for="pvr-avatar-input">
                 <?php esc_html_e( 'Change photo', 'pvr-media-reviews-for-woocommerce' ); ?>
