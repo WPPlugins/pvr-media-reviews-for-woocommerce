@@ -27,7 +27,7 @@ $reviews = get_comments( $args );
 // Pagination settings (General tab): slice the full list per page and
 // expose "Show more" / numbered pagination, mirroring the all-reviews page.
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
-$per_page   = max( 1, (int) get_option( 'pvr_reviews_per_page', 10 ) );
+$per_page   = max( 1, (int) get_option( 'pvr_reviews_per_page', 6 ) );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
 $show_more  = 'yes' === (string) get_option( 'pvr_reviews_show_more', 'yes' );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.

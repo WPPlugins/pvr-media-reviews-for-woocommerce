@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.1.1
+Stable tag: 1.1.2
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -129,6 +129,15 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.1.2 =
+* All-media grid: fixed "Show all media" on the reviews hub opening without filters; new photo/video filter, media is now grouped by review in page order, skeleton loading placeholders replace the "Show more" button with seamless infinite scrolling, and thumbnails load lazily
+* Details modal: flipping through media reviews now continues infinitely in both directions — additional reviews are loaded in the background (previously limited to the reviews rendered on the page); neighboring full-size photos are preloaded so navigation feels instant
+* Media: new default image quality presets (thumbnails 90%, modal preview 80%, lightbox 70%) for lighter pages; generated images are never upscaled beyond the original size; fixed a WebP quality bug where the per-format quality was silently discarded during format conversion
+* Review Widgets (Pro): block titles are now configurable per widget — custom text, HTML tag (h2–h5/div) and additional CSS classes for matching your theme styles ("Title Selector" field); the live shortcode preview includes the title attributes
+* Review Widgets (Pro): fixed the settings page jumping back to the carousel sub-tab after saving on the grid sub-tab, and the shortcode preview losing its values after save
+* Admin: the License tab no longer shows a stray Renew link for lifetime licenses (a CSS rule was overriding the hidden attribute); after a failed renewal the Renew link is now a prominent colored button matching the license state (orange during the grace period, red when Pro is disabled)
+* Translations updated (EN, RU, ES)
 
 = 1.1.1 =
 * Emails & Notifications: admin notification, customer confirmation and reply emails are rebuilt with a shared branded template; new accent color settings (gradient + text color) style the email header, buttons and coupon badge; store logo, name, phone and email are shared across all emails

@@ -125,7 +125,7 @@ $review_data = [
 $review_data = apply_filters( 'pvrev_review_item_data', $review_data );
 ?>
 
-<div class="pvr-review-item" data-comment-id="<?php echo esc_attr( $comment_id ); ?>">
+<div class="pvr-review-item" data-comment-id="<?php echo esc_attr( $comment_id ); ?>" data-product-id="<?php echo esc_attr( $review->comment_post_ID ); ?>">
 	<?php if ( $show_product_link && ! empty( $product_title ) ) : ?>
 		<a href="<?php echo esc_url( $product_link ); ?>" class="pvr-review__product-link">
 			<?php echo wp_kses_post( $product_thumb ); ?>
@@ -248,7 +248,7 @@ $review_data = apply_filters( 'pvrev_review_item_data', $review_data );
         <?php // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable. ?>
         <?php foreach ( $media_items as $item ) : ?>
             <?php if ( $item->type === 'photo' ) : ?>
-                <div class="pvr-media-item pvr-media-item--photo pvr-review-media-trigger" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Open review photo', 'pvr-media-reviews-for-woocommerce' ); ?>">
+                <div class="pvr-media-item pvr-media-item--photo pvr-review-media-trigger" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Open review photo', 'pvr-media-reviews-for-woocommerce' ); ?>" data-media-id="<?php echo esc_attr( $item->id ); ?>">
                     <div class="pvr-media-thumb">
                         <img
                             src="<?php echo esc_url( ! empty( $item->thumbnail_url ) ? $item->thumbnail_url : $item->file_url ); ?>"
@@ -263,7 +263,7 @@ $review_data = apply_filters( 'pvrev_review_item_data', $review_data );
                     </div>
                 </div>
             <?php elseif ( $item->type === 'video' ) : ?>
-                <div class="pvr-media-item pvr-media-item--video pvr-review-media-trigger" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Open review video', 'pvr-media-reviews-for-woocommerce' ); ?>">
+                <div class="pvr-media-item pvr-media-item--video pvr-review-media-trigger" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Open review video', 'pvr-media-reviews-for-woocommerce' ); ?>" data-media-id="<?php echo esc_attr( $item->id ); ?>">
                     <div class="pvr-media-thumb pvr-media-thumb--video">
                         <video
                             src="<?php echo esc_url( $item->file_url ); ?>"

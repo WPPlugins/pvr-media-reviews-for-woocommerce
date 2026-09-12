@@ -9,6 +9,7 @@
   "Real feedback from customers who purchased this product.": "Comentarios reales de clientes que adquirieron este producto.",
   "Customer Media": "Multimedia de clientes",
   "Show all media": "Mostrar todo el contenido multimedia",
+  "Photos and videos from customers": "Fotos y vídeos de clientes",
   "No reviews yet. Be the first!": "Aún no hay reseñas. ¡Sea el primero!",
   "Verified Purchase": "Compra verificada",
   "Open review photo": "Abrir foto de la reseña",
@@ -1026,5 +1027,11 @@
   "Select a category or a manufacturer for the landing page.": "Selecciona una categoría o un fabricante para la landing page.",
   "Could not save the landing page: the database table is missing or not writable. Open Import / Export and click \"Sync Database Structure\", then try again.": "No se pudo guardar la landing page: la tabla de la base de datos no existe o no se puede escribir. Abre Importar / Exportar y pulsa \"Sincronizar estructura de la base de datos\", luego inténtalo de nuevo.",
   "Could not delete the landing page: the database table is missing or not writable. Open Import / Export and click \"Sync Database Structure\", then try again.": "No se pudo eliminar la landing page: la tabla de la base de datos no existe o no se puede escribir. Abre Importar / Exportar y pulsa \"Sincronizar estructura de la base de datos\", luego inténtalo de nuevo.",
-  "Landing page saved.": "Landing page guardada."
+  "Landing page saved.": "Landing page guardada.",
+  "Block Title": "Título del bloque",
+  "Title Tag": "Etiqueta del título",
+  "Leave empty to render no heading. Can also be set per shortcode via the title attribute.": "Déjelo vacío para no mostrar encabezado. También se puede definir por shortcode con el atributo title.",
+  "HTML tag used for the block title.": "Etiqueta HTML utilizada para el título del bloque.",
+  "Title Selector": "Selector del título",
+  "Additional CSS classes for the block title, space-separated (e.g. your theme classes).": "Clases CSS adicionales para el título del bloque, separadas por espacios (p. ej., clases de tu tema)."
 }

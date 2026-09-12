@@ -9,6 +9,7 @@
   "Real feedback from customers who purchased this product.": "Реальные отзывы покупателей, которые приобрели этот товар.",
   "Customer Media": "Медиа покупателей",
   "Show all media": "Показать все медиа",
+  "Photos and videos from customers": "Фото и видео покупателей",
   "No reviews yet. Be the first!": "Пока нет отзывов. Будьте первым!",
   "Verified Purchase": "Подтвержденная покупка",
   "Open review photo": "Открыть фото отзыва",
@@ -1040,5 +1041,11 @@
   "Select a category or a manufacturer for the landing page.": "Выберите категорию или производителя для лендинга.",
   "Could not save the landing page: the database table is missing or not writable. Open Import / Export and click \"Sync Database Structure\", then try again.": "Не удалось сохранить лендинг: таблица базы данных отсутствует или недоступна для записи. Откройте вкладку «Импорт / Экспорт» и нажмите «Синхронизировать структуру БД», затем повторите попытку.",
   "Could not delete the landing page: the database table is missing or not writable. Open Import / Export and click \"Sync Database Structure\", then try again.": "Не удалось удалить лендинг: таблица базы данных отсутствует или недоступна для записи. Откройте вкладку «Импорт / Экспорт» и нажмите «Синхронизировать структуру БД», затем повторите попытку.",
-  "Landing page saved.": "Лендинг сохранён."
+  "Landing page saved.": "Лендинг сохранён.",
+  "Block Title": "Заголовок блока",
+  "Title Tag": "Тег заголовка",
+  "Leave empty to render no heading. Can also be set per shortcode via the title attribute.": "Оставьте пустым, чтобы не выводить заголовок. Также можно задать через атрибут title шорткода.",
+  "HTML tag used for the block title.": "HTML-тег, используемый для заголовка блока.",
+  "Title Selector": "Селектор заголовка",
+  "Additional CSS classes for the block title, space-separated (e.g. your theme classes).": "Дополнительные CSS-классы для заголовка блока через пробел (например, классы вашей темы)."
 }

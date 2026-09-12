@@ -1504,7 +1504,7 @@ class PVREV_Settings {
                     <div class="pvr-row-label"><?php esc_html_e( 'Reviews per page', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                     <div class="pvr-row-desc"><?php esc_html_e( 'How many reviews to show at once on the product page before pagination or "Show more" kicks in.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                 </div>
-                <input type="number" min="1" max="100" name="pvr_reviews_per_page" value="<?php echo esc_attr( get_option( 'pvr_reviews_per_page', 10 ) ); ?>" style="width: 90px;">
+                <input type="number" min="1" max="100" name="pvr_reviews_per_page" value="<?php echo esc_attr( get_option( 'pvr_reviews_per_page', 6 ) ); ?>" style="width: 90px;">
             </div>
 
             <div class="pvr-row">
@@ -1844,24 +1844,24 @@ class PVREV_Settings {
                     <div class="pvr-row">
                         <div class="pvr-row-label"><?php esc_html_e( 'Grid Thumbnail Quality', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                         <div class="pvr-range">
-                            <input type="range" min="40" max="100" step="1" class="pvr-range-with-output" data-output-id="pvr-thumb-quality-output" name="pvr_thumb_compress_quality" value="<?php echo esc_attr( get_option( 'pvr_thumb_compress_quality', 100 ) ); ?>">
-                            <span class="pvr-range-unit"><strong><span id="pvr-thumb-quality-output"><?php echo esc_html( get_option( 'pvr_thumb_compress_quality', 100 ) ); ?></span>%</strong></span>
+                            <input type="range" min="40" max="100" step="1" class="pvr-range-with-output" data-output-id="pvr-thumb-quality-output" name="pvr_thumb_compress_quality" value="<?php echo esc_attr( get_option( 'pvr_thumb_compress_quality', 90 ) ); ?>">
+                            <span class="pvr-range-unit"><strong><span id="pvr-thumb-quality-output"><?php echo esc_html( get_option( 'pvr_thumb_compress_quality', 90 ) ); ?></span>%</strong></span>
                         </div>
                     </div>
 
                     <div class="pvr-row">
                         <div class="pvr-row-label"><?php esc_html_e( 'Modal Preview Quality', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                         <div class="pvr-range">
-                            <input type="range" min="40" max="100" step="1" class="pvr-range-with-output" data-output-id="pvr-large-quality-output" name="pvr_large_thumb_compress_quality" value="<?php echo esc_attr( get_option( 'pvr_large_thumb_compress_quality', 100 ) ); ?>">
-                            <span class="pvr-range-unit"><strong><span id="pvr-large-quality-output"><?php echo esc_html( get_option( 'pvr_large_thumb_compress_quality', 100 ) ); ?></span>%</strong></span>
+                            <input type="range" min="40" max="100" step="1" class="pvr-range-with-output" data-output-id="pvr-large-quality-output" name="pvr_large_thumb_compress_quality" value="<?php echo esc_attr( get_option( 'pvr_large_thumb_compress_quality', 80 ) ); ?>">
+                            <span class="pvr-range-unit"><strong><span id="pvr-large-quality-output"><?php echo esc_html( get_option( 'pvr_large_thumb_compress_quality', 80 ) ); ?></span>%</strong></span>
                         </div>
                     </div>
 
                     <div class="pvr-row">
                         <div class="pvr-row-label"><?php esc_html_e( 'Lightbox Quality', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                         <div class="pvr-range">
-                            <input type="range" min="40" max="100" step="1" class="pvr-range-with-output" data-output-id="pvr-popup-quality-output" name="pvr_popup_compress_quality" value="<?php echo esc_attr( get_option( 'pvr_popup_compress_quality', 90 ) ); ?>">
-                            <span class="pvr-range-unit"><strong><span id="pvr-popup-quality-output"><?php echo esc_html( get_option( 'pvr_popup_compress_quality', 90 ) ); ?></span>%</strong></span>
+                            <input type="range" min="40" max="100" step="1" class="pvr-range-with-output" data-output-id="pvr-popup-quality-output" name="pvr_popup_compress_quality" value="<?php echo esc_attr( get_option( 'pvr_popup_compress_quality', 70 ) ); ?>">
+                            <span class="pvr-range-unit"><strong><span id="pvr-popup-quality-output"><?php echo esc_html( get_option( 'pvr_popup_compress_quality', 70 ) ); ?></span>%</strong></span>
                         </div>
                     </div>
                 </div>

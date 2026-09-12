@@ -9,6 +9,7 @@
   "Real feedback from customers who purchased this product.": "Real feedback from customers who purchased this product.",
   "Customer Media": "Customer Media",
   "Show all media": "Show all media",
+  "Photos and videos from customers": "Photos and videos from customers",
   "No reviews yet. Be the first!": "No reviews yet. Be the first!",
   "Verified Purchase": "Verified Purchase",
   "Open review photo": "Open review photo",
@@ -1044,5 +1045,11 @@
   "Select a category or a manufacturer for the landing page.": "Select a category or a manufacturer for the landing page.",
   "Could not save the landing page: the database table is missing or not writable. Open Import / Export and click \"Sync Database Structure\", then try again.": "Could not save the landing page: the database table is missing or not writable. Open Import / Export and click \"Sync Database Structure\", then try again.",
   "Could not delete the landing page: the database table is missing or not writable. Open Import / Export and click \"Sync Database Structure\", then try again.": "Could not delete the landing page: the database table is missing or not writable. Open Import / Export and click \"Sync Database Structure\", then try again.",
-  "Landing page saved.": "Landing page saved."
+  "Landing page saved.": "Landing page saved.",
+  "Block Title": "Block Title",
+  "Title Tag": "Title Tag",
+  "Leave empty to render no heading. Can also be set per shortcode via the title attribute.": "Leave empty to render no heading. Can also be set per shortcode via the title attribute.",
+  "HTML tag used for the block title.": "HTML tag used for the block title.",
+  "Title Selector": "Title Selector",
+  "Additional CSS classes for the block title, space-separated (e.g. your theme classes).": "Additional CSS classes for the block title, space-separated (e.g. your theme classes)."
 }

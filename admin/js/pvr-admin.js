@@ -3249,6 +3249,11 @@
 				});
 			}
 		}
+
+		// Rebuild Widgets shortcode previews after every tab content injection:
+		// innerHTML swaps do not fire input/change events, and the initial
+		// updateAllShortcodes() call runs before the tab content exists.
+		updateAllShortcodes();
 	}
 
 	function initLicenseTab() {
@@ -3924,8 +3929,15 @@
 		var onlyMedia = pvrGetChecked('pvr_grid_only_media') ? 'yes' : 'no';
 		var orderby = pvrGetVal('pvr_grid_orderby', 'date');
 		var scope = pvrGetVal('pvr_grid_scope', 'all');
+		var title = pvrGetVal('pvr_grid_title', '');
+		var titleTag = pvrGetVal('pvr_grid_title_tag', 'h2');
+		var titleClass = pvrGetVal('pvr_grid_title_class', '');
 
 		var attrs = 'product_id="' + pid + '" category_id="' + catId + '" count="' + count + '" only_media="' + onlyMedia + '" orderby="' + orderby + '" scope="' + scope + '"';
+
+		if (title) attrs += ' title="' + String(title).replace(/"/g, '') + '"';
+		if (titleTag && titleTag !== 'h2') attrs += ' title_tag="' + titleTag + '"';
+		if (titleClass) attrs += ' title_class="' + String(titleClass).replace(/"/g, '') + '"';
 
 		['desktop','tablet_lg','tablet','mobile_lg','mobile'].forEach(function(b) {
 			var cols = document.querySelector('[name="pvr_grid_bp_' + b + '_cols"]');
@@ -3948,8 +3960,15 @@
 		var pagType = pvrGetVal('pvr_carousel_pagination_type', 'scrollbar');
 		var inertia = pvrGetVal('pvr_carousel_inertia_power', '3');
 		var maxInertia = pvrGetVal('pvr_carousel_max_inertia_slides', '10');
+		var title = pvrGetVal('pvr_carousel_title', '');
+		var titleTag = pvrGetVal('pvr_carousel_title_tag', 'h2');
+		var titleClass = pvrGetVal('pvr_carousel_title_class', '');
 
 		var attrs = 'product_id="' + pid + '" count="' + count + '" only_media="' + onlyMedia + '" autoplay="' + autoplay + '" orderby="' + orderby + '" scope="' + scope + '" autoplay_delay="' + delay + '" pagination_type="' + pagType + '" inertia_power="' + inertia + '" max_inertia_slides="' + maxInertia + '"';
+
+		if (title) attrs += ' title="' + String(title).replace(/"/g, '') + '"';
+		if (titleTag && titleTag !== 'h2') attrs += ' title_tag="' + titleTag + '"';
+		if (titleClass) attrs += ' title_class="' + String(titleClass).replace(/"/g, '') + '"';
 
 		['desktop','tablet_lg','tablet','mobile_lg','mobile'].forEach(function(b) {
 			var slides = document.querySelector('[name="pvr_carousel_bp_' + b + '_slides"]');

@@ -6,7 +6,11 @@ class PVREV_Media {
 	 * Initialize media hooks.
 	 */
 	public static function init() {
-		add_filter( 'wp_editor_set_quality', [ __CLASS__, 'set_editor_quality' ], 10, 2 );
+		// NOTE: Do not force quality via the global `wp_editor_set_quality` filter here.
+		// WP core re-applies that filter inside WP_Image_Editor::get_output_format()
+		// when save() converts to a different mime type (e.g. JPEG -> WebP), which
+		// silently discards the explicit set_quality() calls made before save().
+		// Per-save quality is enforced in generate_webp_variant() instead.
 	}
 
 	/**
@@ -227,20 +231,6 @@ class PVREV_Media {
 		}
 
 		return $basedir . ltrim( $path, '/' );
-	}
-
-	/**
-	 * Ensure maximum quality for high-quality WebP generation.
-	 *
-	 * @param int    $quality  Default quality (0-100).
-	 * @param string $mime_type The mime type.
-	 * @return int Updated quality.
-	 */
-	public static function set_editor_quality( $quality, $mime_type ) {
-		if ( 'image/webp' === $mime_type ) {
-			return 100; // Let WP_Image_Editor use the max possible, we cap it in our save() calls
-		}
-		return $quality;
 	}
 
 	public static function upload() {
@@ -687,9 +677,9 @@ class PVREV_Media {
 		$large_max_height = max( 40, min( 4096, absint( get_option( 'pvr_large_thumb_max_height', 400 ) ) ) );
 		$popup_max_width  = max( 320, min( 8192, absint( get_option( 'pvr_popup_max_width', 1920 ) ) ) );
 		$popup_max_height = max( 320, min( 8192, absint( get_option( 'pvr_popup_max_height', 1080 ) ) ) );
-		$thumb_quality    = max( 40, min( 100, absint( get_option( 'pvr_thumb_compress_quality', 100 ) ) ) );
-		$large_quality    = max( 40, min( 100, absint( get_option( 'pvr_large_thumb_compress_quality', 100 ) ) ) );
-		$popup_quality    = max( 40, min( 100, absint( get_option( 'pvr_popup_compress_quality', 90 ) ) ) );
+		$thumb_quality    = max( 40, min( 100, absint( get_option( 'pvr_thumb_compress_quality', 90 ) ) ) );
+		$large_quality    = max( 40, min( 100, absint( get_option( 'pvr_large_thumb_compress_quality', 80 ) ) ) );
+		$popup_quality    = max( 40, min( 100, absint( get_option( 'pvr_popup_compress_quality', 70 ) ) ) );
 
 		return [
 			'thumb_max_width'  => $thumb_max_width,
@@ -812,7 +802,7 @@ class PVREV_Media {
 		$target_path = self::get_absolute_path( (string) $target_path );
 		$max_width   = absint( $max_width );
 		$max_height  = absint( $max_height );
-		$quality     = absint( $quality );
+		$quality     = max( 40, min( 100, absint( $quality ) ) );
 
 		if ( '' === $source_path || '' === $target_path ) {
 			return '';
@@ -832,23 +822,36 @@ class PVREV_Media {
 			return '';
 		}
 
+		// Cap variant dimensions to the source size: never upscale.
 		$resize_width  = min( $max_width, (int) $size['width'] );
 		$resize_height = min( $max_height, (int) $size['height'] );
 
 		// Always use hard crop (center) to ensure exact dimensions if requested.
 		// This ensures that 500x500 results in a perfect square.
-		if ( (int) $size['width'] !== $max_width || (int) $size['height'] !== $max_height ) {
-			$resized = $editor->resize( $max_width, $max_height, true );
+		if ( (int) $size['width'] !== $resize_width || (int) $size['height'] !== $resize_height ) {
+			$resized = $editor->resize( $resize_width, $resize_height, true );
 			if ( is_wp_error( $resized ) ) {
 				return '';
 			}
 		}
 
 		if ( method_exists( $editor, 'set_quality' ) ) {
-			$editor->set_quality( max( 40, min( 100, $quality ) ) );
+			$editor->set_quality( $quality );
 		}
 
+		// WP_Image_Editor::get_output_format() re-runs set_quality() with no arguments
+		// when the save converts to a different mime type (e.g. JPEG -> WebP), which
+		// resets the quality to the default. Re-assert the configured quality for the
+		// webp output for the duration of this save() call only.
+		$quality_override = function ( $filter_quality, $mime_type ) use ( $quality ) {
+			return ( 'image/webp' === $mime_type ) ? $quality : $filter_quality;
+		};
+		add_filter( 'wp_editor_set_quality', $quality_override, 999, 2 );
+
 		$saved = $editor->save( $target_path, 'image/webp' );
+
+		remove_filter( 'wp_editor_set_quality', $quality_override, 999 );
+
 		if ( is_wp_error( $saved ) || empty( $saved['path'] ) || ! file_exists( $saved['path'] ) ) {
 			return '';
 		}

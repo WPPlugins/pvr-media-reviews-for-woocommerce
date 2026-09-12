@@ -7,6 +7,41 @@
     var activeLightboxEscHandler = null;
     var activeMediaGridModal = null;
     var activeMediaGridEscHandler = null;
+    var mediaGridCache = {};
+    var _pvrGridFromAllMedia = false;
+    var preloadedMediaUrls = {};
+
+    function getReviewContainer() {
+        var c = document.getElementById('pvr-injected-reviews');
+        if (!c) {
+            c = document.createElement('div');
+            c.id = 'pvr-injected-reviews';
+            c.style.display = 'none';
+            document.body.appendChild(c);
+        }
+        return c;
+    }
+
+    function getCurrentSort() {
+        var loadMore = document.getElementById('pvr-load-more-reviews');
+        if (loadMore && loadMore.dataset) {
+            return {
+                orderby: loadMore.dataset.orderby || 'date',
+                order: loadMore.dataset.order || 'desc',
+                category: loadMore.dataset.category || '',
+                manufacturer: loadMore.dataset.manufacturer || '',
+                filterMedia: loadMore.dataset.filterMedia || ''
+            };
+        }
+        var params = new URLSearchParams(window.location.search);
+        return {
+            orderby: params.get('orderby') || 'date',
+            order: params.get('order') || 'desc',
+            category: params.get('category') || '',
+            manufacturer: params.get('manufacturer') || '',
+            filterMedia: params.get('filter_media') || ''
+        };
+    }
 
     function isAnyModalOpen() {
         var reviewModal = document.getElementById('pvr-review-form-modal');
@@ -2032,25 +2067,27 @@
         syncBodyModalClass();
     }
 
-    function openProductMediaGridModal(items) {
-        if (!items || !items.length) {
-            return;
-        }
+    function openMediaGridModal(config, warmOnly) {
+        if (!config) return;
 
-        // Если модальное окно уже существует, просто показываем его
-        if (activeMediaGridModal) {
-            activeMediaGridModal.style.display = '';
+        var cacheKey = config.mode === 'product'
+            ? 'product:' + config.productId + ':' + (config.filterMedia || '')
+            : 'all:' + (config.sort || 'date') + ':' + (config.order || 'desc') + ':' + (config.category || '') + ':' + (config.manufacturer || '') + ':' + (config.filterMedia || '');
+
+        if (mediaGridCache[cacheKey]) {
+            var cached = mediaGridCache[cacheKey];
+            cached.overlay.style.display = '';
             syncBodyModalClass();
-            
+            if (activeMediaGridEscHandler) {
+                document.removeEventListener('keydown', activeMediaGridEscHandler);
+            }
             activeMediaGridEscHandler = function(event) {
-                if (event.key === 'Escape') {
-                    closeProductMediaGridModal();
-                }
+                if (event.key === 'Escape') closeProductMediaGridModal();
             };
             document.addEventListener('keydown', activeMediaGridEscHandler);
-            
-            var closeBtn = activeMediaGridModal.querySelector('.pvr-media-grid-modal__close');
-            if (closeBtn) closeBtn.focus();
+            var cb = cached.overlay.querySelector('.pvr-media-grid-modal__close');
+            if (cb) cb.focus();
+            activeMediaGridModal = cached.overlay;
             return;
         }
 
@@ -2059,101 +2096,289 @@
         var pageSize = 20;
         var renderedCount = 0;
         var isRenderingBatch = false;
+        var totalItems = Infinity;
+        var prefetchTimer = null;
+        var loadRetries = 0;
 
         var overlay = cloneTemplateRoot('pvr-media-grid-modal-template');
         var dialog = overlay ? overlay.querySelector('.pvr-media-grid-modal__dialog') : null;
         var closeButton = overlay ? overlay.querySelector('.pvr-media-grid-modal__close') : null;
         var grid = overlay ? overlay.querySelector('.pvr-media-grid-modal__grid') : null;
-        var showMoreButton = overlay ? overlay.querySelector('.pvr-media-grid-modal__show-more') : null;
-        if (!overlay || !dialog || !closeButton || !grid || !showMoreButton) {
-            return;
+        var titleEl = overlay ? overlay.querySelector('.pvr-media-grid-modal__title') : null;
+        if (!overlay || !dialog || !closeButton || !grid) return;
+
+        if (titleEl) {
+            titleEl.textContent = getText('media_grid_title_all', 'Photos and videos from customers');
+            updateTitleCount();
         }
 
-        function renderNextBatch() {
-            if (isRenderingBatch || renderedCount >= items.length) {
-                return;
+        // "Photos and videos from customers {total}" — the total media count in
+        // the modal, rendered as a small superscript next to the title.
+        function updateTitleCount() {
+            if (!titleEl || !isFinite(totalItems)) return;
+            var countEl = titleEl.querySelector('.pvr-media-grid-modal__title-count');
+            if (!countEl) {
+                countEl = document.createElement('span');
+                countEl.className = 'pvr-media-grid-modal__title-count';
+                titleEl.appendChild(countEl);
             }
+            countEl.textContent = String(totalItems);
+        }
 
+        // Shimmering placeholders so the modal never opens as a blank window.
+        // Rendered per batch size: extras are simply replaced on arrival.
+        function renderSkeletons() {
+            var frag = document.createDocumentFragment();
+            for (var i = 0; i < pageSize; i++) {
+                var sk = document.createElement('div');
+                sk.className = 'pvr-grid-skeleton';
+                frag.appendChild(sk);
+            }
+            grid.appendChild(frag);
+        }
+
+        function clearSkeletons() {
+            var nodes = grid.querySelectorAll('.pvr-grid-skeleton');
+            for (var i = 0; i < nodes.length; i++) {
+                nodes[i].remove();
+            }
+        }
+
+        // Prefetch the next batch off the critical path: keeps one extra batch
+        // buffered so scrolling never stalls, without ever loading everything.
+        function schedulePrefetch() {
+            if (prefetchTimer) return;
+            var schedule = window.requestIdleCallback
+                ? function(cb) { window.requestIdleCallback(cb, { timeout: 3000 }); }
+                : function(cb) { window.setTimeout(cb, 800); };
+            schedule(function() {
+                prefetchTimer = null;
+                if (overlay.isConnected && overlay.style.display !== 'none') {
+                    loadBatch();
+                }
+            });
+        }
+
+        function loadBatch() {
+            if (isRenderingBatch || renderedCount >= totalItems) return;
             isRenderingBatch = true;
-            var end = Math.min(renderedCount + pageSize, items.length);
-            for (var i = renderedCount; i < end; i++) {
-                (function(item) {
-                    var mediaButton = createProductMediaGridButton(item);
-                    if (!mediaButton) {
+            renderSkeletons();
+
+            var formData = new FormData();
+            formData.append('action', 'pvrev_load_media_grid');
+            formData.append('nonce', (window.PVREV && window.PVREV.nonce) || '');
+            formData.append('offset', renderedCount);
+            formData.append('per_page', pageSize);
+            if (config.mode === 'product') {
+                formData.append('product_id', config.productId);
+            } else {
+                formData.append('sort', config.sort || 'date');
+                formData.append('order', config.order || 'desc');
+                if (config.category) formData.append('category', config.category);
+                if (config.manufacturer) formData.append('manufacturer', config.manufacturer);
+            }
+            if (config.filterMedia) formData.append('filter_media', config.filterMedia);
+
+            fetch((window.PVREV && window.PVREV.ajax_url) || '', { method: 'POST', body: formData })
+                .then(function(r) { return r.json(); })
+                .then(function(response) {
+                    isRenderingBatch = false;
+                    loadRetries = 0;
+                    clearSkeletons();
+                    if (!response || !response.success || !response.data) return;
+                    var data = response.data;
+                    totalItems = (typeof data.total === 'number' && data.total >= 0) ? data.total : Infinity;
+                    updateTitleCount();
+
+                    var temp = document.createElement('div');
+                    temp.innerHTML = data.html;
+                    while (temp.firstChild) grid.appendChild(temp.firstChild);
+
+                    renderedCount += pageSize;
+
+                    // Right after the first batch, prefetch the next one so the
+                    // ribbon feels endless; further batches load on scroll.
+                    if (renderedCount === pageSize && renderedCount < totalItems) {
+                        schedulePrefetch();
+                    }
+
+                    // Keep filling until the grid can scroll, otherwise the
+                    // scroll trigger would never fire and the ribbon dead-ends.
+                    // Hidden warm-built grids must not auto-fill (no layout).
+                    if (
+                        overlay.style.display !== 'none' &&
+                        renderedCount < totalItems &&
+                        grid.scrollHeight <= grid.clientHeight
+                    ) {
+                        loadBatch();
+                    }
+                })
+                .catch(function() {
+                    isRenderingBatch = false;
+                    clearSkeletons();
+                    // A failed batch must not leave an empty modal cached:
+                    // drop the entry so a reopen starts a fresh fetch.
+                    if (mediaGridCache[cacheKey] && mediaGridCache[cacheKey].overlay === overlay) {
+                        delete mediaGridCache[cacheKey];
+                    }
+                    if (renderedCount === 0 && loadRetries < 2) {
+                        loadRetries++;
+                        loadBatch();
                         return;
                     }
-                    
-                    // Повышаем качество для модалки сетки
-                    var img = mediaButton.querySelector('img');
-                    if (img && img.dataset.large) {
-                        img.src = img.dataset.large;
+                    if (overlay.style.display === 'none' && overlay.isConnected) {
+                        // Hidden warm-built grid whose batch failed — discard
+                        // it, the next open will rebuild from scratch.
+                        overlay.remove();
+                        if (activeMediaGridModal === overlay) activeMediaGridModal = null;
                     }
-                    var video = mediaButton.querySelector('video');
-                    if (video && video.dataset.largePoster) {
-                        video.poster = video.dataset.largePoster;
-                    }
-
-                    mediaButton.addEventListener('click', function() {
-                        closeProductMediaGridModal();
-                        openMediaFromItem(item);
-                    });
-                    grid.appendChild(mediaButton);
-                })(items[i]);
-            }
-            renderedCount = end;
-            isRenderingBatch = false;
-
-            if (renderedCount >= items.length) {
-                showMoreButton.style.display = 'none';
-            } else {
-                showMoreButton.style.display = '';
-            }
+                });
         }
 
-        function maybeRenderNextBatchOnScroll() {
-            if (renderedCount >= items.length || isRenderingBatch) {
-                return;
-            }
-
-            if (grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 120) {
-                renderNextBatch();
-            }
-        }
-
-        showMoreButton.addEventListener('click', function() {
-            renderNextBatch();
+        grid.addEventListener('scroll', function() {
+            if (renderedCount >= totalItems || isRenderingBatch) return;
+            // Start loading ~1.5 viewport-heights before the end so the next
+            // batch (and its thumbnails) has time to arrive on slow links.
+            var lookahead = Math.max(grid.clientHeight * 1.5, 400);
+            if (grid.scrollTop + grid.clientHeight >= grid.scrollHeight - lookahead) loadBatch();
         });
 
-        grid.addEventListener('scroll', maybeRenderNextBatchOnScroll);
-
-        closeButton.addEventListener('click', function() {
-            closeProductMediaGridModal();
-        });
+        closeButton.addEventListener('click', closeProductMediaGridModal);
 
         overlay.addEventListener('click', function(event) {
-            if (event.target === overlay) {
-                closeProductMediaGridModal();
-            }
+            if (event.target === overlay) closeProductMediaGridModal();
         });
-        dialog.addEventListener('click', function(event) {
-            event.stopPropagation();
+        dialog.addEventListener('click', function(event) { event.stopPropagation(); });
+
+        overlay.addEventListener('wheel', function(event) {
+            if (grid.contains(event.target) && grid.scrollHeight > grid.clientHeight) return;
+            event.preventDefault();
+        }, { passive: false });
+
+        overlay.addEventListener('touchmove', function(event) {
+            if (grid.contains(event.target) && grid.scrollHeight > grid.clientHeight) return;
+            event.preventDefault();
+        }, { passive: false });
+
+        grid.addEventListener('mouseenter', function(event) {
+            var btn = event.target.closest('.pvr-grid-media-item');
+            if (!btn) return;
+            var video = btn.querySelector('video');
+            if (video) video.play().catch(function() {});
+        }, true);
+        grid.addEventListener('mouseleave', function(event) {
+            var btn = event.target.closest('.pvr-grid-media-item');
+            if (!btn) return;
+            var video = btn.querySelector('video');
+            if (video) { video.pause(); video.currentTime = 0; }
+        }, true);
+
+        grid.addEventListener('click', function(event) {
+            var btn = event.target.closest('.pvr-grid-media-item');
+            if (!btn) return;
+            var commentId = btn.dataset.commentId;
+            var mediaId = btn.dataset.mediaId;
+
+            closeProductMediaGridModal();
+
+            var reviewEl = document.querySelector('.pvr-review-item[data-comment-id="' + commentId + '"]');
+            if (reviewEl) {
+                var trigger = reviewEl.querySelector('.pvr-review-media-trigger[data-media-id="' + mediaId + '"]')
+                           || reviewEl.querySelector('.pvr-review-media-trigger');
+                if (trigger) {
+                    _pvrGridFromAllMedia = (config.mode === 'all');
+                    trigger.click();
+                    return;
+                }
+            }
+
+            var fd = new FormData();
+            fd.append('action', 'pvrev_get_review_html');
+            fd.append('nonce', (window.PVREV && window.PVREV.nonce) || '');
+            fd.append('comment_id', commentId);
+
+            fetch((window.PVREV && window.PVREV.ajax_url) || '', { method: 'POST', body: fd })
+                .then(function(r) { return r.json(); })
+                .then(function(response) {
+                    if (!response || !response.success || !response.data || !response.data.html) return;
+                    var container = getReviewContainer();
+                    container.innerHTML = response.data.html;
+                    var newReview = container.querySelector('.pvr-review-item');
+                    if (!newReview) return;
+                    var t = newReview.querySelector('.pvr-review-media-trigger[data-media-id="' + mediaId + '"]')
+                          || newReview.querySelector('.pvr-review-media-trigger');
+                    if (t) {
+                        _pvrGridFromAllMedia = (config.mode === 'all');
+                        t.click();
+                    }
+                });
         });
 
         document.body.appendChild(overlay);
+
+        if (warmOnly) {
+            // Pre-built and hidden: the first batch is buffered in the cache,
+            // so the next openMediaGridModal() call renders it instantly.
+            overlay.style.display = 'none';
+            loadBatch();
+            mediaGridCache[cacheKey] = {
+                overlay: overlay,
+                config: config
+            };
+            return;
+        }
+
         syncBodyModalClass();
 
-        renderNextBatch();
-        showMoreButton.style.display = 'none';
+        loadBatch();
 
         activeMediaGridEscHandler = function(event) {
-            if (event.key === 'Escape') {
-                closeProductMediaGridModal();
-            }
+            if (event.key === 'Escape') closeProductMediaGridModal();
         };
         document.addEventListener('keydown', activeMediaGridEscHandler);
 
         activeMediaGridModal = overlay;
         closeButton.focus();
+
+        mediaGridCache[cacheKey] = {
+            overlay: overlay,
+            config: config
+        };
+    }
+
+    function invalidateAllMediaGridCache() {
+        Object.keys(mediaGridCache).forEach(function(key) {
+            if (key.indexOf('all:') !== 0) {
+                return;
+            }
+            var cached = mediaGridCache[key];
+            if (cached && cached.overlay && cached.overlay.parentNode) {
+                cached.overlay.parentNode.removeChild(cached.overlay);
+            }
+            delete mediaGridCache[key];
+        });
+        if (activeMediaGridModal && !activeMediaGridModal.parentNode) {
+            activeMediaGridModal = null;
+        }
+    }
+
+    /**
+     * Buffer the first grid batch on idle: opening the modal then renders
+     * instantly from the cache. Skipped when the tab is busy (idle callback).
+     */
+    function scheduleMediaGridWarm() {
+        var schedule = window.requestIdleCallback
+            ? function(cb) { window.requestIdleCallback(cb, { timeout: 4000 }); }
+            : function(cb) { window.setTimeout(cb, 1200); };
+        schedule(function() {
+            var productId = parseInt((window.PVREV && window.PVREV.product_id) || 0, 10) || 0;
+            var sort = getCurrentSort();
+            if (productId) {
+                openMediaGridModal({ mode: 'product', productId: productId, filterMedia: sort.filterMedia }, true);
+            } else {
+                openMediaGridModal({ mode: 'all', sort: sort.orderby, order: sort.order, category: sort.category, manufacturer: sort.manufacturer, filterMedia: sort.filterMedia }, true);
+            }
+        });
     }
 
     function pvrInitProductMediaGallery() {
@@ -2164,8 +2389,14 @@
             return;
         }
 
+        // Page state (filters, loaded reviews) may have changed — drop cached grids.
+        invalidateAllMediaGridCache();
+
         var items = collectProductMediaItems();
         if (!items.length) {
+            // Drop stale thumbnails so the strip never shows media from a
+            // previous filter state; CSS keeps [hidden] effective.
+            feed.innerHTML = '';
             showcase.setAttribute('hidden', 'hidden');
             return;
         }
@@ -2191,13 +2422,22 @@
         DragScrollManager.initElement(feed);
 
         openAllButton.textContent = getText('media_show_all', 'Show all media');
-        // onclick (not addEventListener): pvrAppendProductMediaGallery re-assigns it
-        // with the extended item list as more reviews are loaded.
         openAllButton.onclick = function() {
-            openProductMediaGridModal(items);
+            // PVREV.product_id is localized as a string; "0" is truthy in JS,
+            // so it must be coerced to a number before the mode check.
+            var productId = parseInt((window.PVREV && window.PVREV.product_id) || 0, 10) || 0;
+            var sort = getCurrentSort();
+            if (productId) {
+                openMediaGridModal({ mode: 'product', productId: productId, filterMedia: sort.filterMedia });
+            } else {
+                openMediaGridModal({ mode: 'all', sort: sort.orderby, order: sort.order, category: sort.category, manufacturer: sort.manufacturer, filterMedia: sort.filterMedia });
+            }
         };
 
         showcase.removeAttribute('hidden');
+
+        // Warm the first grid batch for the current filter state.
+        scheduleMediaGridWarm();
     }
 
     /**
@@ -2214,6 +2454,7 @@
 
         var items = collectProductMediaItems();
         if (!items.length) {
+            feed.innerHTML = '';
             showcase.setAttribute('hidden', 'hidden');
             return;
         }
@@ -2222,6 +2463,11 @@
         var previewLimit = limitRaw === 'all' ? Infinity : (parseInt(limitRaw, 10) || 12);
         var existing = feed.children.length;
         var freshItems = items.slice(existing, previewLimit === Infinity ? items.length : previewLimit);
+
+        // Newly loaded reviews add media the cached grid does not contain.
+        if (freshItems.length) {
+            invalidateAllMediaGridCache();
+        }
 
         freshItems.forEach(function(item) {
             var mediaButton = createProductMediaButton(item);
@@ -2234,13 +2480,16 @@
             feed.appendChild(mediaButton);
         });
 
-        // "Show all media" always opens the grid with every loaded item.
+        // "Show all media" always opens the grid with all media across products.
         openAllButton.onclick = function() {
-            openProductMediaGridModal(items);
+            var sort = getCurrentSort();
+            openMediaGridModal({ mode: 'all', sort: sort.orderby, order: sort.order, category: sort.category, manufacturer: sort.manufacturer, filterMedia: sort.filterMedia });
         };
 
         if (freshItems.length) {
             showcase.removeAttribute('hidden');
+            // Cache was invalidated above — re-warm for the current state.
+            scheduleMediaGridWarm();
         }
     }
 
@@ -2291,6 +2540,180 @@
         }
 
         var swipeState = { startX: 0, startY: 0, isSwiping: false };
+
+        // Infinite flip-through: reviews with media beyond the rendered page
+        // are fetched in batches when the user approaches the end of the list.
+        var loaderContext = null;
+        var loaderHasMore = true;
+        var loaderHasPrev = true;
+        var loaderFetching = false;
+        var loaderPendingIndex = null;
+        var loaderPendingBackward = false;
+        var loaderSeenIds = {};
+
+        function initLoaderContext() {
+            if (isAccountPage) return;
+            var productId = parseInt((window.PVREV && window.PVREV.product_id) || 0, 10) || 0;
+            var sort = getCurrentSort();
+            if (productId) {
+                loaderContext = { mode: 'product', productId: productId, filterMedia: sort.filterMedia };
+            } else if (document.getElementById('pvr-reviews-grid')) {
+                loaderContext = { mode: 'all', sort: sort.orderby, order: sort.order, category: sort.category, manufacturer: sort.manufacturer, filterMedia: sort.filterMedia };
+            }
+            mediaTriggers.forEach(function(t) {
+                var r = t.closest('.pvr-review-item');
+                if (r && r.dataset.commentId) loaderSeenIds[r.dataset.commentId] = true;
+            });
+        }
+
+        function settlePendingAdvance() {
+            if (loaderPendingIndex === null) return;
+            var target = loaderPendingIndex;
+            loaderPendingIndex = null;
+            if (mediaTriggers.length > target) {
+                currentIndex = target;
+                renderCurrentMedia();
+            } else if (!loaderHasMore) {
+                // True end of list — wrap to the first media as before.
+                currentIndex = 0;
+                renderCurrentMedia();
+            }
+        }
+
+        function fetchReviewBatch(direction) {
+            if (loaderFetching || !loaderContext) return;
+            if (direction === 'backward' && !loaderHasPrev) return;
+            if (direction !== 'backward' && !loaderHasMore) return;
+            loaderFetching = true;
+            direction = direction === 'backward' ? 'backward' : 'forward';
+
+            var fd = new FormData();
+            fd.append('action', 'pvrev_modal_reviews_batch');
+            fd.append('nonce', (window.PVREV && window.PVREV.nonce) || '');
+            fd.append('direction', direction);
+            if (loaderContext.mode === 'product') {
+                fd.append('product_id', loaderContext.productId);
+            } else {
+                fd.append('sort', loaderContext.sort || 'date');
+                fd.append('order', loaderContext.order || 'desc');
+                if (loaderContext.category) fd.append('category', loaderContext.category);
+                if (loaderContext.manufacturer) fd.append('manufacturer', loaderContext.manufacturer);
+            }
+            if (loaderContext.filterMedia) fd.append('filter_media', loaderContext.filterMedia);
+            var ids = Object.keys(loaderSeenIds);
+            if (ids.length) fd.append('loaded_ids', ids.join(','));
+
+            fetch((window.PVREV && window.PVREV.ajax_url) || '', { method: 'POST', body: fd })
+                .then(function(r) { return r.json(); })
+                .then(function(response) {
+                    loaderFetching = false;
+                    if (!response || !response.success || !response.data) {
+                        loaderHasMore = false;
+                        loaderHasPrev = false;
+                        settlePendingAdvance();
+                        return;
+                    }
+                    var data = response.data;
+
+                    if (direction === 'backward') {
+                        loaderHasPrev = !!data.has_more;
+                        var added = 0;
+                        if (data.html) {
+                            var container = getReviewContainer();
+                            var holder = document.createElement('div');
+                            holder.innerHTML = data.html;
+                            var fragment = document.createDocumentFragment();
+                            var freshTriggers = [];
+                            while (holder.firstChild) {
+                                var card = holder.firstChild;
+                                holder.removeChild(card);
+                                if (!card.classList || !card.classList.contains('pvr-review-item')) continue;
+                                var cid = card.dataset.commentId || '';
+                                if (!cid || loaderSeenIds[cid]) continue;
+                                loaderSeenIds[cid] = true;
+                                fragment.appendChild(card);
+                                collectReviewMedia(card).forEach(function(t) {
+                                    freshTriggers.push(t);
+                                });
+                            }
+                            added = freshTriggers.length;
+                            if (added) {
+                                container.insertBefore(fragment, container.firstChild);
+                                mediaTriggers = freshTriggers.concat(mediaTriggers);
+                                currentIndex += added;
+                                updateNavigationState();
+                                if (loaderPendingBackward) {
+                                    // Click-triggered: land on the canonical
+                                    // previous media (last item of the batch).
+                                    loaderPendingBackward = false;
+                                    currentIndex = added - 1;
+                                }
+                                renderCurrentMedia();
+                            }
+                        }
+                        if (!added && !loaderHasPrev) {
+                            // Canonical start reached — wrap to the last media.
+                            currentIndex = mediaTriggers.length - 1;
+                            renderCurrentMedia();
+                        }
+                        return;
+                    }
+
+                    loaderHasMore = !!data.has_more;
+                    if (data.html) {
+                        var fwdContainer = getReviewContainer();
+                        var fwdHolder = document.createElement('div');
+                        fwdHolder.innerHTML = data.html;
+                        while (fwdHolder.firstChild) {
+                            var fwdCard = fwdHolder.firstChild;
+                            fwdHolder.removeChild(fwdCard);
+                            if (!fwdCard.classList || !fwdCard.classList.contains('pvr-review-item')) continue;
+                            var fwdId = fwdCard.dataset.commentId || '';
+                            if (!fwdId || loaderSeenIds[fwdId]) continue;
+                            loaderSeenIds[fwdId] = true;
+                            fwdContainer.appendChild(fwdCard);
+                            collectReviewMedia(fwdCard).forEach(function(t) {
+                                mediaTriggers.push(t);
+                            });
+                        }
+                        updateNavigationState();
+                    }
+                    settlePendingAdvance();
+                })
+                .catch(function() {
+                    loaderFetching = false;
+                    settlePendingAdvance();
+                });
+        }
+
+        // Buffer the next batch when only a few items remain in a direction.
+        function ensureMoreTriggers() {
+            if (!loaderContext || loaderFetching) return;
+            if (loaderHasMore && mediaTriggers.length - currentIndex <= 3) {
+                fetchReviewBatch('forward');
+                return;
+            }
+            if (loaderHasPrev && currentIndex <= 2) {
+                fetchReviewBatch('backward');
+            }
+        }
+
+        // Preload neighbour full-size photos (prev + next) so flipping through
+        // media is seamless. Videos are not prefetched — too heavy to buffer.
+        function preloadNeighborMedia() {
+            var count = mediaTriggers.length;
+            if (count < 2) return;
+            [currentIndex + 1, currentIndex - 1].forEach(function(offset) {
+                var trigger = mediaTriggers[((offset % count) + count) % count];
+                var img = trigger ? trigger.querySelector('.pvr-review-media-image') : null;
+                if (!img) return;
+                var src = img.getAttribute('data-full') || img.src;
+                if (!src || preloadedMediaUrls[src]) return;
+                preloadedMediaUrls[src] = true;
+                var probe = new Image();
+                probe.src = src;
+            });
+        }
 
         function updateNavigationState() {
             var hasMultiple = mediaTriggers.length > 1;
@@ -2527,6 +2950,7 @@
             populateMobileBar(currentReview, commentId);
             populateMobileSlide(currentReview, commentId, currentTrigger);
             updateNavigationState();
+            preloadNeighborMedia();
 
             if (mobileSlide) {
                 mobileSlide.classList.remove('pvr-media-modal__mobile-slide--open');
@@ -2534,18 +2958,33 @@
         }
 
         function navigate(step) {
-            var target;
-            if (!mediaTriggers.length) {
+            var count = mediaTriggers.length;
+            if (!count) {
                 return;
             }
-            target = currentIndex + step;
-            if (target < 0) {
-                target = mediaTriggers.length - 1;
-            } else if (target >= mediaTriggers.length) {
+            var target = currentIndex + step;
+            if (target >= count) {
+                if (loaderContext && loaderHasMore) {
+                    // Approaching the end of loaded reviews — fetch more and
+                    // advance into the fresh items when they arrive.
+                    if (loaderPendingIndex === null) loaderPendingIndex = count;
+                    fetchReviewBatch('forward');
+                    return;
+                }
                 target = 0;
+            } else if (target < 0) {
+                if (loaderContext && loaderHasPrev) {
+                    // At the canonical start — fetch the preceding reviews and
+                    // land on the previous one when they arrive.
+                    loaderPendingBackward = true;
+                    fetchReviewBatch('backward');
+                    return;
+                }
+                target = count - 1;
             }
             currentIndex = target;
             renderCurrentMedia();
+            ensureMoreTriggers();
         }
 
         function switchToMedia(trigger) {
@@ -2564,14 +3003,20 @@
         });
 
         backToGalleryButton.addEventListener('click', function() {
-            var allItems = collectProductMediaItems();
-            if (!allItems.length) {
-                return;
+            var fromAll = _pvrGridFromAllMedia;
+            _pvrGridFromAllMedia = false;
+
+            if (fromAll) {
+                var sort = getCurrentSort();
+                openMediaGridModal({ mode: 'all', sort: sort.orderby, order: sort.order, category: sort.category, manufacturer: sort.manufacturer, filterMedia: sort.filterMedia });
+            } else {
+                var pid = reviewItem ? reviewItem.dataset.productId : '';
+                if (pid) {
+                    openMediaGridModal({ mode: 'product', productId: pid });
+                }
             }
-            openProductMediaGridModal(allItems);
-            if (activeLightbox) {
-                closeLightbox();
-            }
+
+            if (activeLightbox) closeLightbox();
         });
 
         // Swipe navigation: up/down on mobile, left/right on desktop
@@ -2619,7 +3064,19 @@
             }
         });
 
+        initLoaderContext();
         renderCurrentMedia();
+
+        if (loaderContext) {
+            // Warm the next batch so crossing the page boundary stays seamless.
+            var scheduleLoaderWarm = window.requestIdleCallback
+                ? function(cb) { window.requestIdleCallback(cb, { timeout: 4000 }); }
+                : function(cb) { window.setTimeout(cb, 1500); };
+            scheduleLoaderWarm(function() {
+                fetchReviewBatch('forward');
+            });
+        }
+
         overlay._navigate = navigate;
         overlay._switchToMedia = switchToMedia;
         return overlay;

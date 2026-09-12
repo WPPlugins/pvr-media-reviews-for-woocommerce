@@ -2186,6 +2186,10 @@ body.woocommerce_page_pvr-review-edit .media-modal .attachment.selected .attachm
 	gap: 12px;
 }
 
+.pvr-row[hidden] {
+	display: none;
+}
+
 .pvr-row:last-child {
 	border-bottom: none;
 }
@@ -3010,10 +3014,38 @@ body.woocommerce_page_pvr-review-edit .ui-datepicker td.ui-datepicker-today a:no
 
 .pvr-license-renew--expired {
 	color: #d63638;
+	font-weight: 600;
 }
 
 .pvr-license-renew--soon {
 	color: #996800;
+	font-weight: 600;
+}
+
+.pvr-license-renew--expired + .pvr-row-desc a,
+.pvr-license-renew--soon + .pvr-row-desc a {
+	display: inline-block;
+	margin-top: 6px;
+	padding: 6px 14px;
+	border-radius: 6px;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.pvr-license-renew--expired + .pvr-row-desc a {
+	background: #d63638;
+	color: #fff;
+}
+
+.pvr-license-renew--soon + .pvr-row-desc a {
+	background: #996800;
+	color: #fff;
+}
+
+.pvr-license-renew--expired + .pvr-row-desc a:hover,
+.pvr-license-renew--soon + .pvr-row-desc a:hover {
+	text-decoration: none;
+	opacity: 0.9;
 }
 
 /* Admin menu badge for pending reviews */
@@ -3802,7 +3834,8 @@ body.woocommerce_page_pvr-review-edit .ui-datepicker td.ui-datepicker-today a:no
 .pvr-sapi-toggle:focus:not(:focus-visible),
 .pvr-status-badge:focus:not(:focus-visible),
 .pvr-toggle-slider:focus:not(:focus-visible),
-.pvr-media-lightbox__nav:focus:not(:focus-visible) {
+.pvr-media-lightbox__nav:focus:not(:focus-visible),
+#pvr-license-renew-link:focus:not(:focus-visible) {
 	outline: none;
 	box-shadow: none;
 }
