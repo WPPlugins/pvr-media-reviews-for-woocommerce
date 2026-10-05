@@ -65,6 +65,9 @@ class PVREV_Hooks {
         // Заменяем стандартный блок отзывов WooCommerce
         add_filter( 'comments_template', [ __CLASS__, 'override_reviews_template' ], 999 );
 
+        // Warn about outdated theme template overrides (admin only).
+        add_action( 'admin_notices', [ __CLASS__, 'template_override_notice' ] );
+
         // Обработка отправки отзыва
         add_action( 'wp_ajax_pvrev_submit_review',        [ __CLASS__, 'handle_submit_review' ] );
         add_action( 'wp_ajax_nopriv_pvrev_submit_review', [ __CLASS__, 'handle_submit_review' ] );
@@ -905,13 +908,93 @@ class PVREV_Hooks {
     public static function override_reviews_template( $template ) {
         if ( ! is_product() ) return $template;
 
-        $pvr_template = PVREV_PLUGIN_DIR . 'frontend/templates/review-list.php';
+        $pvr_template = PVREV_PLUGIN_DIR . 'frontend/templates/review-list-wrapper.php';
 
         if ( file_exists( $pvr_template ) ) {
             return $pvr_template;
         }
 
         return $template;
+    }
+
+    /**
+     * Render one review card through review-item.php and expose the final
+     * HTML to the pvrev_review_item_html filter.
+     *
+     * @param WP_Comment $review Review comment object.
+     * @return string
+     */
+    public static function render_review_item( $review ) {
+        ob_start();
+        include pvrev_get_template_path( 'review-item.php' );
+        $html = (string) ob_get_clean();
+
+        return (string) apply_filters( 'pvrev_review_item_html', $html, $review );
+    }
+
+    /**
+     * Current versions of theme-overridable templates.
+     *
+     * When a template changes in a release, bump its version here and in the
+     * file's @version header; PVREV_Hooks::template_override_notice() warns
+     * admins when a theme copy is older.
+     *
+     * @return array<string, string>
+     */
+    public static function get_template_versions() {
+        return [
+            'review-item.php'  => '1.1.2',
+            'review-list.php'  => '1.1.2',
+            'review-form.php'  => '1.1.2',
+        ];
+    }
+
+    /**
+     * Admin notice listing outdated theme template overrides.
+     *
+     * @return void
+     */
+    public static function template_override_notice() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only page detection.
+        $page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+        if ( ! preg_match( '/^pvr-/', $page ) ) {
+            return;
+        }
+
+        $theme_dir = get_stylesheet_directory() . '/pvr-media-reviews-for-woocommerce';
+        if ( ! is_dir( $theme_dir ) ) {
+            return;
+        }
+
+        $outdated = [];
+        foreach ( self::get_template_versions() as $name => $current ) {
+            $file = $theme_dir . '/' . $name;
+            if ( ! is_readable( $file ) ) {
+                continue;
+            }
+
+            $contents = (string) file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local template read.
+            if ( preg_match( '/@version\s+([0-9][0-9.]*)/', $contents, $m ) ) {
+                if ( version_compare( $m[1], $current, '<' ) ) {
+                    $outdated[] = $name;
+                }
+            } else {
+                $outdated[] = $name;
+            }
+        }
+
+        if ( empty( $outdated ) ) {
+            return;
+        }
+
+        $message = sprintf(
+            /* translators: 1: list of template file names, 2: theme folder path. */
+            esc_html__( 'Outdated PVR template overrides: %1$s. Update your copies in %2$s to match the new plugin version, or review the changelog before updating.', 'pvr-media-reviews-for-woocommerce' ),
+            esc_html( implode( ', ', $outdated ) ),
+            '<code>' . esc_html( 'your-theme/pvr-media-reviews-for-woocommerce/' ) . '</code>'
+        );
+
+        echo '<div class="notice notice-warning"><p>' . $message . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- All parts escaped above.
     }
 
     public static function handle_submit_review() {
@@ -1055,7 +1138,7 @@ class PVREV_Hooks {
         foreach ( $page_reviews as $review ) {
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
             $GLOBALS['pvr_is_widget'] = false;
-            include PVREV_PLUGIN_DIR . 'frontend/templates/review-item.php';
+            echo self::render_review_item( $review );
         }
         $html = (string) ob_get_clean();
 
@@ -1324,10 +1407,8 @@ class PVREV_Hooks {
             if ( ! $review || 'review' !== $review->comment_type ) {
                 continue;
             }
-            ob_start();
             $GLOBALS['pvr_is_widget'] = false;
-            include PVREV_PLUGIN_DIR . 'frontend/templates/review-item.php';
-            $html .= (string) ob_get_clean();
+            $html .= self::render_review_item( $review );
         }
 
         wp_send_json_success( [
@@ -1393,10 +1474,8 @@ class PVREV_Hooks {
         require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-media.php';
         $media_items = PVREV_Media::get_by_comment( $comment_id );
 
-        ob_start();
         $GLOBALS['pvr_is_widget'] = false;
-        include PVREV_PLUGIN_DIR . 'frontend/templates/review-item.php';
-        $html = (string) ob_get_clean();
+        $html = self::render_review_item( $review );
 
         wp_send_json_success( [ 'html' => $html ] );
     }

@@ -2577,6 +2577,44 @@
 			updateAccentPreview();
 		}
 
+		// Design tab: live preview of the front-end color scheme (Design tab).
+		const designPreview = document.getElementById('pvr-design-preview');
+		if (designPreview && !designPreview.dataset.pvrBound) {
+			designPreview.dataset.pvrBound = '1';
+			const designColorFields = ['pvr_front_accent', 'pvr_front_star', 'pvr_front_card_bg', 'pvr_front_text', 'pvr_front_text_muted', 'pvr_front_border'];
+			const designVarMap = {
+				pvr_front_accent: '--pvr-preview-accent',
+				pvr_front_star: '--pvr-preview-star',
+				pvr_front_card_bg: '--pvr-preview-card-bg',
+				pvr_front_text: '--pvr-preview-text',
+				pvr_front_text_muted: '--pvr-preview-muted',
+				pvr_front_border: '--pvr-preview-border'
+			};
+			const updateDesignPreview = function() {
+				designColorFields.forEach(function(name) {
+					const field = scope.querySelector('[name="' + name + '"]');
+					const custom = scope.querySelector('[name="' + name + '_custom"]');
+					if (!field) return;
+					const inactive = custom && !custom.checked;
+					designPreview.style.setProperty(designVarMap[name], inactive ? field.dataset.default : field.value);
+				});
+				const radiusField = scope.querySelector('[name="pvr_front_radius"]');
+				if (radiusField) {
+					const radius = Math.min(40, Math.max(0, parseInt(radiusField.value, 10) || 0));
+					designPreview.style.setProperty('--pvr-preview-radius', (radius || 12) + 'px');
+				}
+			};
+			designColorFields.forEach(function(name) {
+				const field = scope.querySelector('[name="' + name + '"]');
+				const custom = scope.querySelector('[name="' + name + '_custom"]');
+				if (field) field.addEventListener('input', updateDesignPreview);
+				if (custom) custom.addEventListener('change', updateDesignPreview);
+			});
+			const radiusField = scope.querySelector('[name="pvr_front_radius"]');
+			if (radiusField) radiusField.addEventListener('input', updateDesignPreview);
+			updateDesignPreview();
+		}
+
 		// Coupon Rewards (Pro): send a preview of the reward email
 		// (demo coupon code, no real WC_Coupon is created).
 		const sendCouponTestBtn = scope.querySelector('#pvr-coupon-test-email-btn');

@@ -32,6 +32,8 @@ class PVREV_Settings {
         add_action( 'pvrev_settings_tab_content_security', [ self::class, 'render_tab_security' ] );
         add_action( 'pvrev_settings_tab_content_media', [ self::class, 'render_tab_media' ] );
         add_action( 'pvrev_settings_tab_content_notifications', [ self::class, 'render_tab_notifications' ] );
+        add_action( 'pvrev_settings_tab_content_design', [ self::class, 'render_tab_design' ] );
+        add_action( 'pvrev_save_settings_design', [ self::class, 'handle_design_custom_colors' ] );
 		add_action( 'pvrev_settings_tab_content_import_export', [ self::class, 'render_tab_import_export' ] );
 		add_action( 'pvrev_settings_tab_content_system', [ self::class, 'render_tab_system' ] );
 
@@ -110,6 +112,7 @@ class PVREV_Settings {
                 'media'         => __( 'Media', 'pvr-media-reviews-for-woocommerce' ),
                 'notifications' => __( 'Emails & Notifications', 'pvr-media-reviews-for-woocommerce' ),
                 'import_export' => __( 'Import / Export', 'pvr-media-reviews-for-woocommerce' ),
+                'design'        => __( 'Design', 'pvr-media-reviews-for-woocommerce' ),
 				'system'        => __( 'System Info', 'pvr-media-reviews-for-woocommerce' ),
             ]
         );
@@ -1086,6 +1089,18 @@ class PVREV_Settings {
             'pvr_email_store_phone'             => 'text',
             'pvr_email_store_email'             => 'email',
 
+            'pvr_front_scheme'                  => 'enum_front_scheme',
+            'pvr_front_accent'                  => 'color',
+            'pvr_front_star'                    => 'color',
+            'pvr_front_card_bg'                 => 'color',
+            'pvr_front_card_bg_soft'            => 'color',
+            'pvr_front_surface'                 => 'color',
+            'pvr_front_text'                    => 'color',
+            'pvr_front_text_muted'              => 'color',
+            'pvr_front_border'                  => 'color',
+            'pvr_front_link'                    => 'color',
+            'pvr_front_radius'                  => 'int',
+
             // Programmatic/system option, not shown in UI and not exported:
             'pvr_thumbnails_config_version'     => 'programmatic',
 
@@ -1291,6 +1306,19 @@ class PVREV_Settings {
                 'pvr_email_store_phone',
                 'pvr_email_store_email',
             ],
+            'design' => [
+                'pvr_front_scheme',
+                'pvr_front_accent',
+                'pvr_front_star',
+                'pvr_front_card_bg',
+                'pvr_front_card_bg_soft',
+                'pvr_front_surface',
+                'pvr_front_text',
+                'pvr_front_text_muted',
+                'pvr_front_border',
+                'pvr_front_link',
+                'pvr_front_radius',
+            ],
         ];
 
         if ( ! isset( $tab_map[ $active_tab ] ) ) {
@@ -1352,6 +1380,10 @@ class PVREV_Settings {
                     }
                 );
                 update_option( $option_name, array_values( $items ) );
+                break;
+            case 'enum_front_scheme':
+                $value = sanitize_key( (string) $raw );
+                update_option( $option_name, in_array( $value, [ 'auto', 'light', 'dark' ], true ) ? $value : 'auto' );
                 break;
             case 'enum_access':
                 $value = sanitize_key( (string) $raw );
@@ -2135,6 +2167,132 @@ class PVREV_Settings {
             </div>
         </div>
         <?php
+    }
+
+    /**
+     * Render Design tab (front-end color scheme and CSS variable overrides).
+     *
+     * @return void
+     */
+    public static function render_tab_design() {
+        $scheme       = get_option( 'pvr_front_scheme', 'auto' );
+        $radius       = (int) get_option( 'pvr_front_radius', 12 );
+        $color_fields = [
+            'pvr_front_accent'      => [ __( 'Accent color', 'pvr-media-reviews-for-woocommerce' ), '#2563eb' ],
+            'pvr_front_star'        => [ __( 'Star rating color', 'pvr-media-reviews-for-woocommerce' ), '#f59e0b' ],
+            'pvr_front_card_bg'     => [ __( 'Card background', 'pvr-media-reviews-for-woocommerce' ), '#ffffff' ],
+            'pvr_front_card_bg_soft' => [ __( 'Soft card background', 'pvr-media-reviews-for-woocommerce' ), '#f8fbff' ],
+            'pvr_front_surface'     => [ __( 'Inner surface color', 'pvr-media-reviews-for-woocommerce' ), '#f8fafc' ],
+            'pvr_front_text'        => [ __( 'Text color', 'pvr-media-reviews-for-woocommerce' ), '#111827' ],
+            'pvr_front_text_muted'  => [ __( 'Muted text color', 'pvr-media-reviews-for-woocommerce' ), '#6b7280' ],
+            'pvr_front_border'      => [ __( 'Border color', 'pvr-media-reviews-for-woocommerce' ), '#e5e7eb' ],
+            'pvr_front_link'        => [ __( 'Link color', 'pvr-media-reviews-for-woocommerce' ), '#1e76c5' ],
+        ];
+        ?>
+        <p class="pvr-section-label"><?php esc_html_e( 'Design', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+        <div class="pvr-card">
+            <p class="pvr-card-title"><?php esc_html_e( 'Color Scheme', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+            <p class="pvr-row-desc" style="margin: 0 0 15px; padding: 0;"><?php esc_html_e( 'Controls how the review section adapts to dark themes. Custom colors below are not overridden by the dark palette — set the scheme to Light if you want full manual control.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Follow site theme', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Auto — detects the site theme and switches the palette automatically', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <select name="pvr_front_scheme">
+                    <option value="auto" <?php selected( $scheme, 'auto' ); ?>><?php esc_html_e( 'Auto (detect site theme)', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                    <option value="light" <?php selected( $scheme, 'light' ); ?>><?php esc_html_e( 'Always light', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                    <option value="dark" <?php selected( $scheme, 'dark' ); ?>><?php esc_html_e( 'Always dark', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                </select>
+            </div>
+        </div>
+
+        <div class="pvr-card">
+            <p class="pvr-card-title"><?php esc_html_e( 'Colors', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+            <p class="pvr-row-desc" style="margin: 0 0 15px; padding: 0;"><?php esc_html_e( 'Leave a color unchecked to keep the plugin default. Checked colors are applied to the whole review section (cards, buttons, stars, media modals, widgets).', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+            <?php foreach ( $color_fields as $option => $field ) : ?>
+                <?php
+                $stored = (string) get_option( $option, '' );
+                $value  = '' !== $stored ? $stored : $field[1];
+                $custom = '' !== $stored;
+                ?>
+                <div class="pvr-row pvr-color-row">
+                    <div>
+                        <div class="pvr-row-label"><?php echo esc_html( $field[0] ); ?></div>
+                        <div class="pvr-row-desc"><?php esc_html_e( 'Check to use a custom color', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    </div>
+                    <div class="pvr-color-input">
+                        <label class="pvr-toggle">
+                            <input type="checkbox" name="<?php echo esc_attr( $option . '_custom' ); ?>" value="yes" <?php checked( $custom ); ?>>
+                            <span class="pvr-toggle-slider"></span>
+                        </label>
+                        <input type="color" name="<?php echo esc_attr( $option ); ?>" value="<?php echo esc_attr( $value ); ?>" data-default="<?php echo esc_attr( $field[1] ); ?>">
+                    </div>
+                </div>
+            <?php endforeach; ?>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Corner radius', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'In pixels. Set to 12 to keep the plugin default.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <input type="number" name="pvr_front_radius" min="0" max="40" value="<?php echo esc_attr( $radius ); ?>" class="pvr-input-single">
+            </div>
+        </div>
+
+        <div class="pvr-card">
+            <p class="pvr-card-title"><?php esc_html_e( 'Live Preview', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+            <div class="pvr-design-preview" id="pvr-design-preview">
+                <div class="pvr-design-preview__card">
+                    <div class="pvr-design-preview__stars" aria-hidden="true">★★★★★</div>
+                    <div class="pvr-design-preview__title">Alex M. <span class="pvr-design-preview__badge"><?php esc_html_e( 'Verified buyer', 'pvr-media-reviews-for-woocommerce' ); ?></span></div>
+                    <div class="pvr-design-preview__text"><?php esc_html_e( 'Great quality and fast delivery — the photo review feature convinced me to order.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-design-preview__actions">
+                        <span class="pvr-design-preview__btn"><?php esc_html_e( 'Write a review', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+                        <span class="pvr-design-preview__thumbs">
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M2 21h4V9H2v12zM23 10c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/></svg>
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <p class="pvr-row-desc" style="margin: 10px 0 0; padding: 0;"><?php esc_html_e( 'The preview updates as you change colors and the radius. Save to apply on the site.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+        </div>
+        <?php
+    }
+
+    /**
+     * Clear color options whose "custom" toggle is unchecked on the Design tab.
+     *
+     * Runs after the generic per-tab save loop: unchecked checkboxes are not
+     * present in POST, so their paired color option resets to '' (= default).
+     *
+     * @return void
+     */
+    public static function handle_design_custom_colors() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified via check_admin_referer in process_save().
+        $post_options = $_POST;
+
+        $color_options = [
+            'pvr_front_accent',
+            'pvr_front_star',
+            'pvr_front_card_bg',
+            'pvr_front_card_bg_soft',
+            'pvr_front_surface',
+            'pvr_front_text',
+            'pvr_front_text_muted',
+            'pvr_front_border',
+            'pvr_front_link',
+        ];
+
+        foreach ( $color_options as $option ) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified via check_admin_referer in process_save().
+            if ( ! isset( $post_options[ $option . '_custom' ] ) ) {
+                update_option( $option, '' );
+            }
+        }
     }
 
     /**

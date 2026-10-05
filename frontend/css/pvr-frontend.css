@@ -6,9 +6,9 @@
   --pvr-card-bg-soft: #f8fbff;
   --pvr-text-color: #111827;
   --pvr-radius: 12px;
-  --pvr-card-shadow: none;
   --pvr-border-color: #e5e7eb;
   --pvr-muted-color: #6b7280;
+  --pvr-error-color: #dc2626;
   --pvr-success-bg: #ecfdf5;
   --pvr-success-text: #047857;
   --pvr-surface-color: #f8fafc;
@@ -20,9 +20,9 @@
   --pvr-shadow-sm: 1px 1px 2px rgba(0, 0, 0, 0.12);
   --pvr-shadow-md: 1px 1px 4px rgba(0, 0, 0, 0.25);
   --pvr-shadow-lg: 0 0 10px rgba(0, 0, 0, 0.15);
-  --pvr-radius-sm: 6px;
-  --pvr-radius-md: 12px;
-  --pvr-radius-lg: 20px;
+  --pvr-radius-sm: calc(var(--pvr-radius) * 0.5);
+  --pvr-radius-md: var(--pvr-radius);
+  --pvr-radius-lg: calc(var(--pvr-radius) * 1.6667);
   --pvr-radius-full: 50%;
   --pvr-transition: 0.2s ease;
   --pvr-transition-slow: 0.3s ease;
@@ -772,7 +772,7 @@
   width: 14px;
   height: 14px;
   vertical-align: middle;
-  fill: #f59e0b;
+  fill: var(--pvr-star-color);
 }
 
 .pvr-breakdown__count {
@@ -1074,7 +1074,7 @@
   align-items: center;
   justify-content: center;
   background: rgba(255, 255, 255, 0.57);
-  color: #0f172a;
+  color: var(--pvr-text-color);
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
@@ -1274,7 +1274,7 @@
 }
 
 .pvr-review__field--cons .pvr-review__field-label {
-    color: #dc2626;
+    color: var(--pvr-error-color);
 }
 
 .pvr-review__field-value {
@@ -1375,7 +1375,7 @@
 
 .pvr-helpful__balance--negative {
   background: #fef2f2;
-  color: #dc2626;
+  color: var(--pvr-error-color);
 }
 
 .pvr-vote-btn:disabled {
@@ -1754,7 +1754,7 @@
 
 .pvr-avatar-crop-modal__btn--secondary {
   background: #fff;
-  color: #1f2937;
+  color: var(--pvr-text-color);
 }
 
 .pvr-avatar-crop-modal__btn--primary {
@@ -1817,11 +1817,11 @@
 }
 
 .pvr-form__message--error {
-  color: #dc2626;
+  color: var(--pvr-error-color);
 }
 
 .pvr-required {
-  color: #dc2626;
+  color: var(--pvr-error-color);
   margin-left: 2px;
 }
 
@@ -2023,7 +2023,7 @@
   position: relative;
   border: 2px dashed rgba(37, 99, 235, 0.22);
   border-radius: 22px;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  background: linear-gradient(180deg, var(--pvr-card-bg) 0%, var(--pvr-card-bg-soft) 100%);
   padding: 16px 14px;
   text-align: center;
   transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
@@ -2921,7 +2921,7 @@ body.pvr-modal-open {
 
 .pvr-media-modal__extra-fields,
 .pvr-media-modal__content .pvr-review__extra-fields {
-  background: #f8fafc;
+  background: var(--pvr-surface-color);
   padding: 12px;
   border-radius: 8px;
   display: flex;
@@ -3313,7 +3313,7 @@ body.pvr-modal-open {
   }
 
   .pvr-media-modal__mobile-bar-rating .pvr-star--full {
-    color: #f59e0b;
+    color: var(--pvr-star-color);
   }
 
   .pvr-media-modal__mobile-bar-rating .pvr-star--empty {
@@ -3402,7 +3402,7 @@ body.pvr-modal-open {
     padding: 0;
     border: none;
     border-radius: 50%;
-    color: #6b7280;
+    color: var(--pvr-muted-color);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -3780,7 +3780,7 @@ body.pvr-modal-open {
 }
 .pvr-my-review-card__pending {
     font-size: 12px;
-    color: #dc2626;
+    color: var(--pvr-error-color);
     margin-left: 8px;
     font-weight: 600;
 }
@@ -3808,7 +3808,7 @@ body.pvr-modal-open {
     color: #059669;
 }
 .pvr-my-review-card__cons {
-    color: #dc2626;
+    color: var(--pvr-error-color);
 }
 .pvr-my-review-card__media {
     display: flex;
@@ -4071,7 +4071,7 @@ body.pvr-modal-open {
     height: 42px;
     border-radius: 50%;
     background: #fef2f2;
-    color: #dc2626;
+    color: var(--pvr-error-color);
     border: 1px solid #fecaca;
 }
 
@@ -4081,7 +4081,7 @@ body.pvr-modal-open {
 }
 
 .pvr-compress-btn--cancel:focus-visible {
-    outline: 2px solid #dc2626;
+    outline: 2px solid var(--pvr-error-color);
     outline-offset: 2px;
 }
 
@@ -4218,4 +4218,47 @@ body.pvr-modal-open {
 	background: #0d6efd;
 	border-color: #0d6efd;
 	color: #fff;
+}
+
+/* Color scheme: dark palette overrides. The variables live on <body> so they
+   override both the :root defaults above and custom user values from the
+   Design tab (which are printed on :root). The dark palette applies ONLY when
+   <body> carries the pvr-scheme-dark class — either pinned from the Design
+   tab ("Always dark") or added by JS site-theme detection in auto mode
+   (samples the effective page background; a light site stays light even when
+   the visitor's OS is dark). body.pvr-scheme-light pins the light palette.
+   There is deliberately no @media (prefers-color-scheme) fallback: CSS cannot
+   know the site's own theme, and following the OS blindly paints dark cards
+   on light pages. Custom accent/star/link colors are NOT overridden here, so
+   a brand accent chosen in the Design tab stays visible in dark mode. */
+
+body.pvr-scheme-dark {
+  --pvr-card-bg: #1e293b;
+  --pvr-card-bg-soft: #223049;
+  --pvr-text-color: #e5e7eb;
+  --pvr-muted-color: #94a3b8;
+  --pvr-border-color: #334155;
+  --pvr-surface-color: #263549;
+  --pvr-success-bg: rgba(52, 211, 153, 0.12);
+  --pvr-success-text: #34d399;
+  --pvr-text-link: #7ab8ff;
+  --pvr-gradient-soft: linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(14, 165, 233, 0.14));
+  --pvr-criteria-bg: #273549;
+  --pvr-criteria-star-inactive: #475569;
+}
+
+/* Dark-palette spot fixes for elements that do not read the shared variables
+   (self-contained components with fixed light backgrounds). */
+
+body.pvr-scheme-dark .pvr-breakdown__count,
+body.pvr-scheme-dark .pvr-pagination a,
+body.pvr-scheme-dark .pvr-pagination span,
+body.pvr-scheme-dark .pvr-avatar-crop-modal__btn--secondary {
+  background: #263549;
+  color: #e5e7eb;
+}
+
+body.pvr-scheme-dark .pvr-pagination a:hover {
+  background: #2e3f57;
+  border-color: #475569;
 }

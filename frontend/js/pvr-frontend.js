@@ -3688,6 +3688,59 @@
         });
     }
 
+    // Auto color-scheme: detect the site's own theme from the effective
+    // background color and pin the palette class on <body>. A light site
+    // stays light even when the visitor's OS is dark; a dark site gets the
+    // dark palette. Pinned options ("Always light/dark") add their class in
+    // PHP and are respected here without re-detection.
+    function parseBackgroundColor(value) {
+        var m = (value || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+        if (!m) {
+            return null;
+        }
+        return {
+            r: parseInt(m[1], 10),
+            g: parseInt(m[2], 10),
+            b: parseInt(m[3], 10),
+            a: m[4] === undefined ? 1 : parseFloat(m[4])
+        };
+    }
+
+    function relativeLuminance(color) {
+        var ch = [color.r, color.g, color.b].map(function (c) {
+            c /= 255;
+            return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    }
+
+    function findEffectiveBackground(startNode) {
+        var node = startNode;
+        while (node && node !== document.documentElement) {
+            var bg = parseBackgroundColor(getComputedStyle(node).backgroundColor);
+            if (bg && bg.a >= 0.85) {
+                return bg;
+            }
+            node = node.parentElement;
+        }
+        var root = parseBackgroundColor(getComputedStyle(document.documentElement).backgroundColor);
+        return root && root.a >= 0.85 ? root : null;
+    }
+
+    function detectSiteScheme() {
+        var body = document.body;
+        if (!body || body.classList.contains('pvr-scheme-light') || body.classList.contains('pvr-scheme-dark')) {
+            return;
+        }
+        // Start above the plugin container: its own card background must not
+        // be mistaken for the site theme.
+        var anchor = document.querySelector('#pvr-reviews, .pvr-all-reviews, .pvr-widget-reviews');
+        var bg = findEffectiveBackground(anchor ? anchor.parentElement : body);
+        if (bg && relativeLuminance(bg) < 0.35) {
+            body.classList.add('pvr-scheme-dark');
+        }
+    }
+
     function initReviewLinks() {
         var urlParams = new URLSearchParams(window.location.search);
         if (urlParams.has('pvr_open_review')) {
@@ -3709,6 +3762,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', function() {
+        detectSiteScheme();
         if (window.PVREV && window.PVREV.thumb_width) {
             document.documentElement.style.setProperty('--pvr-thumb-w', window.PVREV.thumb_width + 'px');
         }

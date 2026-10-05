@@ -1,4 +1,13 @@
 <?php
+/**
+ * Reviews list section (summary + list + form modal + media modals).
+ *
+ * Theme override: copy to {child theme}/pvr-media-reviews-for-woocommerce/review-list.php.
+ * Rendered inside review-list-wrapper.php, which applies the
+ * pvrev_review_list_html filter to the final markup.
+ *
+ * @version 1.1.2
+ */
 defined( 'ABSPATH' ) || exit;
 
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable for WooCommerce product context.
@@ -161,7 +170,14 @@ $review_count = $rating_count;
                 </button>
                 <div class="pvr-review-form-modal__dialog" role="dialog" aria-modal="true" aria-label="<?php esc_attr_e( 'Write a review', 'pvr-media-reviews-for-woocommerce' ); ?>">
                     <div class="pvr-form-section">
-                        <?php include PVREV_PLUGIN_DIR . 'frontend/templates/review-form.php'; ?>
+                        <?php
+                    ob_start();
+                    include pvrev_get_template_path( 'review-form.php' );
+                    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+                    $form_html = (string) ob_get_clean();
+                    // Filterable review form markup; escaping is the overriding party's responsibility.
+                    echo apply_filters( 'pvrev_review_form_html', $form_html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+                    ?>
                     </div>
                 </div>
             </div>
@@ -288,7 +304,7 @@ $review_count = $rating_count;
         <?php else : ?>
             <?php // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable. ?>
             <?php foreach ( $reviews as $review ) :
-                include PVREV_PLUGIN_DIR . 'frontend/templates/review-item.php';
+                echo PVREV_Hooks::render_review_item( $review ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Filterable markup, escaping is the overriding party's responsibility.
             endforeach; ?>
         <?php endif; ?>
     </div>

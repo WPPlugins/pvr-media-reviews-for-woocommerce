@@ -67,6 +67,7 @@ class PVREV_Plugin {
 		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-notifications.php';
 		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-schema.php';
 		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-hooks.php';
+		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-frontend-styles.php';
 		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-upload-limits.php';
 		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-email-template.php';
 	}
@@ -74,6 +75,7 @@ class PVREV_Plugin {
 	private static function init_hooks() {
 		PVREV_Hooks::init();
 		PVREV_Media::init();
+		PVREV_Frontend_Styles::init();
 
 		$schema = new PVREV_Schema();
 		$schema->init();

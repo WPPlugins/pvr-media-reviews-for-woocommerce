@@ -376,9 +376,20 @@ class PVREV_Installer {
 			'pvr_user_limit_reviews_day'     => 20,
 			'pvr_ip_limit_media_count_day'   => 12,
 			'pvr_ip_limit_media_weight_day'  => 1500,
-			'pvr_max_video_thumbnail_size_mb' => 5,
-			'pvr_default_admin_name'          => 'Manager',
-		];
+ 			'pvr_max_video_thumbnail_size_mb' => 5,
+ 			'pvr_default_admin_name'          => 'Manager',
+ 			'pvr_front_scheme'               => 'auto',
+ 			'pvr_front_accent'               => '',
+ 			'pvr_front_star'                 => '',
+ 			'pvr_front_card_bg'              => '',
+ 			'pvr_front_card_bg_soft'         => '',
+ 			'pvr_front_surface'              => '',
+ 			'pvr_front_text'                 => '',
+ 			'pvr_front_text_muted'           => '',
+ 			'pvr_front_border'               => '',
+ 			'pvr_front_link'                 => '',
+ 			'pvr_front_radius'               => 12,
+ 		];
 
 		if ( $include_pro ) {
 			return apply_filters( 'pvrev_installer_defaults', $defaults );

@@ -1,4 +1,13 @@
 <?php
+/**
+ * Review form (inside the form modal).
+ *
+ * Theme override: copy to {child theme}/pvr-media-reviews-for-woocommerce/review-form.php.
+ * Keep input names and the upload/progress markup intact (see CUSTOMIZATION.md) —
+ * the upload JS (pvr-media-upload.js) depends on them.
+ *
+ * @version 1.1.2
+ */
 defined( 'ABSPATH' ) || exit;
 
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.

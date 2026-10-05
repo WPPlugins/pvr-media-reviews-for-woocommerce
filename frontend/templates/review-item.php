@@ -1,4 +1,13 @@
 <?php
+/**
+ * Single review card.
+ *
+ * Theme override: copy to {child theme}/pvr-media-reviews-for-woocommerce/review-item.php.
+ * Keep functional markup intact (see CUSTOMIZATION.md): .pvr-vote-btn,
+ * data-* attributes, .pvr-helpful — the front-end JS depends on them.
+ *
+ * @version 1.1.2
+ */
 defined( 'ABSPATH' ) || exit;
 
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.

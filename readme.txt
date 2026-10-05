@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.1.2
+Stable tag: 1.1.3
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -129,6 +129,14 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.1.3 =
+* New Design tab — full color scheme customization for the review section: Light / Dark / Auto scheme, custom accent, star, card, surface, text, muted text, border and link colors (applied site-wide as CSS variables) and corner radius; no CSS knowledge required
+* Color scheme Auto mode now detects the site theme itself instead of the visitor's operating system — dark review cards no longer appear on light sites when the visitor uses OS dark mode; genuinely dark sites still get the dark palette automatically
+* Template overrides: review-item.php, review-list.php and review-form.php can now be copied into the theme's "pvr-media-reviews-for-woocommerce/" folder and customized (child theme → parent theme → pvrev_template_path filter → plugin); an admin notice warns when a copied template becomes outdated after a plugin update
+* New developer filters: pvrev_review_item_html (single review card HTML, everywhere it renders), pvrev_review_list_html (the whole rendered reviews section), pvrev_frontend_css_vars (programmatic CSS variable overrides) — completing the front-end branding toolkit alongside the existing hooks
+* Admin: the Design tab moved next to System Info at the end of the settings tabs
+* Translations updated (EN, RU, ES)
 
 = 1.1.2 =
 * All-media grid: fixed "Show all media" on the reviews hub opening without filters; new photo/video filter, media is now grouped by review in page order, skeleton loading placeholders replace the "Show more" button with seamless infinite scrolling, and thumbnails load lazily

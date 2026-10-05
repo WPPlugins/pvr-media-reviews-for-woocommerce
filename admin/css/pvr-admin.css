@@ -4356,3 +4356,104 @@ select.pvr-landing-toolbar__status:focus:not(:focus-visible),
 	color: #646970;
 	flex-wrap: wrap;
 }
+
+/* Design tab: color rows + live preview */
+
+.pvr-color-input {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-shrink: 0;
+}
+
+.pvr-color-input input[type="color"] {
+	appearance: none;
+	-webkit-appearance: none;
+	width: 44px;
+	height: 34px;
+	padding: 2px;
+	border: 1px solid #c3c4c7;
+	border-radius: 6px;
+	background: #fff;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.pvr-color-input input[type="color"]::-webkit-color-swatch-wrapper {
+	padding: 0;
+}
+
+.pvr-color-input input[type="color"]::-webkit-color-swatch {
+	border: none;
+	border-radius: 3px;
+}
+
+.pvr-design-preview {
+	border: 1px solid #e2e8f0;
+	border-radius: 12px;
+	padding: 18px;
+	background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+}
+
+.pvr-design-preview__card {
+	background: var(--pvr-preview-card-bg, #fff);
+	border: 1px solid var(--pvr-preview-border, #e5e7eb);
+	border-radius: var(--pvr-preview-radius, 12px);
+	padding: 16px;
+	max-width: 420px;
+	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.pvr-design-preview__stars {
+	color: var(--pvr-preview-star, #f59e0b);
+	font-size: 17px;
+	letter-spacing: 2px;
+	margin-bottom: 8px;
+}
+
+.pvr-design-preview__title {
+	color: var(--pvr-preview-text, #111827);
+	font-weight: 600;
+	font-size: 14px;
+	margin-bottom: 6px;
+}
+
+.pvr-design-preview__badge {
+	display: inline-block;
+	font-size: 11px;
+	font-weight: 500;
+	color: var(--pvr-preview-accent, #2563eb);
+	background: rgba(37, 99, 235, 0.08);
+	border-radius: 4px;
+	padding: 2px 7px;
+	margin-left: 6px;
+	vertical-align: middle;
+}
+
+.pvr-design-preview__text {
+	color: var(--pvr-preview-muted, #6b7280);
+	font-size: 13px;
+	line-height: 1.55;
+	margin-bottom: 12px;
+}
+
+.pvr-design-preview__actions {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.pvr-design-preview__btn {
+	background: var(--pvr-preview-accent, #2563eb);
+	color: #fff;
+	font-size: 12px;
+	font-weight: 600;
+	padding: 7px 14px;
+	border-radius: calc(var(--pvr-preview-radius, 12px) * 0.5);
+}
+
+.pvr-design-preview__thumbs {
+	color: var(--pvr-preview-muted, #6b7280);
+	display: inline-flex;
+	gap: 10px;
+}

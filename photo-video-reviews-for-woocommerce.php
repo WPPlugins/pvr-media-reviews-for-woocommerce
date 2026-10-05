@@ -3,7 +3,7 @@
  * Plugin Name: Photo & Video Reviews for WooCommerce — PVR Media Reviews
  * Plugin URI: https://wordpress.org/plugins/pvr-media-reviews-for-woocommerce/
  * Description: Photo and video reviews for WooCommerce with client-side compression.
- * Version: 1.1.2
+ * Version: 1.1.3
  * Author: Lebedgor
  * Author URI: https://demo.pv-reviews.site/
  * License: GPLv2 or later
@@ -17,7 +17,7 @@
  */
 defined( 'ABSPATH' ) || exit;
 
-define( 'PVREV_VERSION', '1.1.2' );
+define( 'PVREV_VERSION', '1.1.3' );
 define( 'PVREV_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PVREV_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'PVREV_PLUGIN_FILE', __FILE__ );
@@ -48,6 +48,43 @@ function pvrev_ids_list( string $raw ): array {
 	// Fall back to comma-separated.
 	$parts = explode( ',', $raw );
 	return array_map( 'absint', array_filter( array_map( 'trim', $parts ), 'is_numeric' ) );
+}
+
+/**
+ * Resolve a front-end template path with theme override support.
+ *
+ * Lookup order:
+ *  1. Child theme:  {stylesheet directory}/pvr-media-reviews-for-woocommerce/{name}
+ *  2. Parent theme: {template directory}/pvr-media-reviews-for-woocommerce/{name}
+ *  3. The `pvrev_template_path` filter (may return a custom absolute path).
+ *  4. The plugin's own template (fallback, always present).
+ *
+ * Only basenames are supported: the argument is reduced with basename(),
+ * so path traversal is not possible and callers never pass untrusted paths.
+ *
+ * @param string $name Template file name, e.g. 'review-item.php'.
+ * @return string Absolute file path.
+ */
+function pvrev_get_template_path( string $name ): string {
+	$name     = basename( $name );
+	$fallback = PVREV_PLUGIN_DIR . 'frontend/templates/' . $name;
+
+	foreach ( [ get_stylesheet_directory(), get_template_directory() ] as $dir ) {
+		if ( ! is_string( $dir ) || '' === $dir ) {
+			continue;
+		}
+		$candidate = rtrim( $dir, '/' ) . '/pvr-media-reviews-for-woocommerce/' . $name;
+		if ( is_readable( $candidate ) ) {
+			return $candidate;
+		}
+	}
+
+	$custom = apply_filters( 'pvrev_template_path', '', $name );
+	if ( is_string( $custom ) && '' !== $custom && is_readable( $custom ) ) {
+		return $custom;
+	}
+
+	return $fallback;
 }
 
 add_action(
