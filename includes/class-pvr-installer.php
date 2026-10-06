@@ -2,6 +2,24 @@
 defined( 'ABSPATH' ) || exit;
 
 class PVREV_Installer {
+
+	/**
+	 * PVR custom tables (without prefix). Single source of truth for
+	 * activation, schema guard and wpdb registration.
+	 */
+	const TABLES = [
+		'pvr_review_meta',
+		'pvr_media',
+		'pvr_votes',
+		'pvr_replies',
+		'pvr_email_queue',
+		'pvr_criteria',
+		'pvr_criteria_meta',
+		'pvr_criteria_category',
+		'pvr_criteria_ratings',
+		'pvr_reviews_page_seo',
+	];
+
 	public static function install() {
 		self::sync_database_structure();
 		self::set_default_options();
@@ -36,6 +54,120 @@ class PVREV_Installer {
 		if ( ! get_option( 'pvr_media_paths_relative_migrated' ) ) {
 			self::migrate_media_paths_to_relative();
 		}
+	}
+
+	/**
+	 * Runtime schema guard: create missing PVR tables automatically.
+	 *
+	 * Tables are normally created at plugin activation; sites deployed by
+	 * copying files/DB (or restored from a partial backup) can end up
+	 * without them, which breaks submissions with "Failed to save review".
+	 * This check runs at init, probes the schema once per 12h (cached), and
+	 * runs the non-destructive sync whenever a core table is missing.
+	 *
+	 * @return void
+	 */
+	public static function maybe_sync_schema() {
+		global $wpdb;
+
+		static $done = false;
+		if ( $done ) {
+			return;
+		}
+		$done = true;
+
+		// Cached probe: skip the schema check for 12h after a healthy pass.
+		// The value stores the plugin version, so a plugin update (which may
+		// introduce new tables) forces an immediate re-check.
+		if ( get_transient( 'pvr_schema_ok' ) === PVREV_VERSION ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SHOW TABLES probe with a static LIKE pattern.
+		$existing = $wpdb->get_col( "SHOW TABLES LIKE '%pvr_%'" );
+
+		$missing = [];
+		foreach ( self::TABLES as $table ) {
+			$full = $wpdb->prefix . $table;
+			if ( ! in_array( $full, (array) $existing, true ) ) {
+				$missing[] = $full;
+			}
+		}
+
+		if ( empty( $missing ) ) {
+			set_transient( 'pvr_schema_ok', PVREV_VERSION, 12 * HOUR_IN_SECONDS );
+			return;
+		}
+
+		self::sync_database_structure();
+
+		// Verify the repair worked before declaring the schema healthy.
+		$still_missing = 0;
+		foreach ( $missing as $full ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SHOW TABLES probe for the repaired table.
+			$exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $full ) );
+			if ( $exists !== $full ) {
+				$still_missing++;
+			}
+		}
+
+		if ( 0 === $still_missing ) {
+			set_transient( 'pvr_schema_ok', PVREV_VERSION, 12 * HOUR_IN_SECONDS );
+			set_transient( 'pvr_schema_auto_repaired', implode( ', ', $missing ), HOUR_IN_SECONDS );
+			add_action( 'admin_notices', [ self::class, 'render_schema_repaired_notice' ] );
+		} else {
+			// Could not create the tables (e.g. no CREATE privilege): notify
+			// admins instead of failing silently.
+			set_transient( 'pvr_schema_broken', implode( ', ', $missing ), 12 * HOUR_IN_SECONDS );
+			add_action( 'admin_notices', [ self::class, 'render_schema_broken_notice' ] );
+		}
+	}
+
+	/**
+	 * Admin notice: missing PVR tables were created automatically.
+	 *
+	 * @return void
+	 */
+	public static function render_schema_repaired_notice() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only transient display.
+		$tables = get_transient( 'pvr_schema_auto_repaired' );
+		if ( ! $tables ) {
+			return;
+		}
+		delete_transient( 'pvr_schema_auto_repaired' );
+		?>
+		<div class="notice notice-success is-dismissible">
+			<p>
+				<?php
+				/* translators: %s is the comma-separated list of table names */
+				echo esc_html( sprintf( __( 'PVR Media Reviews: missing database tables were created automatically: %s. Review submissions are working again.', 'pvr-media-reviews-for-woocommerce' ), $tables ) );
+				?>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Admin notice: PVR tables could not be created (usually DB privileges).
+	 *
+	 * @return void
+	 */
+	public static function render_schema_broken_notice() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only transient display.
+		$tables = get_transient( 'pvr_schema_broken' );
+		if ( ! $tables ) {
+			return;
+		}
+		?>
+		<div class="notice notice-error">
+			<p>
+				<?php
+				/* translators: 1: comma-separated table names, 2: URL to the Import/Export settings tab */
+				echo wp_kses_post( sprintf( __( 'PVR Media Reviews: required database tables could not be created (%1$s). The database user needs CREATE privileges, or run "Sync database structure" in the <a href="%2$s">Import / Export</a> settings tab.', 'pvr-media-reviews-for-woocommerce' ), $tables, esc_url( admin_url( 'admin.php?page=pvr-settings&tab=import_export' ) ) ) );
+				?>
+			</p>
+		</div>
+		<?php
 	}
 
 	/**

@@ -38,6 +38,12 @@ class PVREV_Plugin {
 
 	public static function init() {
 		self::register_tables();
+
+		// Runtime schema guard: create missing PVR tables automatically
+		// (sites deployed by file/DB copy can miss the activation step).
+		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-installer.php';
+		PVREV_Installer::maybe_sync_schema();
+
 		self::load_includes();
 		PVREV_I18n::init();
 		self::init_hooks();

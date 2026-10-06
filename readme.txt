@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.1.4
+Stable tag: 1.1.5
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -129,6 +129,9 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.1.5 =
+* Fix: runtime database schema guard — if PVR's custom tables are missing (e.g. the site was deployed by copying files/DB without running plugin activation, or the database user lacks CREATE privileges), the plugin now detects this automatically, creates the missing tables non-destructively, restores review submissions, and shows an admin notice describing what was repaired or what blocked the repair. Previously this situation caused "Failed to save review" errors on submission while the WooCommerce review itself was still created
 
 = 1.1.4 =
 * New: Review Form widget — the complete PVR review form (rating, title, text, pros/cons, photo/video upload, moderation flow) can now be rendered on any page or post with the [pvr_review_form] shortcode and assigned to a specific WooCommerce product. Perfect for a standalone "Share Your Experience" page during early-stage launches
