@@ -389,6 +389,13 @@ class PVREV_Installer {
  			'pvr_front_border'               => '',
  			'pvr_front_link'                 => '',
  			'pvr_front_radius'               => 12,
+ 			'pvr_form_default_product'       => 0,
+ 			'pvr_form_default_picker'        => 'no',
+ 			'pvr_form_picker_label'          => '',
+ 			'pvr_form_picker_limit'          => 100,
+ 			'pvr_form_picker_category'       => 0,
+ 			'pvr_form_picker_sort'           => 'title',
+ 			'pvr_form_picker_counts'         => 'no',
  		];
 
 		if ( $include_pro ) {

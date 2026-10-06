@@ -3741,6 +3741,237 @@
         }
     }
 
+    // [pvr_review_form picker="yes"]: name autocomplete with product
+    // thumbnails; picking a product re-renders the whole form (criteria sets
+    // are product-dependent) and re-runs the form-scoped initializers. The
+    // submit listener is delegated on document, so it survives the swap.
+    function initStandaloneFormPicker() {
+        var input = document.getElementById('pvr-review-form-picker');
+        var form = document.getElementById('pvr-review-form');
+        if (!input || !form || input.dataset.pvrBound) {
+            return;
+        }
+        input.dataset.pvrBound = '1';
+
+        var wrap = input.closest('.pvr-form-picker__wrap');
+        var dropdown = wrap ? wrap.querySelector('.pvr-form-picker__dropdown') : null;
+        if (!dropdown) {
+            return;
+        }
+
+        var debounceTimer = null;
+        var items = [];
+        var activeIndex = -1;
+
+        function closeDropdown() {
+            dropdown.hidden = true;
+            dropdown.innerHTML = '';
+            items = [];
+            activeIndex = -1;
+        }
+
+        function renderItems(list) {
+            dropdown.innerHTML = '';
+            items = list;
+            activeIndex = -1;
+
+            if (!list.length) {
+                var empty = document.createElement('div');
+                empty.className = 'pvr-form-picker__empty';
+                empty.textContent = getText('picker_no_results', 'No products found');
+                dropdown.appendChild(empty);
+                dropdown.hidden = false;
+                return;
+            }
+
+            list.forEach(function(item) {
+                var row = document.createElement('div');
+                row.className = 'pvr-form-picker__item';
+                row.dataset.id = String(item.id);
+
+                var thumb = document.createElement('span');
+                thumb.className = 'pvr-form-picker__thumb';
+                if (item.thumb) {
+                    var img = document.createElement('img');
+                    img.src = item.thumb;
+                    img.alt = '';
+                    img.loading = 'lazy';
+                    img.decoding = 'async';
+                    thumb.appendChild(img);
+                }
+                row.appendChild(thumb);
+
+                var name = document.createElement('span');
+                name.className = 'pvr-form-picker__name';
+                name.textContent = item.title;
+                row.appendChild(name);
+
+                if (item.count !== null && item.count !== undefined) {
+                    var count = document.createElement('span');
+                    count.className = 'pvr-form-picker__count';
+                    count.textContent = String(item.count);
+                    row.appendChild(count);
+                }
+
+                row.addEventListener('mousedown', function(e) {
+                    e.preventDefault();
+                    select(item);
+                });
+
+                dropdown.appendChild(row);
+            });
+
+            dropdown.hidden = false;
+        }
+
+        function markActive() {
+            var rows = dropdown.querySelectorAll('.pvr-form-picker__item');
+            rows.forEach(function(row, i) {
+                row.classList.toggle('is-active', i === activeIndex);
+            });
+        }
+
+        function select(item) {
+            closeDropdown();
+            input.value = item.title;
+            updateProductRow(item);
+            loadStandaloneForm(item.id);
+        }
+
+        function updateProductRow(item) {
+            var row = document.querySelector('.pvr-form-standalone .pvr-form__product');
+            if (!row) {
+                return;
+            }
+            var name = row.querySelector('.pvr-form__product-name');
+            var thumb = row.querySelector('.pvr-form__product-thumb');
+            if (name && item.title) {
+                name.textContent = item.title;
+            }
+            if (thumb) {
+                var img = thumb.querySelector('img');
+                if (item.thumb) {
+                    if (!img) {
+                        img = document.createElement('img');
+                        img.alt = item.title || '';
+                        img.loading = 'lazy';
+                        img.decoding = 'async';
+                        thumb.appendChild(img);
+                    }
+                    img.src = item.thumb;
+                } else if (img) {
+                    img.remove();
+                }
+            }
+        }
+
+        function search() {
+            var query = input.value.trim();
+            if (query.length < 2) {
+                closeDropdown();
+                return;
+            }
+
+            var formData = new FormData();
+            formData.append('action', 'pvrev_search_picker_products');
+            formData.append('nonce', (window.PVREV && PVREV.nonce) || '');
+            formData.append('query', query);
+            formData.append('limit', '100');
+            if (input.dataset.categoryId) formData.append('category_id', input.dataset.categoryId);
+            if (input.dataset.ids) formData.append('ids', input.dataset.ids);
+            if (input.dataset.exclude) formData.append('exclude', input.dataset.exclude);
+            formData.append('counts', input.dataset.counts || '0');
+
+            fetch((window.PVREV && PVREV.ajax_url) || '', {
+                method: 'POST',
+                body: formData,
+                credentials: 'same-origin'
+            })
+            .then(function(response) { return response.json(); })
+            .then(function(result) {
+                renderItems(result && result.success && Array.isArray(result.data) ? result.data : []);
+            })
+            .catch(function() {
+                closeDropdown();
+            });
+        }
+
+        input.addEventListener('input', function() {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(search, 300);
+        });
+
+        input.addEventListener('focus', function() {
+            if (input.value.trim().length >= 2) search();
+        });
+
+        input.addEventListener('keydown', function(e) {
+            if (dropdown.hidden || !items.length) return;
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                activeIndex = Math.min(activeIndex + 1, items.length - 1);
+                markActive();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                activeIndex = Math.max(activeIndex - 1, 0);
+                markActive();
+            } else if (e.key === 'Enter' && activeIndex >= 0) {
+                e.preventDefault();
+                select(items[activeIndex]);
+            } else if (e.key === 'Escape') {
+                closeDropdown();
+            }
+        });
+
+        document.addEventListener('click', function(e) {
+            if (!wrap.contains(e.target)) {
+                closeDropdown();
+            }
+        });
+
+        function loadStandaloneForm(productId) {
+            var id = parseInt(productId, 10) || 0;
+            if (!id) {
+                return;
+            }
+            if (form.classList.contains('pvr-form--uploading') || form.classList.contains('pvr-form--thankyou')) {
+                return;
+            }
+
+            form.classList.add('pvr-form--picker-loading');
+
+            var formData = new FormData();
+            formData.append('action', 'pvrev_get_review_form');
+            formData.append('nonce', (window.PVREV && PVREV.nonce) || '');
+            formData.append('product_id', String(id));
+
+            fetch((window.PVREV && PVREV.ajax_url) || '', {
+                method: 'POST',
+                body: formData,
+                credentials: 'same-origin'
+            })
+            .then(function(response) { return response.json(); })
+            .then(function(result) {
+                form.classList.remove('pvr-form--picker-loading');
+                if (!result || !result.success || !result.data || !result.data.html) {
+                    showNotice('error', getText('error_generic', 'Something went wrong'));
+                    return;
+                }
+                form.innerHTML = result.data.html;
+                pvrInitUpload();
+                pvrInitRating();
+                initAvatarUpload();
+                if (window.PVREVCriteriaForm && typeof window.PVREVCriteriaForm.init === 'function') {
+                    window.PVREVCriteriaForm.init();
+                }
+            })
+            .catch(function() {
+                form.classList.remove('pvr-form--picker-loading');
+                showNotice('error', getText('error_generic', 'Something went wrong'));
+            });
+        }
+    }
+
     function initReviewLinks() {
         var urlParams = new URLSearchParams(window.location.search);
         if (urlParams.has('pvr_open_review')) {
@@ -3777,6 +4008,7 @@
         }
 
         pvrInitUpload();
+        initStandaloneFormPicker();
         initAvatarUpload();
         initAccountAvatarUpload();
         pvrInitRating();

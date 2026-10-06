@@ -4,6 +4,27 @@ defined( 'ABSPATH' ) || exit;
 class PVREV_Hooks {
 
     /**
+     * Cached target product of the [pvr_review_form] shortcode (0 = absent).
+     *
+     * @var int|null
+     */
+    private static $shortcode_product_id = null;
+
+    /**
+     * Whether the SVG sprite was already printed by the standalone form.
+     *
+     * @var bool
+     */
+    private static $form_sprite_printed = false;
+
+    /**
+     * Whether the JS DOM templates were already printed by the standalone form.
+     *
+     * @var bool
+     */
+    private static $form_dom_templates_printed = false;
+
+    /**
      * Determine whether frontend assets are needed on the current request.
      *
      * @return bool
@@ -35,7 +56,70 @@ class PVREV_Hooks {
             return false;
         }
 
-        return has_shortcode( $post->post_content, 'pvr_reviews_grid' ) || has_shortcode( $post->post_content, 'pvr_reviews_carousel' ) || has_shortcode( $post->post_content, 'pvr_all_reviews' );
+        return has_shortcode( $post->post_content, 'pvr_reviews_grid' ) || has_shortcode( $post->post_content, 'pvr_reviews_carousel' ) || has_shortcode( $post->post_content, 'pvr_all_reviews' ) || has_shortcode( $post->post_content, 'pvr_review_form' ) || self::has_builder_shortcode( $post->ID );
+    }
+
+    /**
+     * Page-builder content (Elementor) stores shortcodes in post meta, not in
+     * post_content, so has_shortcode() alone misses them at enqueue time.
+     *
+     * @param int $post_id Post ID.
+     * @return bool
+     */
+    private static function has_builder_shortcode( $post_id ) {
+        $elementor = get_post_meta( $post_id, '_elementor_data', true );
+
+        return is_string( $elementor ) && '' !== $elementor && false !== stripos( $elementor, 'pvr_review_form' );
+    }
+
+    /**
+     * Target product of the [pvr_review_form] shortcode on the current page.
+     *
+     * Resolved at enqueue time so pvrev_frontend_data can point
+     * PVREV.product_id at the product selected by the shortcode attribute.
+     * Works for both post_content and page-builder (Elementor) markup.
+     * Caches the result for the request; 0 when the shortcode is absent.
+     *
+     * @return int
+     */
+    public static function get_shortcode_product_id() {
+        if ( null !== self::$shortcode_product_id ) {
+            return self::$shortcode_product_id;
+        }
+
+        self::$shortcode_product_id = 0;
+
+        $post = get_post();
+        if ( ! $post || empty( $post->post_content ) ) {
+            return self::$shortcode_product_id;
+        }
+
+        $content = $post->post_content;
+        $elementor = get_post_meta( $post->ID, '_elementor_data', true );
+        if ( is_string( $elementor ) && '' !== $elementor && false !== stripos( $elementor, 'pvr_review_form' ) ) {
+            $content .= ' ' . $elementor;
+        }
+
+        if ( false === stripos( $content, 'pvr_review_form' ) ) {
+            return self::$shortcode_product_id;
+        }
+
+        if ( preg_match( '/\[pvr_review_form\b[^\]]*\]/i', $content, $m ) ) {
+            // shortcode_parse_atts() expects the bare attribute string —
+            // trailing "]" breaks its quoted-value patterns.
+            $atts = shortcode_parse_atts( trim( $m[0], '[]' ) );
+            if ( is_array( $atts ) && isset( $atts['product'] ) ) {
+                self::$shortcode_product_id = absint( $atts['product'] );
+            }
+        }
+
+        // URL preselect (?pvr_product=123 / ?product_id=123) — same resolver
+        // as the shortcode render, so PVREV.product_id matches the form.
+        if ( self::$shortcode_product_id <= 0 ) {
+            self::$shortcode_product_id = self::resolve_form_product_id( 0 );
+        }
+
+        return self::$shortcode_product_id;
     }
 
     /**
@@ -64,6 +148,13 @@ class PVREV_Hooks {
 
         // Заменяем стандартный блок отзывов WooCommerce
         add_filter( 'comments_template', [ __CLASS__, 'override_reviews_template' ], 999 );
+
+        // Standalone review form for non-product pages ([pvr_review_form]).
+        add_shortcode( 'pvr_review_form', [ __CLASS__, 'render_review_form_shortcode' ] );
+        add_action( 'wp_ajax_pvrev_get_review_form', [ __CLASS__, 'handle_get_review_form' ] );
+        add_action( 'wp_ajax_nopriv_pvrev_get_review_form', [ __CLASS__, 'handle_get_review_form' ] );
+        add_action( 'wp_ajax_pvrev_search_picker_products', [ __CLASS__, 'handle_search_picker_products' ] );
+        add_action( 'wp_ajax_nopriv_pvrev_search_picker_products', [ __CLASS__, 'handle_search_picker_products' ] );
 
         // Warn about outdated theme template overrides (admin only).
         add_action( 'admin_notices', [ __CLASS__, 'template_override_notice' ] );
@@ -630,6 +721,13 @@ class PVREV_Hooks {
             return;
         }
 
+        // The [pvr_review_form] force-enqueue can run after the normal
+        // wp_enqueue_scripts pass — a second pass would double-print the
+        // localized PVREV config.
+        if ( wp_script_is( 'pvr-frontend', 'enqueued' ) ) {
+            return;
+        }
+
         $parse_resolution = static function( $value, $default_w, $default_h ) {
             $parts = explode( 'x', (string) $value );
             $width = isset( $parts[0] ) ? absint( $parts[0] ) : 0;
@@ -899,8 +997,23 @@ class PVREV_Hooks {
 				'permission_denied_review' => __( 'You do not have permission to leave a review.', 'pvr-media-reviews-for-woocommerce' ),
 				'permission_denied_reply'  => __( 'You do not have permission to leave a reply.', 'pvr-media-reviews-for-woocommerce' ),
 				'permission_denied_vote'   => __( 'You do not have permission to vote.', 'pvr-media-reviews-for-woocommerce' ),
+				'picker_no_results'        => __( 'No products found', 'pvr-media-reviews-for-woocommerce' ),
             ],
         ];
+
+        // [pvr_review_form product="…"] on a non-product page: point the
+        // front-end config at the shortcode's product instead of 0.
+        $shortcode_product_id = self::get_shortcode_product_id();
+        if ( $shortcode_product_id > 0 ) {
+            $frontend_data['product_id'] = $shortcode_product_id;
+        }
+
+        /**
+         * Filter the localized front-end config (PVREV object).
+         *
+         * @param array $frontend_data Localized data.
+         */
+        $frontend_data = (array) apply_filters( 'pvrev_frontend_data', $frontend_data );
 
         wp_localize_script( 'pvr-frontend', 'PVREV', $frontend_data );
     }
@@ -945,7 +1058,7 @@ class PVREV_Hooks {
         return [
             'review-item.php'  => '1.1.2',
             'review-list.php'  => '1.1.2',
-            'review-form.php'  => '1.1.2',
+            'review-form.php'  => '1.1.4',
         ];
     }
 
@@ -1019,6 +1132,454 @@ class PVREV_Hooks {
             wp_send_json_success( [ 'message' => 'Uploads finished and processed' ] );
         }
         wp_send_json_error( [ 'message' => 'Invalid comment ID' ] );
+    }
+
+    /**
+     * [pvr_review_form] — full review form for a specific product on any
+     * (non-product) page, e.g. a standalone "Share Your Experience" page.
+     *
+     * Attributes:
+     *  - product: WooCommerce product ID the review is assigned to.
+     *  - picker:  "yes" renders a product selector; without a fixed product
+     *             the first picker item is preselected.
+     *  - limit:   picker product list size (default 100, max 500).
+     *
+     * @param array|string $atts Shortcode attributes.
+     * @return string
+     */
+    public static function render_review_form_shortcode( $atts ) {
+        $atts = shortcode_atts(
+            [
+                'product'      => absint( get_option( 'pvr_form_default_product', 0 ) ),
+                'picker'       => get_option( 'pvr_form_default_picker', 'no' ),
+                'limit'        => absint( get_option( 'pvr_form_picker_limit', 100 ) ),
+                'category_id'  => absint( get_option( 'pvr_form_picker_category', 0 ) ),
+                'sort'         => get_option( 'pvr_form_picker_sort', 'title' ),
+                'counts'       => get_option( 'pvr_form_picker_counts', 'no' ),
+                'picker_label' => get_option( 'pvr_form_picker_label', '' ),
+                'exclude'      => '',
+                'ids'          => '',
+            ],
+            (array) $atts,
+            'pvr_review_form'
+        );
+
+        $can_manage = current_user_can( 'manage_options' );
+        $admin_hint = static function ( $message ) use ( $can_manage ) {
+            return $can_manage
+                ? '<p class="pvr-form-picker__hint">' . esc_html( $message ) . '</p>'
+                : '';
+        };
+
+        $product_id   = absint( $atts['product'] );
+        $picker       = in_array( strtolower( (string) $atts['picker'] ), [ 'yes', 'true', '1' ], true );
+        $show_counts  = in_array( strtolower( (string) $atts['counts'] ), [ 'yes', 'true', '1' ], true );
+        $picker_label = '' !== (string) $atts['picker_label'] ? sanitize_text_field( (string) $atts['picker_label'] ) : '';
+
+        // URL preselect (?pvr_product=123 or ?product_id=123): weaker than an
+        // explicit product attribute, stronger than the saved default.
+        $product_id = self::resolve_form_product_id( $product_id );
+
+        if ( $product_id > 0 && 'product' !== get_post_type( $product_id ) ) {
+            return $admin_hint( __( 'PVR review form: invalid product ID.', 'pvr-media-reviews-for-woocommerce' ) );
+        }
+
+        $products = [];
+        if ( $picker ) {
+            $products = self::get_picker_products( $product_id, $atts );
+            if ( empty( $products ) ) {
+                return $admin_hint( __( 'PVR review form: no published products found for the picker.', 'pvr-media-reviews-for-woocommerce' ) );
+            }
+            if ( $product_id <= 0 ) {
+                $product_id = (int) $products[0]->ID;
+            }
+        } elseif ( $product_id <= 0 ) {
+            return $admin_hint( __( 'PVR review form: set the product attribute, e.g. [pvr_review_form product="123"].', 'pvr-media-reviews-for-woocommerce' ) );
+        }
+
+        if ( ! self::check_permission( 'review', $product_id ) ) {
+            return '';
+        }
+
+        // Last resort for builders bypassing wp_enqueue_scripts detection:
+        // scripts still print in the footer; asset detection covers the rest.
+        self::enqueue_frontend_assets( true );
+
+        $category_id = absint( $atts['category_id'] );
+        $ids_list    = pvrev_ids_list( $atts['ids'] );
+        $exclude_ids = pvrev_ids_list( $atts['exclude'] );
+
+        ob_start();
+        self::print_form_sprite_once();
+        self::print_form_dom_templates_once();
+        ?>
+        <div class="pvr-form-section pvr-form-standalone">
+        <?php
+        // Standalone header. With the picker enabled the selector itself
+        // represents the product, so no separate product row is rendered;
+        // with a fixed product the compact identity row shows it.
+        ?>
+        <h3 class="pvr-form__title"><?php esc_html_e( 'Share your experience', 'pvr-media-reviews-for-woocommerce' ); ?></h3>
+        <?php
+        if ( $product_id > 0 && ! $picker ) {
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Local template output variable.
+            $pvr_wrapper_product_img = get_the_post_thumbnail( $product_id, 'thumbnail', [ 'loading' => 'lazy', 'decoding' => 'async', 'alt' => get_the_title( $product_id ) ] );
+            ?>
+            <div class="pvr-form__product pvr-form__product--compact" data-pvr-product-row>
+                <span class="pvr-form__product-thumb">
+                    <?php
+                    if ( $pvr_wrapper_product_img ) {
+                        echo $pvr_wrapper_product_img; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized WP thumbnail markup.
+                    }
+                    ?>
+                </span>
+                <span class="pvr-form__product-name"><?php echo esc_html( get_the_title( $product_id ) ); ?></span>
+            </div>
+            <?php
+        }
+
+        if ( $picker ) {
+            $selected_title = get_the_title( $product_id );
+            ?>
+            <div class="pvr-form-picker">
+                <label class="pvr-form-picker__label" for="pvr-review-form-picker">
+                    <?php echo esc_html( '' !== $picker_label ? $picker_label : __( 'Select a product', 'pvr-media-reviews-for-woocommerce' ) ); ?>
+                    <span class="pvr-required">*</span>
+                </label>
+                <div class="pvr-form-picker__wrap">
+                    <input type="text"
+                        id="pvr-review-form-picker"
+                        class="pvr-form-picker__input"
+                        value="<?php echo esc_attr( $selected_title ); ?>"
+                        placeholder="<?php esc_attr_e( 'Search product…', 'pvr-media-reviews-for-woocommerce' ); ?>"
+                        autocomplete="off"
+                        data-category-id="<?php echo esc_attr( $category_id ); ?>"
+                        data-ids="<?php echo esc_attr( implode( ',', $ids_list ) ); ?>"
+                        data-exclude="<?php echo esc_attr( implode( ',', $exclude_ids ) ); ?>"
+                        data-counts="<?php echo esc_attr( $show_counts ? '1' : '0' ); ?>">
+                    <div class="pvr-form-picker__dropdown" hidden></div>
+                </div>
+            </div>
+            <?php
+        }
+
+        echo self::render_form_html( $product_id, true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Template output, escaped internally.
+        ?>
+        </div>
+        <?php
+        return (string) ob_get_clean();
+    }
+
+    /**
+     * Resolve the standalone form's target product.
+     *
+     * Precedence: explicit product ID (shortcode attribute) → URL parameter
+     * (?pvr_product=123, alias ?product_id=123) → fallback (saved default,
+     * 0 = picker decides). URL values only apply when they point to a
+     * published WooCommerce product.
+     *
+     * @param int $explicit Explicit product ID from the shortcode (0 = none).
+     * @return int
+     */
+    private static function resolve_form_product_id( $explicit ) {
+        $explicit = absint( $explicit );
+        if ( $explicit > 0 ) {
+            return $explicit;
+        }
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public read-only preselect parameter for the standalone form.
+        $url_param = isset( $_GET['pvr_product'] ) ? absint( wp_unslash( $_GET['pvr_product'] ) ) : 0;
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Alias kept for convenience links.
+        if ( $url_param <= 0 && isset( $_GET['product_id'] ) ) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Alias kept for convenience links.
+            $url_param = absint( wp_unslash( $_GET['product_id'] ) );
+        }
+
+        if ( $url_param > 0 && 'product' === get_post_type( $url_param ) ) {
+            return $url_param;
+        }
+
+        return 0;
+    }
+
+    /**
+     * AJAX: fresh form HTML for a product (picker mode swaps the form
+     * in-place so criteria sets stay matched to the selected product).
+     *
+     * @return void
+     */
+    public static function handle_get_review_form() {
+        $nonce = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
+        if ( ! wp_verify_nonce( $nonce, 'pvrev_nonce' ) && ! wp_verify_nonce( $nonce, 'pvr-frontend-nonce' ) ) {
+            wp_send_json_error( [ 'message' => __( 'Security check failed', 'pvr-media-reviews-for-woocommerce' ) ], 403 );
+        }
+
+        $product_id = isset( $_POST['product_id'] ) ? absint( wp_unslash( $_POST['product_id'] ) ) : 0;
+        if ( $product_id <= 0 || 'product' !== get_post_type( $product_id ) ) {
+            wp_send_json_error( [ 'message' => __( 'Invalid product', 'pvr-media-reviews-for-woocommerce' ) ], 400 );
+        }
+
+        if ( ! self::check_permission( 'review', $product_id ) ) {
+            wp_send_json_error( [ 'message' => __( 'You do not have permission to leave a review.', 'pvr-media-reviews-for-woocommerce' ) ], 403 );
+        }
+
+        wp_send_json_success( [ 'html' => self::render_form_html( $product_id, true ) ] );
+    }
+
+    /**
+     * AJAX: product search for the standalone form picker. Respects the
+     * shortcode's picker filters (category, ids whitelist, exclude) passed
+     * from data attributes, and returns thumbnails + optional review counts.
+     *
+     * @return void
+     */
+    public static function handle_search_picker_products() {
+        $nonce = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
+        if ( ! wp_verify_nonce( $nonce, 'pvrev_nonce' ) && ! wp_verify_nonce( $nonce, 'pvr-frontend-nonce' ) ) {
+            wp_send_json_error( [ 'message' => __( 'Security check failed', 'pvr-media-reviews-for-woocommerce' ) ], 403 );
+        }
+
+        $query = isset( $_POST['query'] ) ? sanitize_text_field( wp_unslash( $_POST['query'] ) ) : '';
+        if ( mb_strlen( $query ) < 2 ) {
+            wp_send_json_success( [] );
+        }
+
+        $limit       = isset( $_POST['limit'] ) ? max( 1, min( 500, absint( $_POST['limit'] ) ) ) : 100;
+        $category_id = isset( $_POST['category_id'] ) ? absint( $_POST['category_id'] ) : 0;
+        $ids         = pvrev_ids_list( isset( $_POST['ids'] ) ? wp_unslash( $_POST['ids'] ) : '' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized via pvrev_ids_list.
+        $exclude     = pvrev_ids_list( isset( $_POST['exclude'] ) ? wp_unslash( $_POST['exclude'] ) : '' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized via pvrev_ids_list.
+        $with_counts = isset( $_POST['counts'] ) && '1' === (string) wp_unslash( $_POST['counts'] );
+
+        $query_args = [
+            'post_type'      => 'product',
+            'post_status'    => 'publish',
+            'posts_per_page' => $limit,
+            's'              => $query,
+        ];
+
+        if ( ! empty( $ids ) ) {
+            $query_args['post__in'] = $ids;
+            $query_args['orderby']  = 'post__in';
+            unset( $query_args['posts_per_page'] );
+        } elseif ( $category_id > 0 && taxonomy_exists( 'product_cat' ) ) {
+            $query_args['tax_query'] = [
+                [
+                    'taxonomy' => 'product_cat',
+                    'field'    => 'term_id',
+                    'terms'    => $category_id,
+                ],
+            ];
+        }
+
+        $products = get_posts( $query_args );
+
+        if ( ! empty( $exclude ) ) {
+            $products = array_values(
+                array_filter(
+                    $products,
+                    static function ( $product ) use ( $exclude ) {
+                        return ! in_array( (int) $product->ID, $exclude, true );
+                    }
+                )
+            );
+        }
+
+        if ( empty( $products ) ) {
+            wp_send_json_success( [] );
+        }
+
+        $product_ids = wp_list_pluck( $products, 'ID' );
+        $counts      = $with_counts ? self::get_picker_review_counts( $product_ids ) : [];
+
+        $items = [];
+        foreach ( $products as $product ) {
+            $items[] = [
+                'id'    => (int) $product->ID,
+                'title' => html_entity_decode( get_the_title( $product ), ENT_QUOTES, 'UTF-8' ),
+                'thumb' => (int) $product->ID > 0 ? esc_url_raw( (string) get_the_post_thumbnail_url( $product->ID, 'thumbnail' ) ) : '',
+                'count' => $with_counts ? ( isset( $counts[ (int) $product->ID ] ) ? (int) $counts[ (int) $product->ID ] : 0 ) : null,
+            ];
+        }
+
+        wp_send_json_success( $items );
+    }
+
+    /**
+     * Render review-form.php for a product through the theme-overridable
+     * template resolver and the pvrev_review_form_html filter.
+     *
+     * @param int  $product_id      Product ID.
+     * @param bool $hide_product    Suppress the product identity row inside
+     *                              the form (the standalone widget renders
+     *                              its own row above the picker).
+     * @return string
+     */
+    public static function render_form_html( $product_id, $hide_product = false ) {
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable read by review-form.php.
+        $pvr_form_hide_product = (bool) $hide_product;
+
+        ob_start();
+        include pvrev_get_template_path( 'review-form.php' );
+        $form_html = (string) ob_get_clean();
+
+        return (string) apply_filters( 'pvrev_review_form_html', $form_html );
+    }
+
+    /**
+     * Print the shared SVG sprite once for standalone form pages (product
+     * pages get it from review-list.php).
+     *
+     * @return void
+     */
+    private static function print_form_sprite_once() {
+        if ( self::$form_sprite_printed ) {
+            return;
+        }
+
+        self::$form_sprite_printed = true;
+        include PVREV_PLUGIN_DIR . 'frontend/templates/review-icons.php';
+    }
+
+    /**
+     * Print the JS DOM templates (toasts, media modals) once for standalone
+     * form pages (product pages get them from review-list.php). Without the
+     * notice templates pvrShowError/pvrShowSuccess would silently no-op.
+     *
+     * @return void
+     */
+    private static function print_form_dom_templates_once() {
+        if ( self::$form_dom_templates_printed ) {
+            return;
+        }
+
+        self::$form_dom_templates_printed = true;
+        include PVREV_PLUGIN_DIR . 'frontend/templates/js-dom-templates.php';
+    }
+
+    /**
+     * Published products for the [pvr_review_form] product picker.
+     *
+     * Supported attributes (shortcode value → saved default fallback):
+     *  - ids:         explicit whitelist, overrides category/limit.
+     *  - category_id: only products from this product_cat term.
+     *  - exclude:     CSV of product IDs removed from the list.
+     *  - sort:        title (default) | newest | rating.
+     * The fixed `product` attribute (when set) is always present in the list.
+     *
+     * @param int   $selected Fixed product ID from the shortcode (0 = none).
+     * @param array $atts     Full normalized shortcode attributes.
+     * @return WP_Post[]
+     */
+    private static function get_picker_products( $selected, $atts ) {
+        $limit = max( 1, min( 500, absint( $atts['limit'] ) ) );
+        $sort  = in_array( (string) $atts['sort'], [ 'title', 'newest', 'rating' ], true ) ? (string) $atts['sort'] : 'title';
+        $ids   = pvrev_ids_list( $atts['ids'] );
+        $exclude = pvrev_ids_list( $atts['exclude'] );
+
+        $query_args = [
+            'post_type'      => 'product',
+            'post_status'    => 'publish',
+            'posts_per_page' => $limit,
+        ];
+
+        if ( ! empty( $ids ) ) {
+            $query_args['post__in'] = $ids;
+            $query_args['orderby']  = 'post__in';
+            unset( $query_args['posts_per_page'] );
+        } else {
+            $category_id = absint( $atts['category_id'] );
+            if ( $category_id > 0 && taxonomy_exists( 'product_cat' ) ) {
+                $query_args['tax_query'] = [
+                    [
+                        'taxonomy' => 'product_cat',
+                        'field'    => 'term_id',
+                        'terms'    => $category_id,
+                    ],
+                ];
+            }
+
+            if ( 'newest' === $sort ) {
+                $query_args['orderby'] = 'date';
+                $query_args['order']   = 'DESC';
+            } elseif ( 'rating' === $sort ) {
+                $query_args['meta_key'] = '_wc_average_rating';
+                $query_args['orderby']  = 'meta_value_num';
+                $query_args['order']    = 'DESC';
+            } else {
+                $query_args['orderby'] = 'title';
+                $query_args['order']   = 'ASC';
+            }
+        }
+
+        $products = get_posts( $query_args );
+
+        if ( ! empty( $exclude ) ) {
+            $products = array_values(
+                array_filter(
+                    $products,
+                    static function ( $product ) use ( $exclude ) {
+                        return ! in_array( (int) $product->ID, $exclude, true );
+                    }
+                )
+            );
+        }
+
+        if ( $selected > 0 ) {
+            $found = false;
+            foreach ( $products as $product ) {
+                if ( (int) $product->ID === $selected ) {
+                    $found = true;
+                    break;
+                }
+            }
+            if ( ! $found ) {
+                $selected_post = get_post( $selected );
+                if ( $selected_post && 'product' === $selected_post->post_type ) {
+                    array_unshift( $products, $selected_post );
+                }
+            }
+        }
+
+        return $products;
+    }
+
+    /**
+     * Approved review counts for the picker labels, batched into one query.
+     *
+     * @param int[] $product_ids Product IDs.
+     * @return array<int, int> Product ID → approved review count.
+     */
+    private static function get_picker_review_counts( $product_ids ) {
+        global $wpdb;
+
+        $product_ids = array_values( array_filter( array_map( 'absint', $product_ids ) ) );
+        if ( empty( $product_ids ) ) {
+            return [];
+        }
+
+        $placeholders = implode( ',', array_fill( 0, count( $product_ids ), '%d' ) );
+        $params       = $product_ids;
+        array_unshift( $params, 'review' );
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Standard tables, ID list built with placeholders.
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT comment_post_ID AS product_id, COUNT(1) AS total
+                FROM {$wpdb->comments}
+                WHERE comment_type = %s
+                AND comment_approved = '1'
+                AND comment_post_ID IN ({$placeholders})
+                GROUP BY comment_post_ID",
+                $params
+            )
+        );
+
+        $counts = [];
+        foreach ( (array) $rows as $row ) {
+            $counts[ (int) $row->product_id ] = (int) $row->total;
+        }
+
+        return $counts;
     }
 
     /**

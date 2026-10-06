@@ -31,6 +31,8 @@ class PVREV_Settings {
         add_action( 'pvrev_settings_tab_content_limits', [ self::class, 'render_tab_limits' ] );
         add_action( 'pvrev_settings_tab_content_security', [ self::class, 'render_tab_security' ] );
         add_action( 'pvrev_settings_tab_content_media', [ self::class, 'render_tab_media' ] );
+        add_action( 'pvrev_settings_tab_content_review_form', [ self::class, 'render_tab_review_form' ] );
+        add_action( 'pvrev_save_settings_review_form', [ self::class, 'save_review_form' ] );
         add_action( 'pvrev_settings_tab_content_notifications', [ self::class, 'render_tab_notifications' ] );
         add_action( 'pvrev_settings_tab_content_design', [ self::class, 'render_tab_design' ] );
         add_action( 'pvrev_save_settings_design', [ self::class, 'handle_design_custom_colors' ] );
@@ -110,6 +112,7 @@ class PVREV_Settings {
                 'limits'        => __( 'Limits & Anti-spam', 'pvr-media-reviews-for-woocommerce' ),
                 'security'      => __( 'Security', 'pvr-media-reviews-for-woocommerce' ),
                 'media'         => __( 'Media', 'pvr-media-reviews-for-woocommerce' ),
+                'review_form'   => __( 'Review Form Widget', 'pvr-media-reviews-for-woocommerce' ),
                 'notifications' => __( 'Emails & Notifications', 'pvr-media-reviews-for-woocommerce' ),
                 'import_export' => __( 'Import / Export', 'pvr-media-reviews-for-woocommerce' ),
                 'design'        => __( 'Design', 'pvr-media-reviews-for-woocommerce' ),
@@ -539,7 +542,7 @@ class PVREV_Settings {
             }
         }
 
-		$free_tab_order = [ 'general', 'limits', 'security', 'media', 'notifications', 'import_export', 'system' ];
+		$free_tab_order = [ 'general', 'limits', 'security', 'media', 'review_form', 'notifications', 'import_export', 'design', 'system' ];
         $free_tabs      = [];
         $other_tabs     = [];
 
@@ -2174,6 +2177,145 @@ class PVREV_Settings {
      *
      * @return void
      */
+    /**
+     * Review Form tab: defaults for the [pvr_review_form] shortcode and a
+     * live shortcode builder (same pattern as the Widgets tab).
+     *
+     * @return void
+     */
+    public static function render_tab_review_form() {
+        $default_product = (int) get_option( 'pvr_form_default_product', 0 );
+        $default_picker  = get_option( 'pvr_form_default_picker', 'no' );
+        $picker_limit    = (int) get_option( 'pvr_form_picker_limit', 100 );
+        $picker_category = (int) get_option( 'pvr_form_picker_category', 0 );
+        $picker_sort     = get_option( 'pvr_form_picker_sort', 'title' );
+        $picker_counts   = get_option( 'pvr_form_picker_counts', 'no' );
+        $picker_label    = (string) get_option( 'pvr_form_picker_label', '' );
+        ?>
+        <div class="pvr-card">
+            <p class="pvr-card-title"><?php esc_html_e( 'Form Defaults', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+            <p class="pvr-row-desc" style="margin-top: -6px;">
+                <?php esc_html_e( 'Standalone review form widget for any page ([pvr_review_form] shortcode). The form on WooCommerce product pages is configured automatically and does not use these defaults.', 'pvr-media-reviews-for-woocommerce' ); ?>
+            </p>
+            <div class="pvr-row">
+                <label>
+                    <?php esc_html_e( 'Default product', 'pvr-media-reviews-for-woocommerce' ); ?>
+                    <span class="pvr-row-desc"><?php esc_html_e( 'Product the review is assigned to when the shortcode has no product attribute.', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+                </label>
+                <div class="pvr-autocomplete-wrap">
+                    <input type="text" class="pvr-input-single pvr-autocomplete-input" id="pvr_form_product_search" placeholder="<?php esc_attr_e( 'Search product…', 'pvr-media-reviews-for-woocommerce' ); ?>" style="width:220px;" autocomplete="off">
+                    <input type="hidden" name="pvr_form_default_product" id="pvr_form_default_product" value="<?php echo esc_attr( $default_product ); ?>">
+                    <div class="pvr-autocomplete-name" id="pvr_form_product_name"><?php
+                        echo $default_product ? esc_html( get_the_title( $default_product ) ) : '';
+                    ?></div>
+                </div>
+            </div>
+            <div class="pvr-row">
+                <label for="pvr_form_default_picker"><?php esc_html_e( 'Show product picker by default', 'pvr-media-reviews-for-woocommerce' ); ?>
+                    <span class="pvr-row-desc"><?php esc_html_e( 'Shortcodes render the product selector unless they override the picker attribute.', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+                </label>
+                <label class="pvr-toggle">
+                    <input type="checkbox" name="pvr_form_default_picker" id="pvr_form_default_picker" value="yes" <?php checked( $default_picker, 'yes' ); ?>>
+                    <span class="pvr-toggle-slider"></span>
+                </label>
+            </div>
+            <div class="pvr-row">
+                <label for="pvr_form_picker_label"><?php esc_html_e( 'Picker label', 'pvr-media-reviews-for-woocommerce' ); ?>
+                    <span class="pvr-row-desc"><?php esc_html_e( 'Custom text above the product selector. Leave empty for the default label.', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+                </label>
+                <input class="pvr-input-single" type="text" name="pvr_form_picker_label" id="pvr_form_picker_label" value="<?php echo esc_attr( $picker_label ); ?>">
+            </div>
+            <div class="pvr-row">
+                <label for="pvr_form_picker_limit"><?php esc_html_e( 'Picker list size', 'pvr-media-reviews-for-woocommerce' ); ?>
+                    <span class="pvr-row-desc"><?php esc_html_e( 'Maximum products in the selector (1–500).', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+                </label>
+                <input class="pvr-input-single" type="number" name="pvr_form_picker_limit" id="pvr_form_picker_limit" value="<?php echo esc_attr( max( 1, min( 500, $picker_limit ) ) ); ?>" min="1" max="500">
+            </div>
+            <div class="pvr-row">
+                <label>
+                    <?php esc_html_e( 'Picker category', 'pvr-media-reviews-for-woocommerce' ); ?>
+                    <span class="pvr-row-desc"><?php esc_html_e( 'Restrict the selector to one product category.', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+                </label>
+                <div class="pvr-autocomplete-wrap">
+                    <input type="text" class="pvr-input-single pvr-autocomplete-input" id="pvr_form_category_search" placeholder="<?php esc_attr_e( 'Search category…', 'pvr-media-reviews-for-woocommerce' ); ?>" style="width:220px;" autocomplete="off">
+                    <input type="hidden" name="pvr_form_picker_category" id="pvr_form_picker_category" value="<?php echo esc_attr( $picker_category ); ?>">
+                    <div class="pvr-autocomplete-name" id="pvr_form_category_name"><?php
+                        if ( $picker_category ) {
+                            $term = get_term( $picker_category );
+                            if ( $term && ! is_wp_error( $term ) ) {
+                                echo esc_html( $term->name );
+                            }
+                        }
+                    ?></div>
+                </div>
+            </div>
+            <div class="pvr-row">
+                <label for="pvr_form_picker_sort"><?php esc_html_e( 'Order products by', 'pvr-media-reviews-for-woocommerce' ); ?></label>
+                <select name="pvr_form_picker_sort" id="pvr_form_picker_sort">
+                    <option value="title" <?php selected( $picker_sort, 'title' ); ?>><?php esc_html_e( 'Title', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                    <option value="newest" <?php selected( $picker_sort, 'newest' ); ?>><?php esc_html_e( 'Newest', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                    <option value="rating" <?php selected( $picker_sort, 'rating' ); ?>><?php esc_html_e( 'Rating', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                </select>
+            </div>
+            <div class="pvr-row">
+                <label for="pvr_form_picker_counts"><?php esc_html_e( 'Show review counts in picker', 'pvr-media-reviews-for-woocommerce' ); ?>
+                    <span class="pvr-row-desc"><?php esc_html_e( 'Adds the approved review count to each option, e.g. "Product name (12 reviews)".', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+                </label>
+                <label class="pvr-toggle">
+                    <input type="checkbox" name="pvr_form_picker_counts" id="pvr_form_picker_counts" value="yes" <?php checked( $picker_counts, 'yes' ); ?>>
+                    <span class="pvr-toggle-slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <div class="pvr-card">
+            <p class="pvr-card-title"><?php esc_html_e( 'Shortcode', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+            <code id="pvr-form-shortcode" style="display: block; width: 100%; background: #f1f5f9; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; font-family: monospace; word-break: break-all;">[pvr_review_form]</code>
+            <p class="pvr-row-desc" style="margin-top: 10px;">
+                <?php esc_html_e( 'Copy the shortcode to any page or post — e.g. your "Share Your Experience" page. Attributes in the shortcode override these saved defaults.', 'pvr-media-reviews-for-woocommerce' ); ?>
+            </p>
+            <p class="pvr-row-desc" style="margin-top: 6px;">
+                <?php esc_html_e( 'The product can also be preselected per link: append ?pvr_product=123 to the page URL (attribute product, if set, wins over the URL parameter).', 'pvr-media-reviews-for-woocommerce' ); ?>
+            </p>
+        </div>
+        <?php
+    }
+
+    /**
+     * Save the Review Form tab options.
+     *
+     * @return void
+     */
+    public static function save_review_form() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified by the settings save flow.
+        $default_product = isset( $_POST['pvr_form_default_product'] ) ? absint( wp_unslash( $_POST['pvr_form_default_product'] ) ) : 0;
+        update_option( 'pvr_form_default_product', $default_product, false );
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified by the settings save flow.
+        $default_picker = isset( $_POST['pvr_form_default_picker'] ) ? sanitize_key( wp_unslash( $_POST['pvr_form_default_picker'] ) ) : 'no';
+        update_option( 'pvr_form_default_picker', 'yes' === $default_picker ? 'yes' : 'no', false );
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified by the settings save flow.
+        $picker_label = isset( $_POST['pvr_form_picker_label'] ) ? sanitize_text_field( wp_unslash( $_POST['pvr_form_picker_label'] ) ) : '';
+        update_option( 'pvr_form_picker_label', $picker_label, false );
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified by the settings save flow.
+        $picker_limit = isset( $_POST['pvr_form_picker_limit'] ) ? absint( wp_unslash( $_POST['pvr_form_picker_limit'] ) ) : 100;
+        update_option( 'pvr_form_picker_limit', max( 1, min( 500, $picker_limit ) ), false );
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified by the settings save flow.
+        $picker_category = isset( $_POST['pvr_form_picker_category'] ) ? absint( wp_unslash( $_POST['pvr_form_picker_category'] ) ) : 0;
+        update_option( 'pvr_form_picker_category', $picker_category, false );
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified by the settings save flow.
+        $picker_sort = isset( $_POST['pvr_form_picker_sort'] ) ? sanitize_key( wp_unslash( $_POST['pvr_form_picker_sort'] ) ) : 'title';
+        update_option( 'pvr_form_picker_sort', in_array( $picker_sort, [ 'title', 'newest', 'rating' ], true ) ? $picker_sort : 'title', false );
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified by the settings save flow.
+        $picker_counts = isset( $_POST['pvr_form_picker_counts'] ) ? sanitize_key( wp_unslash( $_POST['pvr_form_picker_counts'] ) ) : 'no';
+        update_option( 'pvr_form_picker_counts', 'yes' === $picker_counts ? 'yes' : 'no', false );
+    }
+
     public static function render_tab_design() {
         $scheme       = get_option( 'pvr_front_scheme', 'auto' );
         $radius       = (int) get_option( 'pvr_front_radius', 12 );

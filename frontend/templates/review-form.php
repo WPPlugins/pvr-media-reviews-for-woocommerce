@@ -6,16 +6,24 @@
  * Keep input names and the upload/progress markup intact (see CUSTOMIZATION.md) —
  * the upload JS (pvr-media-upload.js) depends on them.
  *
- * @version 1.1.2
+ * @version 1.1.4
  */
 defined( 'ABSPATH' ) || exit;
+
+// Target product: preset by the [pvr_review_form product="…"] shortcode;
+// otherwise the current post (the product page).
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+if ( ! isset( $product_id ) || absint( $product_id ) <= 0 || 'product' !== get_post_type( $product_id ) ) {
+    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+    $product_id = get_the_ID();
+}
 
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
 $is_logged_in  = is_user_logged_in();
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
 $current_user  = wp_get_current_user();
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
-$product_id    = get_the_ID();
+$product_id    = absint( $product_id );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
 $use_criteria  = (bool) apply_filters( 'pvrev_review_form_use_criteria', false, $product_id );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
@@ -32,7 +40,7 @@ $max_photo_mb_label = number_format_i18n( $max_photo_mb, 0 );
 $max_video_mb_label = number_format_i18n( $max_video_mb, 0 );
 
 // Permission check in template as a fallback in case JS did not hide the form
-if ( ! PVREV_Hooks::check_permission( 'review' ) ) {
+if ( ! PVREV_Hooks::check_permission( 'review', $product_id ) ) {
     return;
 }
 ?>
@@ -44,43 +52,64 @@ if ( ! PVREV_Hooks::check_permission( 'review' ) ) {
     <input type="hidden" name="pvr_use_criteria" value="<?php echo $use_criteria ? '1' : '0'; ?>">
     <?php echo wp_kses_post( PVREV_Hooks::render_honeypot() ); ?>
 
-    <div class="pvr-form__hero">
-        <div class="pvr-form__intro">
-            <h3 class="pvr-form__title"><?php esc_html_e( 'Share your experience with this product', 'pvr-media-reviews-for-woocommerce' ); ?></h3>
-            <p class="pvr-form__description">
-                <?php esc_html_e( 'Your review helps other buyers make a confident decision.', 'pvr-media-reviews-for-woocommerce' ); ?>
-            </p>
+    <?php
+    // Standalone widget renders its own header + product row above the
+    // picker, so the in-form hero is suppressed there.
+    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+    if ( empty( $pvr_form_hide_product ) ) :
+        ?>
+        <div class="pvr-form__hero">
+            <div class="pvr-form__intro">
+                <h3 class="pvr-form__title"><?php esc_html_e( 'Share your experience', 'pvr-media-reviews-for-woocommerce' ); ?></h3>
+                <?php
+                // Which product this review is written for — name + featured
+                // photo (product pages, standalone widget, URL preselect).
+                // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+                if ( $product_id > 0 ) :
+                    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+                    $pvr_form_product_name = get_the_title( $product_id );
+                    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+                    $pvr_form_product_img  = get_the_post_thumbnail( $product_id, 'thumbnail', [ 'loading' => 'lazy', 'decoding' => 'async', 'alt' => $pvr_form_product_name ] );
+                    ?>
+                    <div class="pvr-form__product">
+                        <span class="pvr-form__product-thumb">
+                            <?php
+                            if ( $pvr_form_product_img ) {
+                                echo $pvr_form_product_img; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized WP thumbnail markup.
+                            }
+                            ?>
+                        </span>
+                        <span class="pvr-form__product-name"><?php echo esc_html( $pvr_form_product_name ); ?></span>
+                    </div>
+                <?php endif; ?>
+            </div>
         </div>
-    </div>
+    <?php endif; ?>
 
     <?php do_action( 'pvrev_review_form_before_fields' ); ?>
 
+    <p class="pvr-form__section-title"><?php esc_html_e( 'Your profile', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
     <div class="pvr-avatar-upload">
-        <div class="pvr-avatar-upload__media">
-            <div class="pvr-avatar-preview" id="pvr-avatar-preview">
-                <img id="pvr-avatar-img" src="" alt="<?php esc_attr_e( 'Avatar', 'pvr-media-reviews-for-woocommerce' ); ?>" style="display:none;">
-                <span class="pvr-avatar-placeholder">
-                    <svg aria-hidden="true" focusable="false"><use href="#user-plus" xlink:href="#user-plus"></use></svg>
-                </span>
-            </div>
-            <label class="pvr-avatar-label" for="pvr-avatar-input">
-                <?php esc_html_e( 'Change photo', 'pvr-media-reviews-for-woocommerce' ); ?>
-            </label>
-            <input type="file" id="pvr-avatar-input" accept="image/jpeg,image/png,image/webp" style="display:none;">
+        <div class="pvr-avatar-preview" id="pvr-avatar-preview">
+            <img id="pvr-avatar-img" src="" alt="<?php esc_attr_e( 'Avatar', 'pvr-media-reviews-for-woocommerce' ); ?>" style="display:none;">
+            <span class="pvr-avatar-placeholder">
+                <svg aria-hidden="true" focusable="false"><use href="#user-plus" xlink:href="#user-plus"></use></svg>
+            </span>
         </div>
         <div class="pvr-avatar-upload__user">
             <span class="pvr-avatar-upload__name"><?php echo esc_html( $is_logged_in ? $current_user->display_name : __( 'Guest review', 'pvr-media-reviews-for-woocommerce' ) ); ?></span>
+            <label class="pvr-avatar-label" for="pvr-avatar-input">
+                <?php esc_html_e( 'Change photo', 'pvr-media-reviews-for-woocommerce' ); ?>
+            </label>
         </div>
+        <input type="file" id="pvr-avatar-input" accept="image/jpeg,image/png,image/webp" style="display:none;">
     </div>
 
     <?php include PVREV_PLUGIN_DIR . 'frontend/templates/avatar-crop-modal.php'; ?>
 
     <?php if ( ! $use_criteria ) : ?>
     <div class="pvr-form__group">
-        <label class="pvr-form__label">
-            <?php esc_html_e( 'Rating', 'pvr-media-reviews-for-woocommerce' ); ?>
-            <span class="pvr-required">*</span>
-        </label>
         <div class="pvr-rating-input" id="pvr-rating-input">
             <?php // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable. ?>
             <?php for ( $i = 1; $i <= 5; $i++ ) : ?>
@@ -175,9 +204,9 @@ if ( ! PVREV_Hooks::check_permission( 'review' ) ) {
             <?php esc_html_e( 'Review', 'pvr-media-reviews-for-woocommerce' ); ?>
             <span class="pvr-required">*</span>
         </label>
+        <span class="pvr-form__helper"><?php esc_html_e( 'Share more about your experience...', 'pvr-media-reviews-for-woocommerce' ); ?></span>
         <textarea id="pvr-content" name="content"
-                  class="pvr-form__textarea" rows="4" required
-                  placeholder="<?php esc_attr_e( 'Share your experience...', 'pvr-media-reviews-for-woocommerce' ); ?>"></textarea>
+                  class="pvr-form__textarea" rows="3" required></textarea>
     </div>
 
     <?php if ( $max_photos > 0 || $max_videos > 0 ) : ?>

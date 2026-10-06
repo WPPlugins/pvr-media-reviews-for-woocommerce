@@ -3955,7 +3955,29 @@
 	function updateAllShortcodes() {
 		updateGridShortcode();
 		updateCarouselShortcode();
+		updateFormShortcode();
 		updateInertiaOutput();
+	}
+
+	function updateFormShortcode() {
+		var el = document.getElementById('pvr-form-shortcode');
+		if (!el) return;
+		var pid = pvrGetVal('pvr_form_default_product', '0');
+		var picker = pvrGetChecked('pvr_form_default_picker') ? 'yes' : 'no';
+		var label = pvrGetVal('pvr_form_picker_label', '');
+		var limit = pvrGetVal('pvr_form_picker_limit', '100');
+		var catId = pvrGetVal('pvr_form_picker_category', '0');
+		var sort = pvrGetVal('pvr_form_picker_sort', 'title');
+		var counts = pvrGetChecked('pvr_form_picker_counts') ? 'yes' : 'no';
+
+		var attrs = 'product="' + pid + '" picker="' + picker + '" limit="' + limit + '"';
+
+		if (label) attrs += ' picker_label="' + String(label).replace(/"/g, '') + '"';
+		if (catId && catId !== '0') attrs += ' category_id="' + catId + '"';
+		if (sort && sort !== 'title') attrs += ' sort="' + sort + '"';
+		if (counts === 'yes') attrs += ' counts="yes"';
+
+		el.textContent = '[pvr_review_form ' + attrs + ']';
 	}
 
 	function updateGridShortcode() {
@@ -4185,10 +4207,14 @@
 			return '<div class="pvr-autocomplete-item-info"><div class="pvr-autocomplete-item-name">' + escHtml(item.name || '') + '</div><div class="pvr-autocomplete-item-meta">' + (item.count || 0) + ' products</div></div>';
 		};
 
-		setup('pvr_grid_product_search', 'pvr_grid_product_id', 'pvr_grid_product_name', 'pvr_admin_search_products', productMap);
-		setup('pvr_grid_category_search', 'pvr_grid_category_id', 'pvr_grid_category_name', 'pvr_admin_search_categories', categoryMap);
-		setup('pvr_carousel_product_search', 'pvr_carousel_product_id', 'pvr_carousel_product_name', 'pvr_admin_search_products', productMap);
-		setup('pvr_carousel_category_search', 'pvr_carousel_category_id', 'pvr_carousel_category_name', 'pvr_admin_search_categories', categoryMap);
+		// The PHP actions are prefixed pvrev_admin_search_* (hooks use pvrev_);
+		// the non-prefixed names here returned 400 for every search.
+		setup('pvr_grid_product_search', 'pvr_grid_product_id', 'pvr_grid_product_name', 'pvrev_admin_search_products', productMap);
+		setup('pvr_grid_category_search', 'pvr_grid_category_id', 'pvr_grid_category_name', 'pvrev_admin_search_categories', categoryMap);
+		setup('pvr_carousel_product_search', 'pvr_carousel_product_id', 'pvr_carousel_product_name', 'pvrev_admin_search_products', productMap);
+		setup('pvr_carousel_category_search', 'pvr_carousel_category_id', 'pvr_carousel_category_name', 'pvrev_admin_search_categories', categoryMap);
+		setup('pvr_form_product_search', 'pvr_form_default_product', 'pvr_form_product_name', 'pvrev_admin_search_products', productMap);
+		setup('pvr_form_category_search', 'pvr_form_picker_category', 'pvr_form_category_name', 'pvrev_admin_search_categories', categoryMap);
 	}
 
 	function pvrReinitAutocomplete() {

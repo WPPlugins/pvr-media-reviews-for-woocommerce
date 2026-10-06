@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.1.3
+Stable tag: 1.1.4
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -129,6 +129,16 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.1.4 =
+* New: Review Form widget — the complete PVR review form (rating, title, text, pros/cons, photo/video upload, moderation flow) can now be rendered on any page or post with the [pvr_review_form] shortcode and assigned to a specific WooCommerce product. Perfect for a standalone "Share Your Experience" page during early-stage launches
+* New: product selector with name autocomplete — search products by title with photo thumbnails, optional approved-review counts per option, keyboard navigation (arrows/Enter/Escape); changing the product re-renders the form in place so rating criteria always match the selected product
+* New: "Review Form Widget" settings tab — configure defaults (default product, picker mode, custom picker label, list size, category filter, product ordering, review counts) and build the shortcode with a live preview builder
+* New: shortcode attributes — product, picker, limit, category_id, sort (title / newest / rating), counts, picker_label, exclude, ids; attributes override the saved defaults
+* New: per-link product preselect — append ?pvr_product=123 (alias ?product_id=123) to the page URL to point the form at a product without editing the shortcode
+* Design: unified review form — product photo and name shown in the form header on product pages and the standalone widget, clear section labels (Your profile), compact 56px reviewer avatar with stacked name/Change photo layout, rating criteria without nested cards, lighter upload zone, reduced review textarea height
+* Fix: the pvrev_frontend_data filter is now actually applied to the localized front-end config (previously registered but never invoked, so third-party modifications and permission flags were silently ignored)
+* Fix: product and category autocomplete in the admin (Widgets tab and review editor) sent requests to unprefixed action names and always failed with a 400 error; response keys also normalized so selecting a product fills the hidden field correctly
 
 = 1.1.3 =
 * New Design tab — full color scheme customization for the review section: Light / Dark / Auto scheme, custom accent, star, card, surface, text, muted text, border and link colors (applied site-wide as CSS variables) and corner radius; no CSS knowledge required

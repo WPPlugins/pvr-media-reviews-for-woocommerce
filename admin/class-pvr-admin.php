@@ -517,6 +517,9 @@ class PVREV_Admin {
 			foreach ( (array) $results as $row ) {
 				$product_id = isset( $row->ID ) ? (int) $row->ID : 0;
 				$mapped[] = [
+					// Both keys: the autocomplete item renderer uses item.id,
+					// the product preview markup uses item.ID.
+					'id' => $product_id,
 					'ID' => $product_id,
 					'post_title' => isset( $row->post_title ) ? (string) $row->post_title : '',
 					'thumbnail_url' => $product_id > 0 ? esc_url_raw( (string) get_the_post_thumbnail_url( $product_id, 'thumbnail' ) ) : '',

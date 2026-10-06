@@ -183,6 +183,15 @@
     }
 
     function getProductId() {
+        // The standalone [pvr_review_form] carries its product in the form's
+        // hidden input (picker mode swaps it at runtime) — it wins over the
+        // page-level config.
+        var form = document.getElementById('pvr-review-form');
+        var input = form ? form.querySelector('input[name="product_id"]') : null;
+        var fromForm = input ? (parseInt(input.value, 10) || 0) : 0;
+        if (fromForm) {
+            return fromForm;
+        }
         if (window.PVREV && window.PVREV.product_id) {
             return parseInt(window.PVREV.product_id, 10) || 0;
         }
