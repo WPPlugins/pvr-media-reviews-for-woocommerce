@@ -64,8 +64,9 @@ if ( ! PVREV_Hooks::check_permission( 'review', $product_id ) ) {
                 <?php
                 // Which product this review is written for — name + featured
                 // photo (product pages, standalone widget, URL preselect).
+                // Settings → Display fields → Product info.
                 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
-                if ( $product_id > 0 ) :
+                if ( $product_id > 0 && 'yes' === get_option( 'pvr_show_product_info', 'yes' ) ) :
                     // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
                     $pvr_form_product_name = get_the_title( $product_id );
                     // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
@@ -90,6 +91,11 @@ if ( ! PVREV_Hooks::check_permission( 'review', $product_id ) ) {
 
     <p class="pvr-form__section-title"><?php esc_html_e( 'Your profile', 'pvr-media-reviews-for-woocommerce' ); ?></p>
 
+    <?php
+    // Reviewer avatar block (Settings → Display fields → Reviewer avatar).
+    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+    if ( 'yes' === get_option( 'pvr_show_avatar', 'yes' ) ) :
+        ?>
     <div class="pvr-avatar-upload">
         <div class="pvr-avatar-preview" id="pvr-avatar-preview">
             <img id="pvr-avatar-img" src="" alt="<?php esc_attr_e( 'Avatar', 'pvr-media-reviews-for-woocommerce' ); ?>" style="display:none;">
@@ -107,6 +113,7 @@ if ( ! PVREV_Hooks::check_permission( 'review', $product_id ) ) {
     </div>
 
     <?php include PVREV_PLUGIN_DIR . 'frontend/templates/avatar-crop-modal.php'; ?>
+    <?php endif; ?>
 
     <?php if ( ! $use_criteria ) : ?>
     <div class="pvr-form__group">

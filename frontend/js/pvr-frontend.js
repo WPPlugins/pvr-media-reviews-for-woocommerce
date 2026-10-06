@@ -3741,6 +3741,9 @@
         }
     }
 
+    // Inline SVG shown when a product has no featured image.
+    var THUMB_PLACEHOLDER_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="pvr-form-picker__thumb-placeholder"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="M21 15l-5-5L5 21"></path></svg>';
+
     // [pvr_review_form picker="yes"]: name autocomplete with product
     // thumbnails; picking a product re-renders the whole form (criteria sets
     // are product-dependent) and re-runs the form-scoped initializers. The
@@ -3765,6 +3768,8 @@
 
         function closeDropdown() {
             dropdown.hidden = true;
+            input.setAttribute('aria-expanded', 'false');
+            input.removeAttribute('aria-activedescendant');
             dropdown.innerHTML = '';
             items = [];
             activeIndex = -1;
@@ -3781,13 +3786,17 @@
                 empty.textContent = getText('picker_no_results', 'No products found');
                 dropdown.appendChild(empty);
                 dropdown.hidden = false;
+                input.setAttribute('aria-expanded', 'false');
+                input.removeAttribute('aria-activedescendant');
                 return;
             }
 
-            list.forEach(function(item) {
+            list.forEach(function(item, i) {
                 var row = document.createElement('div');
                 row.className = 'pvr-form-picker__item';
                 row.dataset.id = String(item.id);
+                row.id = 'pvr-form-picker-opt-' + i;
+                row.setAttribute('role', 'option');
 
                 var thumb = document.createElement('span');
                 thumb.className = 'pvr-form-picker__thumb';
@@ -3798,6 +3807,8 @@
                     img.loading = 'lazy';
                     img.decoding = 'async';
                     thumb.appendChild(img);
+                } else {
+                    thumb.innerHTML = THUMB_PLACEHOLDER_SVG;
                 }
                 row.appendChild(thumb);
 
@@ -3822,6 +3833,7 @@
             });
 
             dropdown.hidden = false;
+            input.setAttribute('aria-expanded', 'true');
         }
 
         function markActive() {
@@ -3829,6 +3841,11 @@
             rows.forEach(function(row, i) {
                 row.classList.toggle('is-active', i === activeIndex);
             });
+            if (activeIndex >= 0 && rows[activeIndex]) {
+                input.setAttribute('aria-activedescendant', rows[activeIndex].id);
+            } else {
+                input.removeAttribute('aria-activedescendant');
+            }
         }
 
         function select(item) {
@@ -3851,6 +3868,10 @@
             if (thumb) {
                 var img = thumb.querySelector('img');
                 if (item.thumb) {
+                    var ph = thumb.querySelector('.pvr-form-picker__thumb-placeholder');
+                    if (ph) {
+                        ph.remove();
+                    }
                     if (!img) {
                         img = document.createElement('img');
                         img.alt = item.title || '';
@@ -3859,8 +3880,11 @@
                         thumb.appendChild(img);
                     }
                     img.src = item.thumb;
-                } else if (img) {
-                    img.remove();
+                } else {
+                    if (img) {
+                        img.remove();
+                    }
+                    thumb.innerHTML = THUMB_PLACEHOLDER_SVG;
                 }
             }
         }

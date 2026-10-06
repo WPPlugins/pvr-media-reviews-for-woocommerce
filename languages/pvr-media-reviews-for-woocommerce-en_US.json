@@ -1101,5 +1101,14 @@
   "The product can also be preselected per link: append ?pvr_product=123 to the page URL (attribute product, if set, wins over the URL parameter).": "The product can also be preselected per link: append ?pvr_product=123 to the page URL (attribute product, if set, wins over the URL parameter).",
   "Share more about your experience...": "Share more about your experience...",
   "Share your experience": "Share your experience",
-  "Your profile": "Your profile"
+  "Your profile": "Your profile",
+  "Reviewer avatar": "Reviewer avatar",
+  "Reviewer photo block in the review form (guests and logged-in users can attach a photo).": "Reviewer photo block in the review form (guests and logged-in users can attach a photo).",
+  "Photo upload": "Photo upload",
+  "When off, photos cannot be attached to reviews (the photo count limit is ignored).": "When off, photos cannot be attached to reviews (the photo count limit is ignored).",
+  "Video upload": "Video upload",
+  "When off, videos cannot be attached to reviews (the video count limit is ignored).": "When off, videos cannot be attached to reviews (the video count limit is ignored).",
+  "Avatar upload is disabled": "Avatar upload is disabled",
+  "Product info": "Product info",
+  "Show the product photo and name inside the review form so customers see which product they are reviewing.": "Show the product photo and name inside the review form so customers see which product they are reviewing."
 }

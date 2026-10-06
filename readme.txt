@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.1.5
+Stable tag: 1.1.6
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -129,6 +129,17 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.1.6 =
+* New: form field toggles in Settings → General → Display fields — separately disable the reviewer avatar, photo upload, video upload, and the product photo/name shown in the review form; all toggles are enforced server-side (upload requests are rejected, limits drop to zero), not just hidden in the UI
+* New: "Disabled" option for "Who can reply" and "Who can vote" — fully turn off review replies or helpfulness voting (the Reply button and the "Was this review helpful?" block are hidden and the AJAX endpoints reject direct requests)
+* Improvement: Submit Review / Submit Reply buttons are now aligned to the right of the form
+* Improvement: product picker accessibility — proper combobox/listbox/option roles, aria-expanded and keyboard navigation announcements for screen readers
+* Improvement: products without a featured image show a neutral image placeholder instead of an empty box (picker results and the selected-product row)
+* Improvement: product picker list is cached for 10 minutes to reduce database load on high-traffic pages
+* Fix: media limits are now clamped consistently to 0–10 on both the front-end and the server, so entering a higher number in the admin no longer causes client/server validation to disagree
+* Fix: schema auto-repair now backs off for an hour after a failed attempt instead of re-running the repair on every request
+* Fix: product picker dropdown could silently fail to render results due to a JavaScript indexing error
 
 = 1.1.5 =
 * Fix: runtime database schema guard — if PVR's custom tables are missing (e.g. the site was deployed by copying files/DB without running plugin activation, or the database user lacks CREATE privileges), the plugin now detects this automatically, creates the missing tables non-destructively, restores review submissions, and shows an admin notice describing what was repaired or what blocked the repair. Previously this situation caused "Failed to save review" errors on submission while the WooCommerce review itself was still created

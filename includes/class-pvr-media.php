@@ -251,8 +251,10 @@ class PVREV_Media {
 				wp_send_json_error( [ 'message' => __( 'No file uploaded', 'pvr-media-reviews-for-woocommerce' ) ], 400 );
 			}
 
-			$max_photos        = absint( get_option( 'pvr_max_photos', 5 ) );
-			$max_videos        = absint( get_option( 'pvr_max_videos', 3 ) );
+			// Same [0,10] clamp as the front-end config so client and server
+			// validation never diverge.
+			$max_photos        = max( 0, min( 10, absint( get_option( 'pvr_max_photos', 5 ) ) ) );
+			$max_videos        = max( 0, min( 10, absint( get_option( 'pvr_max_videos', 3 ) ) ) );
 			$max_photo_size_mb = (float) get_option( 'pvr_max_photo_size_mb', 8 );
 			$min_photo_size_mb = (float) get_option( 'pvr_min_photo_size_mb', 0.01 );
 			$min_video_size_mb = (float) get_option( 'pvr_min_video_size_mb', 0.1 );

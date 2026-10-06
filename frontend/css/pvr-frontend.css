@@ -1516,7 +1516,7 @@
   font-size: 13px;
 }
 
-/* Which product this review is written for — compact identity row. */
+/* Which product this review is written for — identity row. */
 .pvr-form__product {
   display: flex;
   align-items: center;
@@ -1543,6 +1543,12 @@
   display: block;
 }
 
+.pvr-form-picker__thumb-placeholder {
+  width: 55%;
+  height: 55%;
+  color: #94a3b8;
+}
+
 .pvr-form__product-name {
   min-width: 0;
   font-size: 16px;
@@ -1551,18 +1557,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* Standalone fixed-product preview: compact, subordinate to the selector. */
-.pvr-form__product--compact .pvr-form__product-thumb {
-  flex-basis: 56px;
-  width: 56px;
-  height: 56px;
-  border-radius: 12px;
-}
-
-.pvr-form__product--compact .pvr-form__product-name {
-  font-size: 14px;
 }
 
 .pvr-form__meta {
@@ -1849,6 +1843,8 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  /* Submit button (meta) on the right, status message on the left. */
+  flex-direction: row-reverse;
   gap: 14px;
   flex-wrap: wrap;
   padding-top: 4px;
@@ -1857,6 +1853,8 @@
 .pvr-form__submit-meta {
   display: grid;
   gap: 10px;
+  justify-items: end;
+  text-align: right;
 }
 
 .pvr-form__message {

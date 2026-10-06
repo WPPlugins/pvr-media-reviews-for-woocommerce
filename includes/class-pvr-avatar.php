@@ -14,6 +14,12 @@ class PVREV_Avatar {
 		$is_profile_form = isset( $_POST['is_profile_avatar'] ) && '1' === $_POST['is_profile_avatar'];
 		$user_id         = get_current_user_id();
 
+		// Review form avatar can be disabled in Settings → Display fields
+		// (the account profile avatar is a separate feature and stays on).
+		if ( $is_review_form && 'yes' !== get_option( 'pvr_show_avatar', 'yes' ) ) {
+			wp_send_json_error( [ 'message' => __( 'Avatar upload is disabled', 'pvr-media-reviews-for-woocommerce' ) ], 403 );
+		}
+
 		// For review form, we allow guests to upload an avatar that will be tied to the comment.
 		// For profile form, user must be logged in to change their profile avatar.
 		if ( ( ! $is_review_form || $is_profile_form ) && $user_id <= 0 ) {

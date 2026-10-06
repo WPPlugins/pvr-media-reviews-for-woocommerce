@@ -156,6 +156,14 @@ class PVREV_Hooks {
         add_action( 'wp_ajax_pvrev_search_picker_products', [ __CLASS__, 'handle_search_picker_products' ] );
         add_action( 'wp_ajax_nopriv_pvrev_search_picker_products', [ __CLASS__, 'handle_search_picker_products' ] );
 
+        // Media type toggles (Settings → Display fields): force the limits
+        // to 0 when uploads are disabled. One hook covers every reader:
+        // form template, localized JS config, PHP upload validation.
+        add_filter( 'option_pvr_max_photos', [ __CLASS__, 'gate_photo_limit' ] );
+        add_filter( 'option_pvr_max_videos', [ __CLASS__, 'gate_video_limit' ] );
+        add_filter( 'default_option_pvr_max_photos', [ __CLASS__, 'gate_photo_limit' ] );
+        add_filter( 'default_option_pvr_max_videos', [ __CLASS__, 'gate_video_limit' ] );
+
         // Warn about outdated theme template overrides (admin only).
         add_action( 'admin_notices', [ __CLASS__, 'template_override_notice' ] );
 
@@ -819,7 +827,7 @@ class PVREV_Hooks {
             'recaptcha_site_key' => get_option( 'pvr_recaptcha_site_key', '' ),
             'honeypot_enabled'   => 'yes' === get_option( 'pvr_honeypot_enabled', 'yes' ),
             'product_id'      => ( function_exists( 'is_product' ) && is_product() ) ? get_the_ID() : 0,
-            'max_photos'      => absint( get_option( 'pvr_max_photos', 5 ) ),
+            'max_photos'      => max( 0, min( 10, absint( get_option( 'pvr_max_photos', 5 ) ) ) ),
             'max_videos'      => max( 0, min( 10, absint( get_option( 'pvr_max_videos', 3 ) ) ) ),
             'max_photo_mb'    => max( 1, (float) get_option( 'pvr_max_photo_size_mb', 8 ) ),
             'min_photo_mb'    => max( 0, (float) get_option( 'pvr_min_photo_size_mb', 0.01 ) ),
@@ -1058,7 +1066,7 @@ class PVREV_Hooks {
         return [
             'review-item.php'  => '1.1.2',
             'review-list.php'  => '1.1.2',
-            'review-form.php'  => '1.1.4',
+            'review-form.php'  => '1.1.6',
         ];
     }
 
@@ -1132,6 +1140,26 @@ class PVREV_Hooks {
             wp_send_json_success( [ 'message' => 'Uploads finished and processed' ] );
         }
         wp_send_json_error( [ 'message' => 'Invalid comment ID' ] );
+    }
+
+    /**
+     * Photo upload toggle (Settings → Display fields): 0 limit when off.
+     *
+     * @param mixed $value Stored option value.
+     * @return int
+     */
+    public static function gate_photo_limit( $value ) {
+        return 'yes' === get_option( 'pvr_allow_photo_upload', 'yes' ) ? (int) $value : 0;
+    }
+
+    /**
+     * Video upload toggle (Settings → Display fields): 0 limit when off.
+     *
+     * @param mixed $value Stored option value.
+     * @return int
+     */
+    public static function gate_video_limit( $value ) {
+        return 'yes' === get_option( 'pvr_allow_video_upload', 'yes' ) ? (int) $value : 0;
     }
 
     /**
@@ -1215,21 +1243,29 @@ class PVREV_Hooks {
         ?>
         <div class="pvr-form-section pvr-form-standalone">
         <?php
-        // Standalone header. With the picker enabled the selector itself
-        // represents the product, so no separate product row is rendered;
-        // with a fixed product the compact identity row shows it.
+        // Standalone header: the selected product is confirmed by the
+        // identity row right under the title, matching the product-page
+        // form header. JS updates it when the picker changes the product.
         ?>
         <h3 class="pvr-form__title"><?php esc_html_e( 'Share your experience', 'pvr-media-reviews-for-woocommerce' ); ?></h3>
         <?php
-        if ( $product_id > 0 && ! $picker ) {
+        // Selected-product confirmation row — same size and position as the
+        // product-page form header. Updated by JS when the picked product
+        // changes (standalone picker mode).
+        if ( $product_id > 0 && 'yes' === get_option( 'pvr_show_product_info', 'yes' ) ) {
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Local template output variable.
             $pvr_wrapper_product_img = get_the_post_thumbnail( $product_id, 'thumbnail', [ 'loading' => 'lazy', 'decoding' => 'async', 'alt' => get_the_title( $product_id ) ] );
             ?>
-            <div class="pvr-form__product pvr-form__product--compact" data-pvr-product-row>
+            <div class="pvr-form__product" data-pvr-product-row>
                 <span class="pvr-form__product-thumb">
                     <?php
                     if ( $pvr_wrapper_product_img ) {
                         echo $pvr_wrapper_product_img; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized WP thumbnail markup.
+                    } else {
+                        // No featured image: neutral image placeholder.
+                        ?>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="pvr-form-picker__thumb-placeholder" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="M21 15l-5-5L5 21"></path></svg>
+                        <?php
                     }
                     ?>
                 </span>
@@ -1253,11 +1289,15 @@ class PVREV_Hooks {
                         value="<?php echo esc_attr( $selected_title ); ?>"
                         placeholder="<?php esc_attr_e( 'Search product…', 'pvr-media-reviews-for-woocommerce' ); ?>"
                         autocomplete="off"
+                        role="combobox"
+                        aria-expanded="false"
+                        aria-autocomplete="list"
+                        aria-controls="pvr-review-form-picker-dropdown"
                         data-category-id="<?php echo esc_attr( $category_id ); ?>"
                         data-ids="<?php echo esc_attr( implode( ',', $ids_list ) ); ?>"
                         data-exclude="<?php echo esc_attr( implode( ',', $exclude_ids ) ); ?>"
                         data-counts="<?php echo esc_attr( $show_counts ? '1' : '0' ); ?>">
-                    <div class="pvr-form-picker__dropdown" hidden></div>
+                    <div class="pvr-form-picker__dropdown" id="pvr-review-form-picker-dropdown" role="listbox" hidden></div>
                 </div>
             </div>
             <?php
@@ -1371,7 +1411,14 @@ class PVREV_Hooks {
             ];
         }
 
-        $products = get_posts( $query_args );
+        $cache_key = 'picker_products_' . md5( (string) wp_json_encode( $query_args ) );
+        $products  = PVREV_Cache::remember(
+            $cache_key,
+            static function () use ( $query_args ) {
+                return get_posts( $query_args );
+            },
+            10 * MINUTE_IN_SECONDS
+        );
 
         if ( ! empty( $exclude ) ) {
             $products = array_values(
@@ -1511,7 +1558,14 @@ class PVREV_Hooks {
             }
         }
 
-        $products = get_posts( $query_args );
+        $cache_key = 'picker_products_' . md5( (string) wp_json_encode( $query_args ) );
+        $products  = PVREV_Cache::remember(
+            $cache_key,
+            static function () use ( $query_args ) {
+                return get_posts( $query_args );
+            },
+            10 * MINUTE_IN_SECONDS
+        );
 
         if ( ! empty( $exclude ) ) {
             $products = array_values(

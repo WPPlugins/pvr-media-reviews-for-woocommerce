@@ -1083,5 +1083,14 @@
   "The product can also be preselected per link: append ?pvr_product=123 to the page URL (attribute product, if set, wins over the URL parameter).": "El producto también puede preseleccionarse por enlace: añade ?pvr_product=123 a la URL de la página (el atributo product, si está definido, tiene prioridad sobre el parámetro URL).",
   "Share more about your experience...": "Comparte más sobre tu experiencia...",
   "Share your experience": "Comparte tu experiencia",
-  "Your profile": "Tu perfil"
+  "Your profile": "Tu perfil",
+  "Reviewer avatar": "Avatar del revisor",
+  "Reviewer photo block in the review form (guests and logged-in users can attach a photo).": "Bloque de foto del revisor en el formulario (invitados y registrados pueden adjuntar una foto).",
+  "Photo upload": "Subida de fotos",
+  "When off, photos cannot be attached to reviews (the photo count limit is ignored).": "Cuando está desactivado, no se pueden adjuntar fotos (el límite de fotos se ignora).",
+  "Video upload": "Subida de vídeos",
+  "When off, videos cannot be attached to reviews (the video count limit is ignored).": "Cuando está desactivado, no se pueden adjuntar vídeos (el límite de vídeos se ignora).",
+  "Avatar upload is disabled": "La subida de avatar está desactivada",
+  "Product info": "Información del producto",
+  "Show the product photo and name inside the review form so customers see which product they are reviewing.": "Muestra la foto y el nombre del producto en el formulario para que el cliente vea qué producto está reseñando."
 }

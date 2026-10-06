@@ -1097,5 +1097,14 @@
   "The product can also be preselected per link: append ?pvr_product=123 to the page URL (attribute product, if set, wins over the URL parameter).": "Товар также можно предвыбирать ссылкой: добавьте к URL страницы параметр ?pvr_product=123 (атрибут product, если задан, имеет приоритет над URL-параметром).",
   "Share more about your experience...": "Расскажите подробнее о вашем опыте...",
   "Share your experience": "Поделитесь впечатлениями",
-  "Your profile": "Ваш профиль"
+  "Your profile": "Ваш профиль",
+  "Reviewer avatar": "Аватар рецензента",
+  "Reviewer photo block in the review form (guests and logged-in users can attach a photo).": "Блок с фото рецензента в форме отзыва (гости и залогиненные могут прикрепить фото).",
+  "Photo upload": "Загрузка фото",
+  "When off, photos cannot be attached to reviews (the photo count limit is ignored).": "Когда выключено, к отзывам нельзя прикреплять фото (лимит количества фото игнорируется).",
+  "Video upload": "Загрузка видео",
+  "When off, videos cannot be attached to reviews (the video count limit is ignored).": "Когда выключено, к отзывам нельзя прикреплять видео (лимит количества видео игнорируется).",
+  "Avatar upload is disabled": "Загрузка аватара отключена",
+  "Product info": "Информация о товаре",
+  "Show the product photo and name inside the review form so customers see which product they are reviewing.": "Показывать фото и название товара в форме отзыва, чтобы покупатель видел, какой товар рецензирует."
 }

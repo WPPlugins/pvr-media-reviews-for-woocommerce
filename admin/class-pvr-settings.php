@@ -1015,6 +1015,10 @@ class PVREV_Settings {
             'pvr_show_pros_cons'                => 'checkbox',
             'pvr_show_phone'                    => 'checkbox',
             'pvr_show_city'                     => 'checkbox',
+            'pvr_show_avatar'                   => 'checkbox',
+            'pvr_show_product_info'             => 'checkbox',
+            'pvr_allow_photo_upload'            => 'checkbox',
+            'pvr_allow_video_upload'            => 'checkbox',
             'pvr_auto_approve_all'              => 'checkbox',
             'pvr_auto_approve_registered'       => 'checkbox',
             'pvr_require_purchase'              => 'checkbox',
@@ -1233,6 +1237,10 @@ class PVREV_Settings {
                 'pvr_show_pros_cons',
                 'pvr_show_phone',
                 'pvr_show_city',
+                'pvr_show_avatar',
+                'pvr_show_product_info',
+                'pvr_allow_photo_upload',
+                'pvr_allow_video_upload',
                 'pvr_require_purchase',
                 'pvr_reply_status_default',
                 'pvr_privacy_policy_url',
@@ -1390,7 +1398,7 @@ class PVREV_Settings {
                 break;
             case 'enum_access':
                 $value = sanitize_key( (string) $raw );
-                update_option( $option_name, in_array( $value, [ 'all', 'registered', 'buyers' ], true ) ? $value : 'all' );
+                update_option( $option_name, in_array( $value, [ 'all', 'registered', 'buyers', 'none' ], true ) ? $value : 'all' );
                 break;
             case 'enum_reply_status':
                 $value = sanitize_key( (string) $raw );
@@ -1476,6 +1484,7 @@ class PVREV_Settings {
                     <option value="all" <?php selected( get_option( 'pvr_can_reply', 'all' ), 'all' ); ?>><?php esc_html_e( 'All visitors', 'pvr-media-reviews-for-woocommerce' ); ?></option>
                     <option value="registered" <?php selected( get_option( 'pvr_can_reply', 'all' ), 'registered' ); ?>><?php esc_html_e( 'Registered users', 'pvr-media-reviews-for-woocommerce' ); ?></option>
                     <option value="buyers" <?php selected( get_option( 'pvr_can_reply', 'all' ), 'buyers' ); ?>><?php esc_html_e( 'Only customers (bought product)', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                    <option value="none" <?php selected( get_option( 'pvr_can_reply', 'all' ), 'none' ); ?>><?php esc_html_e( 'Disabled', 'pvr-media-reviews-for-woocommerce' ); ?></option>
                 </select>
             </div>
 
@@ -1485,12 +1494,57 @@ class PVREV_Settings {
                     <option value="all" <?php selected( get_option( 'pvr_can_vote', 'all' ), 'all' ); ?>><?php esc_html_e( 'All visitors', 'pvr-media-reviews-for-woocommerce' ); ?></option>
                     <option value="registered" <?php selected( get_option( 'pvr_can_vote', 'all' ), 'registered' ); ?>><?php esc_html_e( 'Registered users', 'pvr-media-reviews-for-woocommerce' ); ?></option>
                     <option value="buyers" <?php selected( get_option( 'pvr_can_vote', 'all' ), 'buyers' ); ?>><?php esc_html_e( 'Only customers (bought product)', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                    <option value="none" <?php selected( get_option( 'pvr_can_vote', 'all' ), 'none' ); ?>><?php esc_html_e( 'Disabled', 'pvr-media-reviews-for-woocommerce' ); ?></option>
                 </select>
             </div>
         </div>
 
         <div class="pvr-card">
             <p class="pvr-card-title"><?php esc_html_e( 'Display fields', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Reviewer avatar', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Reviewer photo block in the review form (guests and logged-in users can attach a photo).', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <label class="pvr-toggle">
+                    <input type="checkbox" name="pvr_show_avatar" value="yes" <?php checked( 'yes', get_option( 'pvr_show_avatar', 'yes' ) ); ?>>
+                    <span class="pvr-toggle-slider"></span>
+                </label>
+            </div>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Product info', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Show the product photo and name inside the review form so customers see which product they are reviewing.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <label class="pvr-toggle">
+                    <input type="checkbox" name="pvr_show_product_info" value="yes" <?php checked( 'yes', get_option( 'pvr_show_product_info', 'yes' ) ); ?>>
+                    <span class="pvr-toggle-slider"></span>
+                </label>
+            </div>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Photo upload', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'When off, photos cannot be attached to reviews (the photo count limit is ignored).', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <label class="pvr-toggle">
+                    <input type="checkbox" name="pvr_allow_photo_upload" value="yes" <?php checked( 'yes', get_option( 'pvr_allow_photo_upload', 'yes' ) ); ?>>
+                    <span class="pvr-toggle-slider"></span>
+                </label>
+            </div>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Video upload', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'When off, videos cannot be attached to reviews (the video count limit is ignored).', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <label class="pvr-toggle">
+                    <input type="checkbox" name="pvr_allow_video_upload" value="yes" <?php checked( 'yes', get_option( 'pvr_allow_video_upload', 'yes' ) ); ?>>
+                    <span class="pvr-toggle-slider"></span>
+                </label>
+            </div>
 
             <div class="pvr-row">
                 <div class="pvr-row-label"><?php esc_html_e( 'Pros & Cons', 'pvr-media-reviews-for-woocommerce' ); ?></div>
@@ -1678,7 +1732,7 @@ class PVREV_Settings {
                     <div class="pvr-row">
                         <div class="pvr-row-label"><?php esc_html_e( 'Max Photos per Review', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                         <div class="pvr-range">
-                            <input type="number" class="pvr-input-single" name="pvr_max_photos" value="<?php echo esc_attr( get_option( 'pvr_max_photos', 5 ) ); ?>" min="0">
+                            <input type="number" class="pvr-input-single" name="pvr_max_photos" value="<?php echo esc_attr( get_option( 'pvr_max_photos', 5 ) ); ?>" min="0" max="10">
                         </div>
                     </div>
 
@@ -1811,7 +1865,7 @@ class PVREV_Settings {
                     <div class="pvr-row">
                         <div class="pvr-row-label"><?php esc_html_e( 'Max Videos per Review', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                         <div class="pvr-range">
-                            <input type="number" class="pvr-input-single" name="pvr_max_videos" value="<?php echo esc_attr( get_option( 'pvr_max_videos', 3 ) ); ?>" min="0">
+                            <input type="number" class="pvr-input-single" name="pvr_max_videos" value="<?php echo esc_attr( get_option( 'pvr_max_videos', 3 ) ); ?>" min="0" max="10">
                         </div>
                     </div>
 

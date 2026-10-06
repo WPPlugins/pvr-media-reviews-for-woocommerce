@@ -83,6 +83,12 @@ class PVREV_Installer {
 			return;
 		}
 
+		// Repair already failed recently (e.g. no CREATE privilege): back off
+		// for an hour instead of re-running dbDelta on every request.
+		if ( get_transient( 'pvr_schema_backoff' ) ) {
+			return;
+		}
+
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SHOW TABLES probe with a static LIKE pattern.
 		$existing = $wpdb->get_col( "SHOW TABLES LIKE '%pvr_%'" );
 
@@ -117,8 +123,10 @@ class PVREV_Installer {
 			add_action( 'admin_notices', [ self::class, 'render_schema_repaired_notice' ] );
 		} else {
 			// Could not create the tables (e.g. no CREATE privilege): notify
-			// admins instead of failing silently.
+			// admins and back off for an hour instead of re-running the
+			// heavy sync on every request.
 			set_transient( 'pvr_schema_broken', implode( ', ', $missing ), 12 * HOUR_IN_SECONDS );
+			set_transient( 'pvr_schema_backoff', '1', HOUR_IN_SECONDS );
 			add_action( 'admin_notices', [ self::class, 'render_schema_broken_notice' ] );
 		}
 	}
@@ -432,6 +440,10 @@ class PVREV_Installer {
 		$defaults = [
 			'pvr_max_photos'                 => 5,
 			'pvr_max_videos'                 => 3,
+			'pvr_show_avatar'                => 'yes',
+			'pvr_show_product_info'          => 'yes',
+			'pvr_allow_photo_upload'         => 'yes',
+			'pvr_allow_video_upload'         => 'yes',
 			'pvr_max_photo_size_mb'          => 8,
 			'pvr_min_photo_size_mb'          => 0.01,
 			'pvr_max_video_size_mb'          => 500,
