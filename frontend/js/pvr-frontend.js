@@ -10,6 +10,12 @@
     var mediaGridCache = {};
     var _pvrGridFromAllMedia = false;
     var preloadedMediaUrls = {};
+    // Single window resize listener for the avatar crop modal: the modal
+    // lives inside the review form and is recreated whenever the product
+    // picker swaps form.innerHTML, so binding it per init would stack
+    // listeners holding detached nodes.
+    var activeAvatarCropResize = null;
+    var avatarCropResizeBound = false;
 
     function getReviewContainer() {
         var c = document.getElementById('pvr-injected-reviews');
@@ -759,11 +765,19 @@
             });
         }
 
-        window.addEventListener('resize', function() {
+        activeAvatarCropResize = function() {
             if (cropModal && cropModal.style.display !== 'none' && cropState.naturalWidth && cropState.naturalHeight) {
                 prepareCropLayout();
             }
-        });
+        };
+        if (!avatarCropResizeBound) {
+            avatarCropResizeBound = true;
+            window.addEventListener('resize', function() {
+                if (typeof activeAvatarCropResize === 'function') {
+                    activeAvatarCropResize();
+                }
+            });
+        }
 
         input.addEventListener('change', async function() {
             var file = input.files && input.files[0] ? input.files[0] : null;
@@ -3484,6 +3498,11 @@
 
             var reviewModal = document.getElementById('pvr-review-form-modal');
             var thankyouClose = document.getElementById('pvr-thankyou-close');
+            // Standalone [pvr_review_form] keeps the thank-you screen: the
+            // fields come back only when another product is picked or the
+            // page is reloaded. The product-page form (rendered inside
+            // #pvr-review-form-modal) keeps its Close button + auto-close.
+            var isStandaloneForm = !!form.closest('.pvr-form-standalone');
 
             function closeThankYouModal() {
                 if (reviewModal) {
@@ -3502,11 +3521,17 @@
                 syncBodyModalClass();
             }
 
-            if (thankyouClose) {
-                thankyouClose.addEventListener('click', closeThankYouModal);
-            }
+            if (isStandaloneForm) {
+                if (thankyouClose) {
+                    thankyouClose.hidden = true;
+                }
+            } else {
+                if (thankyouClose) {
+                    thankyouClose.addEventListener('click', closeThankYouModal);
+                }
 
-            window.setTimeout(closeThankYouModal, 5000);
+                window.setTimeout(closeThankYouModal, 5000);
+            }
         } catch (error) {
             var errMsg = error && error.message ? error.message : getText('review_submit_failed', 'Failed to submit review');
             if (window.PVREVUpload && typeof window.PVREVUpload.resetFormMode === 'function') {
@@ -3771,6 +3796,13 @@
         var debounceTimer = null;
         var items = [];
         var activeIndex = -1;
+        // Guards against out-of-order responses: a focus request and a
+        // typing request can land in any order.
+        var requestSeq = 0;
+        // Title of the product shown in the field (picked from the list or
+        // preselected) — focus re-opens the full list for it instead of
+        // searching for its own name.
+        var pinnedTitle = input.value.trim();
 
         function closeDropdown() {
             dropdown.hidden = true;
@@ -3792,7 +3824,7 @@
                 empty.textContent = getText('picker_no_results', 'No products found');
                 dropdown.appendChild(empty);
                 dropdown.hidden = false;
-                input.setAttribute('aria-expanded', 'false');
+                input.setAttribute('aria-expanded', 'true');
                 input.removeAttribute('aria-activedescendant');
                 return;
             }
@@ -3856,6 +3888,7 @@
 
         function select(item) {
             closeDropdown();
+            pinnedTitle = item.title;
             input.value = item.title;
             updateProductRow(item);
             loadStandaloneForm(item.id);
@@ -3911,18 +3944,24 @@
             }
         }
 
-        function search() {
-            var query = input.value.trim();
-            if (query.length < 2) {
+        // forceDefault (focus / cleared field) requests the full
+        // shortcode-sorted list instead of filtering by the input value.
+        function search(forceDefault) {
+            var query = forceDefault ? '' : input.value.trim();
+            // Short queries only stay open when the on-focus list is enabled;
+            // the server returns the full list for them.
+            if (query.length < 2 && input.dataset.list === '0') {
                 closeDropdown();
                 return;
             }
 
+            var seq = ++requestSeq;
             var formData = new FormData();
             formData.append('action', 'pvrev_search_picker_products');
             formData.append('nonce', (window.PVREV && PVREV.nonce) || '');
             formData.append('query', query);
-            formData.append('limit', '100');
+            formData.append('limit', input.dataset.limit || '100');
+            if (input.dataset.sort) formData.append('sort', input.dataset.sort);
             if (input.dataset.categoryId) formData.append('category_id', input.dataset.categoryId);
             if (input.dataset.ids) formData.append('ids', input.dataset.ids);
             if (input.dataset.exclude) formData.append('exclude', input.dataset.exclude);
@@ -3935,20 +3974,31 @@
             })
             .then(function(response) { return response.json(); })
             .then(function(result) {
+                if (seq !== requestSeq) return;
                 renderItems(result && result.success && Array.isArray(result.data) ? result.data : []);
             })
             .catch(function() {
+                if (seq !== requestSeq) return;
                 closeDropdown();
             });
         }
 
         input.addEventListener('input', function() {
+            if (input.value.trim() !== pinnedTitle) {
+                pinnedTitle = '';
+            }
             clearTimeout(debounceTimer);
             debounceTimer = setTimeout(search, 300);
         });
 
         input.addEventListener('focus', function() {
-            if (input.value.trim().length >= 2) search();
+            clearTimeout(debounceTimer);
+            var value = input.value.trim();
+            var allowDefaultList = input.dataset.list !== '0';
+            // Empty field or the product currently in the field: open the
+            // full list so the customer can recognise their product without
+            // recalling its exact name. Any other text is an active search.
+            search(allowDefaultList && (!value || value === pinnedTitle));
         });
 
         input.addEventListener('keydown', function(e) {
@@ -3961,9 +4011,15 @@
                 e.preventDefault();
                 activeIndex = Math.max(activeIndex - 1, 0);
                 markActive();
-            } else if (e.key === 'Enter' && activeIndex >= 0) {
-                e.preventDefault();
-                select(items[activeIndex]);
+            } else if (e.key === 'Enter') {
+                if (activeIndex >= 0) {
+                    e.preventDefault();
+                    select(items[activeIndex]);
+                } else {
+                    // The list is open on focus — Enter without a highlighted
+                    // row must not submit the form.
+                    e.preventDefault();
+                }
             } else if (e.key === 'Escape') {
                 closeDropdown();
             }
@@ -4026,8 +4082,21 @@
             if (!id) {
                 return;
             }
-            if (form.classList.contains('pvr-form--uploading') || form.classList.contains('pvr-form--thankyou')) {
+            // Never swap the DOM while media is uploading.
+            if (form.classList.contains('pvr-form--uploading')) {
                 return;
+            }
+
+            // The swap re-renders the form markup: it wipes the media
+            // preview, so the queued upload state has to go with it. It also
+            // leaves the thank-you screen behind — on the standalone form
+            // that screen is sticky and only a product change (or a reload)
+            // brings the fields back.
+            if (window.PVREVUpload && typeof window.PVREVUpload.resetFormMode === 'function') {
+                window.PVREVUpload.resetFormMode();
+            }
+            if (window.PVREVUpload && typeof window.PVREVUpload.reset === 'function') {
+                window.PVREVUpload.reset();
             }
 
             form.classList.add('pvr-form--picker-loading');

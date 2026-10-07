@@ -29,7 +29,6 @@ class PVREV_Settings {
 
         add_action( 'pvrev_settings_tab_content_general', [ self::class, 'render_tab_general' ] );
         add_action( 'pvrev_settings_tab_content_limits', [ self::class, 'render_tab_limits' ] );
-        add_action( 'pvrev_settings_tab_content_security', [ self::class, 'render_tab_security' ] );
         add_action( 'pvrev_settings_tab_content_media', [ self::class, 'render_tab_media' ] );
         add_action( 'pvrev_settings_tab_content_review_form', [ self::class, 'render_tab_review_form' ] );
         add_action( 'pvrev_save_settings_review_form', [ self::class, 'save_review_form' ] );
@@ -110,7 +109,6 @@ class PVREV_Settings {
             [
                 'general'       => __( 'General Settings', 'pvr-media-reviews-for-woocommerce' ),
                 'limits'        => __( 'Limits & Anti-spam', 'pvr-media-reviews-for-woocommerce' ),
-                'security'      => __( 'Security', 'pvr-media-reviews-for-woocommerce' ),
                 'media'         => __( 'Media', 'pvr-media-reviews-for-woocommerce' ),
                 'review_form'   => __( 'Review Form Widget', 'pvr-media-reviews-for-woocommerce' ),
                 'notifications' => __( 'Emails & Notifications', 'pvr-media-reviews-for-woocommerce' ),
@@ -542,7 +540,7 @@ class PVREV_Settings {
             }
         }
 
-		$free_tab_order = [ 'general', 'limits', 'security', 'media', 'review_form', 'notifications', 'import_export', 'design', 'system' ];
+		$free_tab_order = [ 'general', 'limits', 'media', 'review_form', 'notifications', 'import_export', 'design', 'system' ];
         $free_tabs      = [];
         $other_tabs     = [];
 
@@ -1249,16 +1247,6 @@ class PVREV_Settings {
                 'pvr_reviews_show_more',
             ],
             'limits' => [
-                'pvr_min_name_len',
-                'pvr_max_name_len',
-                'pvr_min_review_len',
-                'pvr_max_review_len',
-                'pvr_min_reply_len',
-                'pvr_max_reply_len',
-                'pvr_min_pros_cons_len',
-                'pvr_max_pros_cons_len',
-            ],
-            'security' => [
                 'pvr_ip_limit_reviews_day',
                 'pvr_user_limit_reviews_day',
                 'pvr_ip_limit_media_count_day',
@@ -1270,6 +1258,14 @@ class PVREV_Settings {
                 'pvr_recaptcha_threshold',
                 'pvr_allowed_photo_types',
                 'pvr_allowed_video_types',
+                'pvr_min_name_len',
+                'pvr_max_name_len',
+                'pvr_min_review_len',
+                'pvr_max_review_len',
+                'pvr_min_reply_len',
+                'pvr_max_reply_len',
+                'pvr_min_pros_cons_len',
+                'pvr_max_pros_cons_len',
             ],
             'media' => [
                 'pvr_max_photos',
@@ -1627,6 +1623,10 @@ class PVREV_Settings {
      * @return void
      */
     public static function render_tab_limits() {
+        $raw_photo = get_option( 'pvr_allowed_photo_types', [ 'image/jpeg', 'image/png', 'image/webp', 'image/gif' ] );
+        $raw_video = get_option( 'pvr_allowed_video_types', [ 'video/mp4', 'video/webm', 'video/quicktime' ] );
+        $allowed_photo_types = is_array( $raw_photo ) ? $raw_photo : array_map( 'trim', explode( ',', (string) $raw_photo ) );
+        $allowed_video_types = is_array( $raw_video ) ? $raw_video : array_map( 'trim', explode( ',', (string) $raw_video ) );
         ?>
         <p class="pvr-section-label"><?php esc_html_e( 'Text Length', 'pvr-media-reviews-for-woocommerce' ); ?></p>
         <div class="pvr-card">
@@ -1674,6 +1674,111 @@ class PVREV_Settings {
                     <span class="pvr-range-unit"><?php esc_html_e( 'Max', 'pvr-media-reviews-for-woocommerce' ); ?></span>
                     <input type="number" name="pvr_max_pros_cons_len" value="<?php echo esc_attr( get_option( 'pvr_max_pros_cons_len', 500 ) ); ?>" min="0">
                 </div>
+            </div>
+        </div>
+        <p class="pvr-section-label"><?php esc_html_e( 'Anti-spam', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+        <div class="pvr-card">
+            <p class="pvr-card-title"><?php esc_html_e( 'IP Rate-limiting', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Reviews from IP / Day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Maximum number of reviews one visitor can submit per day (by IP address)', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <div class="pvr-range">
+                    <input type="number" class="pvr-input-single" name="pvr_ip_limit_reviews_day" value="<?php echo esc_attr( get_option( 'pvr_ip_limit_reviews_day', 10 ) ); ?>" min="0">
+                </div>
+            </div>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Reviews from User / Day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Maximum number of reviews one registered user account can submit per day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <div class="pvr-range">
+                    <input type="number" class="pvr-input-single" name="pvr_user_limit_reviews_day" value="<?php echo esc_attr( get_option( 'pvr_user_limit_reviews_day', 20 ) ); ?>" min="0">
+                </div>
+            </div>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Media Files / Day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Maximum number of photo and video files one visitor can upload per day (by IP address)', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <div class="pvr-range">
+                    <input type="number" class="pvr-input-single" name="pvr_ip_limit_media_count_day" value="<?php echo esc_attr( get_option( 'pvr_ip_limit_media_count_day', 12 ) ); ?>" min="0">
+                </div>
+            </div>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Media Weight (MB) / Day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Maximum total size of all media files one visitor can upload per day (by IP address)', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <div class="pvr-range">
+                    <input type="number" step="0.1" class="pvr-input-single" name="pvr_ip_limit_media_weight_day" value="<?php echo esc_attr( get_option( 'pvr_ip_limit_media_weight_day', 1500 ) ); ?>" min="0">
+                </div>
+            </div>
+        </div>
+
+        <div class="pvr-card">
+            <p class="pvr-card-title"><?php esc_html_e( 'Bot protection', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Enable hidden field protection', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Adds an invisible honeypot field that bots fill automatically, blocking spam submissions', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <label class="pvr-toggle">
+                    <input type="checkbox" name="pvr_honeypot_enabled" value="yes" <?php checked( 'yes', get_option( 'pvr_honeypot_enabled', 'yes' ) ); ?>>
+                    <span class="pvr-toggle-slider"></span>
+                </label>
+            </div>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Enable', 'pvr-media-reviews-for-woocommerce' ); ?> reCAPTCHA v3</div>
+                    <div class="pvr-row-desc"><?php printf( esc_html__( 'Google reCAPTCHA v3 scores visitors to block bots. Get your keys at %sGoogle reCAPTCHA Admin%s', 'pvr-media-reviews-for-woocommerce' ), '<a href="https://www.google.com/recaptcha/admin" target="_blank" rel="noopener noreferrer">', '</a>' ); ?></div>
+                </div>
+                <label class="pvr-toggle">
+                    <input type="checkbox" name="pvr_captcha_enabled" value="yes" <?php checked( 'yes', get_option( 'pvr_captcha_enabled', 'no' ) ); ?>>
+                    <span class="pvr-toggle-slider"></span>
+                </label>
+            </div>
+
+            <div class="pvr-row">
+                <div class="pvr-row-label"><?php esc_html_e( 'Site Key', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <input type="text" name="pvr_recaptcha_site_key" value="<?php echo esc_attr( get_option( 'pvr_recaptcha_site_key', '' ) ); ?>">
+            </div>
+
+            <div class="pvr-row">
+                <div class="pvr-row-label"><?php esc_html_e( 'Secret Key', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <input type="text" name="pvr_recaptcha_secret_key" value="<?php echo esc_attr( get_option( 'pvr_recaptcha_secret_key', '' ) ); ?>">
+            </div>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Threshold', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Minimum score (0.0 – 1.0) to allow submission. Lower values block more visitors. Default: 0.5', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <div class="pvr-range">
+                    <input type="number" step="0.1" class="pvr-input-single" name="pvr_recaptcha_threshold" value="<?php echo esc_attr( get_option( 'pvr_recaptcha_threshold', 0.5 ) ); ?>" min="0" max="1">
+                </div>
+            </div>
+        </div>
+
+        <div class="pvr-card">
+            <p class="pvr-card-title"><?php esc_html_e( 'Allowed MIME types', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+            <div class="pvr-row">
+                <div class="pvr-row-label"><?php esc_html_e( 'Allowed photo MIME types', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <input type="text" id="pvr_allowed_photo_types" name="pvr_allowed_photo_types" value="<?php echo esc_attr( implode( ', ', is_array( $allowed_photo_types ) ? $allowed_photo_types : [] ) ); ?>">
+            </div>
+
+            <div class="pvr-row">
+                <div class="pvr-row-label"><?php esc_html_e( 'Allowed video MIME types', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <input type="text" id="pvr_allowed_video_types" name="pvr_allowed_video_types" value="<?php echo esc_attr( implode( ', ', is_array( $allowed_video_types ) ? $allowed_video_types : [] ) ); ?>">
             </div>
         </div>
         <?php
@@ -1978,122 +2083,6 @@ class PVREV_Settings {
     /**
      * Render Security tab.
 
-     *
-     * @return void
-     */
-    public static function render_tab_security() {
-        $raw_photo = get_option( 'pvr_allowed_photo_types', [ 'image/jpeg', 'image/png', 'image/webp', 'image/gif' ] );
-        $raw_video = get_option( 'pvr_allowed_video_types', [ 'video/mp4', 'video/webm', 'video/quicktime' ] );
-        $allowed_photo_types = is_array( $raw_photo ) ? $raw_photo : array_map( 'trim', explode( ',', (string) $raw_photo ) );
-        $allowed_video_types = is_array( $raw_video ) ? $raw_video : array_map( 'trim', explode( ',', (string) $raw_video ) );
-        ?>
-        <p class="pvr-section-label"><?php esc_html_e( 'Security', 'pvr-media-reviews-for-woocommerce' ); ?></p>
-
-        <div class="pvr-card">
-            <p class="pvr-card-title"><?php esc_html_e( 'IP Rate-limiting', 'pvr-media-reviews-for-woocommerce' ); ?></p>
-
-            <div class="pvr-row">
-                <div>
-                    <div class="pvr-row-label"><?php esc_html_e( 'Reviews from IP / Day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                    <div class="pvr-row-desc"><?php esc_html_e( 'Maximum number of reviews one visitor can submit per day (by IP address)', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                </div>
-                <div class="pvr-range">
-                    <input type="number" class="pvr-input-single" name="pvr_ip_limit_reviews_day" value="<?php echo esc_attr( get_option( 'pvr_ip_limit_reviews_day', 10 ) ); ?>" min="0">
-                </div>
-            </div>
-
-            <div class="pvr-row">
-                <div>
-                    <div class="pvr-row-label"><?php esc_html_e( 'Reviews from User / Day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                    <div class="pvr-row-desc"><?php esc_html_e( 'Maximum number of reviews one registered user account can submit per day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                </div>
-                <div class="pvr-range">
-                    <input type="number" class="pvr-input-single" name="pvr_user_limit_reviews_day" value="<?php echo esc_attr( get_option( 'pvr_user_limit_reviews_day', 20 ) ); ?>" min="0">
-                </div>
-            </div>
-
-            <div class="pvr-row">
-                <div>
-                    <div class="pvr-row-label"><?php esc_html_e( 'Media Files / Day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                    <div class="pvr-row-desc"><?php esc_html_e( 'Maximum number of photo and video files one visitor can upload per day (by IP address)', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                </div>
-                <div class="pvr-range">
-                    <input type="number" class="pvr-input-single" name="pvr_ip_limit_media_count_day" value="<?php echo esc_attr( get_option( 'pvr_ip_limit_media_count_day', 12 ) ); ?>" min="0">
-                </div>
-            </div>
-
-            <div class="pvr-row">
-                <div>
-                    <div class="pvr-row-label"><?php esc_html_e( 'Media Weight (MB) / Day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                    <div class="pvr-row-desc"><?php esc_html_e( 'Maximum total size of all media files one visitor can upload per day (by IP address)', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                </div>
-                <div class="pvr-range">
-                    <input type="number" step="0.1" class="pvr-input-single" name="pvr_ip_limit_media_weight_day" value="<?php echo esc_attr( get_option( 'pvr_ip_limit_media_weight_day', 1500 ) ); ?>" min="0">
-                </div>
-            </div>
-        </div>
-
-        <div class="pvr-card">
-            <p class="pvr-card-title"><?php esc_html_e( 'Bot protection', 'pvr-media-reviews-for-woocommerce' ); ?></p>
-
-            <div class="pvr-row">
-                <div>
-                    <div class="pvr-row-label"><?php esc_html_e( 'Enable hidden field protection', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                    <div class="pvr-row-desc"><?php esc_html_e( 'Adds an invisible honeypot field that bots fill automatically, blocking spam submissions', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                </div>
-                <label class="pvr-toggle">
-                    <input type="checkbox" name="pvr_honeypot_enabled" value="yes" <?php checked( 'yes', get_option( 'pvr_honeypot_enabled', 'yes' ) ); ?>>
-                    <span class="pvr-toggle-slider"></span>
-                </label>
-            </div>
-
-            <div class="pvr-row">
-                <div>
-                    <div class="pvr-row-label"><?php esc_html_e( 'Enable', 'pvr-media-reviews-for-woocommerce' ); ?> reCAPTCHA v3</div>
-                    <div class="pvr-row-desc"><?php printf( esc_html__( 'Google reCAPTCHA v3 scores visitors to block bots. Get your keys at %sGoogle reCAPTCHA Admin%s', 'pvr-media-reviews-for-woocommerce' ), '<a href="https://www.google.com/recaptcha/admin" target="_blank" rel="noopener noreferrer">', '</a>' ); ?></div>
-                </div>
-                <label class="pvr-toggle">
-                    <input type="checkbox" name="pvr_captcha_enabled" value="yes" <?php checked( 'yes', get_option( 'pvr_captcha_enabled', 'no' ) ); ?>>
-                    <span class="pvr-toggle-slider"></span>
-                </label>
-            </div>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Site Key', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <input type="text" name="pvr_recaptcha_site_key" value="<?php echo esc_attr( get_option( 'pvr_recaptcha_site_key', '' ) ); ?>">
-            </div>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Secret Key', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <input type="text" name="pvr_recaptcha_secret_key" value="<?php echo esc_attr( get_option( 'pvr_recaptcha_secret_key', '' ) ); ?>">
-            </div>
-
-            <div class="pvr-row">
-                <div>
-                    <div class="pvr-row-label"><?php esc_html_e( 'Threshold', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                    <div class="pvr-row-desc"><?php esc_html_e( 'Minimum score (0.0 – 1.0) to allow submission. Lower values block more visitors. Default: 0.5', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                </div>
-                <div class="pvr-range">
-                    <input type="number" step="0.1" class="pvr-input-single" name="pvr_recaptcha_threshold" value="<?php echo esc_attr( get_option( 'pvr_recaptcha_threshold', 0.5 ) ); ?>" min="0" max="1">
-                </div>
-            </div>
-        </div>
-
-        <div class="pvr-card">
-            <p class="pvr-card-title"><?php esc_html_e( 'Allowed MIME types', 'pvr-media-reviews-for-woocommerce' ); ?></p>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Allowed photo MIME types', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <input type="text" id="pvr_allowed_photo_types" name="pvr_allowed_photo_types" value="<?php echo esc_attr( implode( ', ', is_array( $allowed_photo_types ) ? $allowed_photo_types : [] ) ); ?>">
-            </div>
-
-            <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Allowed video MIME types', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                <input type="text" id="pvr_allowed_video_types" name="pvr_allowed_video_types" value="<?php echo esc_attr( implode( ', ', is_array( $allowed_video_types ) ? $allowed_video_types : [] ) ); ?>">
-            </div>
-        </div>
-        <?php
-    }
 
     /**
      * Render notification settings tab.

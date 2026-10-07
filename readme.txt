@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.1.7
+Stable tag: 1.1.8
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -33,11 +33,15 @@ Unlike other media review plugins that overwhelm your web server, PVR processes 
 
 * **Photo & Video Reviews** — Customers can attach multiple photos (JPG, PNG, WebP, GIF) and videos (MP4, WebM, MOV) to any review.
 * **Client-Side Video Compression** — Automatic compression in the user's browser with real-time progress preview and thumbnail creation.
+* **Standalone Review Form Widget** — Place the complete review form on any page (e.g. a "Share Your Experience" page) with the [pvr_review_form] shortcode. Includes a product autocomplete with thumbnails; products can be preselected via the shortcode attribute, URL parameter or saved defaults.
+* **Form Field Controls** — Turn the reviewer avatar, photo upload, video upload, product info, Pros/Cons, phone and city on or off; separate Disabled options for review replies and helpful voting.
 * **Reviewer Avatars** — Allow customers to upload custom profile pictures with an interactive crop tool.
 * **Helpful Voting System** — Visitors can vote whether a review was helpful or not.
 * **Store Owner Replies** — Respond publicly to customer reviews with a verified store badge.
 * **Rich Snippets & Schema Markup** — Google Rich Snippets support (`AggregateRating` and `Review` JSON-LD) out of the box.
 * **Email Notifications** — Configurable email alerts for new reviews and customer replies.
+* **Design Tab** — Match your brand: light/dark/auto color scheme, custom accent, card and text colors, and corner radius, all applied through CSS variables.
+* **Theme-Friendly Templates & Filters** — Theme-overridable templates (review item, list and form) plus documented output filters and hooks for deep customization.
 * **Anti-Spam & Moderation** — Built-in honeypot protection, IP rate limiting, and optional Google reCAPTCHA v3 support.
 * **Multilingual & Translation Ready** — Bundled translations for English, Spanish, French, German, Polish, Brazilian Portuguese, and Russian.
 
@@ -56,6 +60,7 @@ Unlike other media review plugins that overwhelm your web server, PVR processes 
 2. An enhanced review form with photo/video upload automatically appears on your WooCommerce product tabs.
 3. Shoppers upload media; videos compress smoothly in their browser.
 4. Reviews appear instantly with rich media galleries, helpful voting, and store reply threads.
+5. Or place the full review form on any page with the [pvr_review_form] shortcode — standalone "Share Your Experience" pages work out of the box.
 
 = Developer Friendly =
 
@@ -116,9 +121,21 @@ The plugin supports MP4, WebM, and MOV video formats. The maximum video upload s
 
 No. PVR Media Reviews requires WooCommerce to be installed and active.
 
+= Can I place the review form on a custom page? =
+
+Yes. Use the [pvr_review_form] shortcode on any page or post — for example a standalone "Share Your Experience" page. With picker="yes" the customer chooses a product by name (with thumbnails and optional review counts). Products can also be preselected via the product attribute, the ?pvr_product= URL parameter, or the saved default in the Review Form Widget settings tab.
+
+= Can I customize the design of the review section? =
+
+Yes. The Design tab controls the color scheme (light/dark/auto) and the accent, card, text and border colors plus corner radius — all applied through CSS variables. Templates (review-item.php, review-list.php, review-form.php) can be overridden from your theme, and output filters such as pvrev_review_item_html let you adjust the markup without touching plugin files.
+
+= Can I disable replies, voting or media uploads? =
+
+Yes. "Who can reply" and "Who can vote" include a Disabled option, and the reviewer avatar, photo upload, video upload and product info blocks can each be turned off in Settings → Display fields. All toggles are enforced server-side, not just hidden.
+
 = Is there a Pro version? =
 
-Yes. The Pro version unlocks automated review reminder emails, discount coupons for reviews, custom category criteria ratings, review carousels/grids, and a dedicated SEO All Reviews landing page.
+Yes. The Pro version unlocks automated review reminder emails, discount coupons for reviews, custom category criteria ratings, review carousels/grids, an analytics dashboard, and a dedicated SEO All Reviews landing page.
 
 = What PHP version is required? =
 
@@ -137,6 +154,17 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.1.8 =
+* New: the product picker on the standalone form opens the full product list as soon as the field is focused — customers can recognise their product without recalling its exact name, while typing still filters exactly as before; add list="no" to [pvr_review_form] to keep the previous search-first behaviour
+* Improvement: picker placeholder is now "Search or select a product…"
+* Improvement: the shortcode's limit and sort attributes are respected by the picker's AJAX results (the list size was previously hardcoded to 100 and search results were always relevance-ordered)
+* Improvement: picker requests are sequenced, so a slow earlier response can no longer overwrite a newer one
+* Improvement: picker results announce aria-expanded correctly to screen readers when they contain a "no results" message
+* Fix: the "Please fill in all required criteria." error was shown once per product change on the standalone form — the form's submit listener was re-bound every time the picker re-rendered the form
+* Fix: the avatar crop dialog no longer accumulates a window resize listener on every product change
+* Fix: pressing Enter while the open product list had no highlighted row submitted the form
+* Fix: on the standalone form the success screen is sticky — the "Thank you for your review!" message stays until another product is picked or the page is reloaded (the product-page modal keeps its Close button and 5-second auto-close), and picking a new product clears the leftover upload state
 
 = 1.1.7 =
 * Fix: standalone review form ([pvr_review_form]) with the product selector — media upload now works after changing the selected product (the uploader re-binds its event handlers when the form is re-rendered)

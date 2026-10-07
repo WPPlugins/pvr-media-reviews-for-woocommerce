@@ -2677,6 +2677,12 @@
   border-color: #d1d5db;
 }
 
+/* Standalone form keeps the thank-you screen and hides this button —
+   theme `button { display: … }` rules would beat the UA [hidden] style. */
+.pvr-thankyou__close[hidden] {
+  display: none;
+}
+
 html.pvr-modal-open,
 body.pvr-modal-open {
   overflow: hidden !important;

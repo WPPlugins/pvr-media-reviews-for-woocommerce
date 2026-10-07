@@ -1170,7 +1170,9 @@ class PVREV_Hooks {
      * Attributes:
      *  - product: WooCommerce product ID the review is assigned to.
      *  - picker:  "yes" renders a product selector; without a fixed product
-     *             the first picker item is preselected.
+     *             the form starts neutral and the customer picks one.
+     *  - list:    "yes" (default) opens the full product list on focus so a
+     *             customer can pick by sight; "no" keeps search-first.
      *  - limit:   picker product list size (default 100, max 500).
      *
      * @param array|string $atts Shortcode attributes.
@@ -1181,6 +1183,7 @@ class PVREV_Hooks {
             [
                 'product'      => absint( get_option( 'pvr_form_default_product', 0 ) ),
                 'picker'       => get_option( 'pvr_form_default_picker', 'no' ),
+                'list'         => 'yes',
                 'limit'        => absint( get_option( 'pvr_form_picker_limit', 100 ) ),
                 'category_id'  => absint( get_option( 'pvr_form_picker_category', 0 ) ),
                 'sort'         => get_option( 'pvr_form_picker_sort', 'title' ),
@@ -1234,9 +1237,10 @@ class PVREV_Hooks {
         // scripts still print in the footer; asset detection covers the rest.
         self::enqueue_frontend_assets( true );
 
-        $category_id = absint( $atts['category_id'] );
-        $ids_list    = pvrev_ids_list( $atts['ids'] );
-        $exclude_ids = pvrev_ids_list( $atts['exclude'] );
+        $category_id  = absint( $atts['category_id'] );
+        $picker_limit = max( 1, min( 500, absint( $atts['limit'] ) ) );
+        $ids_list     = pvrev_ids_list( $atts['ids'] );
+        $exclude_ids  = pvrev_ids_list( $atts['exclude'] );
 
         ob_start();
         self::print_form_sprite_once();
@@ -1279,6 +1283,7 @@ class PVREV_Hooks {
             // get_the_title(0) falls back to the global post (the page
             // title) — keep the neutral state visually empty.
             $selected_title = $product_id > 0 ? get_the_title( $product_id ) : '';
+            $picker_list    = in_array( strtolower( (string) $atts['list'] ), [ 'yes', 'true', '1' ], true );
             ?>
             <div class="pvr-form-picker">
                 <label class="pvr-form-picker__label" for="pvr-review-form-picker">
@@ -1290,12 +1295,15 @@ class PVREV_Hooks {
                         id="pvr-review-form-picker"
                         class="pvr-form-picker__input"
                         value="<?php echo esc_attr( $selected_title ); ?>"
-                        placeholder="<?php esc_attr_e( 'Search product…', 'pvr-media-reviews-for-woocommerce' ); ?>"
+                        placeholder="<?php esc_attr_e( 'Search or select a product…', 'pvr-media-reviews-for-woocommerce' ); ?>"
                         autocomplete="off"
                         role="combobox"
                         aria-expanded="false"
                         aria-autocomplete="list"
                         aria-controls="pvr-review-form-picker-dropdown"
+                        data-list="<?php echo esc_attr( $picker_list ? '1' : '0' ); ?>"
+                        data-sort="<?php echo esc_attr( in_array( (string) $atts['sort'], [ 'title', 'newest', 'rating' ], true ) ? (string) $atts['sort'] : 'title' ); ?>"
+                        data-limit="<?php echo esc_attr( $picker_limit ); ?>"
                         data-category-id="<?php echo esc_attr( $category_id ); ?>"
                         data-ids="<?php echo esc_attr( implode( ',', $ids_list ) ); ?>"
                         data-exclude="<?php echo esc_attr( implode( ',', $exclude_ids ) ); ?>"
@@ -1374,6 +1382,10 @@ class PVREV_Hooks {
      * shortcode's picker filters (category, ids whitelist, exclude) passed
      * from data attributes, and returns thumbnails + optional review counts.
      *
+     * A query shorter than 2 characters (focus on an empty/cleared field)
+     * returns the full shortcode-sorted list instead of no results, so the
+     * customer can pick a product by sight without typing first.
+     *
      * @return void
      */
     public static function handle_search_picker_products() {
@@ -1383,55 +1395,71 @@ class PVREV_Hooks {
         }
 
         $query = isset( $_POST['query'] ) ? sanitize_text_field( wp_unslash( $_POST['query'] ) ) : '';
-        if ( mb_strlen( $query ) < 2 ) {
-            wp_send_json_success( [] );
-        }
 
         $limit       = isset( $_POST['limit'] ) ? max( 1, min( 500, absint( $_POST['limit'] ) ) ) : 100;
         $category_id = isset( $_POST['category_id'] ) ? absint( $_POST['category_id'] ) : 0;
-        $ids         = pvrev_ids_list( isset( $_POST['ids'] ) ? wp_unslash( $_POST['ids'] ) : '' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized via pvrev_ids_list.
-        $exclude     = pvrev_ids_list( isset( $_POST['exclude'] ) ? wp_unslash( $_POST['exclude'] ) : '' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized via pvrev_ids_list.
+        $ids_raw     = isset( $_POST['ids'] ) ? (string) wp_unslash( $_POST['ids'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized via pvrev_ids_list.
+        $exclude_raw = isset( $_POST['exclude'] ) ? (string) wp_unslash( $_POST['exclude'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized via pvrev_ids_list.
+        $ids         = pvrev_ids_list( $ids_raw );
+        $exclude     = pvrev_ids_list( $exclude_raw );
+        $sort        = isset( $_POST['sort'] ) ? sanitize_key( wp_unslash( $_POST['sort'] ) ) : 'title';
         $with_counts = isset( $_POST['counts'] ) && '1' === (string) wp_unslash( $_POST['counts'] );
 
-        $query_args = [
-            'post_type'      => 'product',
-            'post_status'    => 'publish',
-            'posts_per_page' => $limit,
-            's'              => $query,
-        ];
-
-        if ( ! empty( $ids ) ) {
-            $query_args['post__in'] = $ids;
-            $query_args['orderby']  = 'post__in';
-            unset( $query_args['posts_per_page'] );
-        } elseif ( $category_id > 0 && taxonomy_exists( 'product_cat' ) ) {
-            $query_args['tax_query'] = [
+        if ( mb_strlen( $query ) < 2 ) {
+            // Focus / cleared field: the full shortcode-sorted list. Shares
+            // the query + cache key with the shortcode render, so this is a
+            // cache hit on a warm page.
+            $products = self::get_picker_products(
+                0,
                 [
-                    'taxonomy' => 'product_cat',
-                    'field'    => 'term_id',
-                    'terms'    => $category_id,
-                ],
-            ];
-        }
-
-        $cache_key = 'picker_products_' . md5( (string) wp_json_encode( $query_args ) );
-        $products  = PVREV_Cache::remember(
-            $cache_key,
-            static function () use ( $query_args ) {
-                return get_posts( $query_args );
-            },
-            10 * MINUTE_IN_SECONDS
-        );
-
-        if ( ! empty( $exclude ) ) {
-            $products = array_values(
-                array_filter(
-                    $products,
-                    static function ( $product ) use ( $exclude ) {
-                        return ! in_array( (int) $product->ID, $exclude, true );
-                    }
-                )
+                    'limit'       => $limit,
+                    'sort'        => $sort,
+                    'category_id' => $category_id,
+                    'ids'         => $ids_raw,
+                    'exclude'     => $exclude_raw,
+                ]
             );
+        } else {
+            $query_args = [
+                'post_type'      => 'product',
+                'post_status'    => 'publish',
+                'posts_per_page' => $limit,
+                's'              => $query,
+            ];
+
+            if ( ! empty( $ids ) ) {
+                $query_args['post__in'] = $ids;
+                $query_args['orderby']  = 'post__in';
+                unset( $query_args['posts_per_page'] );
+            } elseif ( $category_id > 0 && taxonomy_exists( 'product_cat' ) ) {
+                $query_args['tax_query'] = [
+                    [
+                        'taxonomy' => 'product_cat',
+                        'field'    => 'term_id',
+                        'terms'    => $category_id,
+                    ],
+                ];
+            }
+
+            $cache_key = 'picker_products_' . md5( (string) wp_json_encode( $query_args ) );
+            $products  = PVREV_Cache::remember(
+                $cache_key,
+                static function () use ( $query_args ) {
+                    return get_posts( $query_args );
+                },
+                10 * MINUTE_IN_SECONDS
+            );
+
+            if ( ! empty( $exclude ) ) {
+                $products = array_values(
+                    array_filter(
+                        $products,
+                        static function ( $product ) use ( $exclude ) {
+                            return ! in_array( (int) $product->ID, $exclude, true );
+                        }
+                    )
+                );
+            }
         }
 
         if ( empty( $products ) ) {

@@ -853,6 +853,7 @@
   "All parameters above can be passed as shortcode attributes to override defaults per page.": "Все параметры выше можно передать как атрибуты шорткода для переопределения дефолтов на конкретной странице.",
   "Leave empty to show all products.": "Оставьте пустым, чтобы показать все товары.",
   "Search product…": "Поиск товара…",
+  "Search or select a product…": "Поиск или выбор товара…",
   "Category": "Категория",
   "Filter by product category.": "Фильтр по категории товара.",
   "Search category…": "Поиск категории…",
@@ -1106,5 +1107,6 @@
   "Avatar upload is disabled": "Загрузка аватара отключена",
   "Product info": "Информация о товаре",
   "Show the product photo and name inside the review form so customers see which product they are reviewing.": "Показывать фото и название товара в форме отзыва, чтобы покупатель видел, какой товар рецензирует.",
-  "Please select a product first": "Сначала выберите товар"
+  "Please select a product first": "Сначала выберите товар",
+  "Anti-spam": "Анти-спам"
 }

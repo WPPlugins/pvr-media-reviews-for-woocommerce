@@ -989,6 +989,7 @@
   "All parameters above can be passed as shortcode attributes to override defaults per page.": "Alle obigen Parameter können als Shortcode-Attribute übergeben werden, um Standardwerte pro Seite zu überschreiben.",
   "Leave empty to show all products.": "Leer lassen, um alle Produkte anzuzeigen.",
   "Search product…": "Produkt suchen…",
+  "Search or select a product…": "Produkt suchen oder auswählen…",
   "Category": "Kategorie",
   "Filter by product category.": "Nach Produktkategorie filtern.",
   "Search category…": "Kategorie suchen…",

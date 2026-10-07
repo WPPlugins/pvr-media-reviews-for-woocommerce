@@ -1067,6 +1067,8 @@
             cancelUpload();
         }
 
+        // Bound here and removed in the finally block below — the handler is
+        // a fresh closure per upload round, so the pairing is exact.
         if (cancelBtn) {
             cancelBtn.addEventListener('click', handleCancelClick);
         }
@@ -1382,21 +1384,25 @@
             return;
         }
 
-        // Skip only when the exact same nodes are already bound; otherwise
-        // (re)bind to the current elements.
-        if (boundNodes.dropZone === elements.dropZone &&
-            boundNodes.fileInput === elements.fileInput &&
-            boundNodes.preview === elements.preview) {
-            return;
+        // Bind per node: the review form is re-rendered when the product
+        // picker changes the product, so only nodes that actually changed
+        // are (re)bound — unchanged nodes keep their single binding.
+        if (boundNodes.dropZone !== elements.dropZone) {
+            elements.dropZone.addEventListener('dragover', handleDropZoneDragover);
+            elements.dropZone.addEventListener('dragleave', handleDropZoneDragleave);
+            elements.dropZone.addEventListener('drop', handleDropZoneDrop);
+            boundNodes.dropZone = elements.dropZone;
         }
 
-        elements.dropZone.addEventListener('dragover', handleDropZoneDragover);
-        elements.dropZone.addEventListener('dragleave', handleDropZoneDragleave);
-        elements.dropZone.addEventListener('drop', handleDropZoneDrop);
-        elements.fileInput.addEventListener('change', handleFileInputChange);
-        elements.preview.addEventListener('click', handlePreviewActions);
+        if (boundNodes.fileInput !== elements.fileInput) {
+            elements.fileInput.addEventListener('change', handleFileInputChange);
+            boundNodes.fileInput = elements.fileInput;
+        }
 
-        boundNodes = { dropZone: elements.dropZone, fileInput: elements.fileInput, preview: elements.preview };
+        if (boundNodes.preview !== elements.preview) {
+            elements.preview.addEventListener('click', handlePreviewActions);
+            boundNodes.preview = elements.preview;
+        }
     }
 
     function resetState() {

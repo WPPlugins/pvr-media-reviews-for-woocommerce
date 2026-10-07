@@ -987,6 +987,7 @@
   "All parameters above can be passed as shortcode attributes to override defaults per page.": "All parameters above can be passed as shortcode attributes to override defaults per page.",
   "Leave empty to show all products.": "Leave empty to show all products.",
   "Search product…": "Search product…",
+  "Search or select a product…": "Search or select a product…",
   "Category": "Category",
   "Filter by product category.": "Filter by product category.",
   "Search category…": "Search category…",
@@ -1110,5 +1111,6 @@
   "Avatar upload is disabled": "Avatar upload is disabled",
   "Product info": "Product info",
   "Show the product photo and name inside the review form so customers see which product they are reviewing.": "Show the product photo and name inside the review form so customers see which product they are reviewing.",
-  "Please select a product first": "Please select a product first"
+  "Please select a product first": "Please select a product first",
+  "Anti-spam": "Anti-spam"
 }

@@ -987,6 +987,7 @@
   "All parameters above can be passed as shortcode attributes to override defaults per page.": "Todos los parámetros anteriores se pueden pasar como atributos del shortcode para sobrescribir los valores predeterminados por página.",
   "Leave empty to show all products.": "Deje vacío para mostrar todos los productos.",
   "Search product…": "Buscar producto…",
+  "Search or select a product…": "Busca o selecciona un producto…",
   "Category": "Categoría",
   "Filter by product category.": "Filtrar por categoría de producto.",
   "Search category…": "Buscar categoría…",
@@ -1092,5 +1093,6 @@
   "Avatar upload is disabled": "La subida de avatar está desactivada",
   "Product info": "Información del producto",
   "Show the product photo and name inside the review form so customers see which product they are reviewing.": "Muestra la foto y el nombre del producto en el formulario para que el cliente vea qué producto está reseñando.",
-  "Please select a product first": "Primero selecciona un producto"
+  "Please select a product first": "Primero selecciona un producto",
+  "Anti-spam": "Anti-spam"
 }
