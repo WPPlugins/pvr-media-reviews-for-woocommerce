@@ -53,7 +53,6 @@
   "Optional": "Optional",
   "Click or drag files here": "Click or drag files here",
   "Up to %d photos • Video compressed automatically": "Up to %d photos • Video compressed automatically",
-  "You can remove files or rotate photos before submitting the review.": "You can remove files or rotate photos before submitting the review.",
   "Submit Review": "Submit Review",
   "Your review will appear after moderation if approval is required.": "Your review will appear after moderation if approval is required.",
   "Store Owner": "Store Owner",
@@ -1110,5 +1109,6 @@
   "When off, videos cannot be attached to reviews (the video count limit is ignored).": "When off, videos cannot be attached to reviews (the video count limit is ignored).",
   "Avatar upload is disabled": "Avatar upload is disabled",
   "Product info": "Product info",
-  "Show the product photo and name inside the review form so customers see which product they are reviewing.": "Show the product photo and name inside the review form so customers see which product they are reviewing."
+  "Show the product photo and name inside the review form so customers see which product they are reviewing.": "Show the product photo and name inside the review form so customers see which product they are reviewing.",
+  "Please select a product first": "Please select a product first"
 }

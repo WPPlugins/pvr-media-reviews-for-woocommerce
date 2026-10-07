@@ -53,7 +53,6 @@
   "Optional": "Opcional",
   "Click or drag files here": "Haga clic o arrastre archivos aquí",
   "Up to %d photos • Video compressed automatically": "Hasta %d fotos • Video comprimido automáticamente",
-  "You can remove files or rotate photos before submitting the review.": "Puede eliminar archivos o rotar fotos antes de enviar la reseña.",
   "Submit Review": "Enviar reseña",
   "Your review will appear after moderation if approval is required.": "Su reseña aparecerá tras la moderación si se requiere aprobación.",
   "Store Owner": "Propietario de la tienda",
@@ -1092,5 +1091,6 @@
   "When off, videos cannot be attached to reviews (the video count limit is ignored).": "Cuando está desactivado, no se pueden adjuntar vídeos (el límite de vídeos se ignora).",
   "Avatar upload is disabled": "La subida de avatar está desactivada",
   "Product info": "Información del producto",
-  "Show the product photo and name inside the review form so customers see which product they are reviewing.": "Muestra la foto y el nombre del producto en el formulario para que el cliente vea qué producto está reseñando."
+  "Show the product photo and name inside the review form so customers see which product they are reviewing.": "Muestra la foto y el nombre del producto en el formulario para que el cliente vea qué producto está reseñando.",
+  "Please select a product first": "Primero selecciona un producto"
 }

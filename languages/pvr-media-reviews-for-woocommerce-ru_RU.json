@@ -64,7 +64,6 @@
   "Maximum %1$d photos, JPG/PNG/WEBP/GIF, up to %2$s MB each": "Максимум %1$d фото, JPG/PNG/WEBP/GIF, размер до %2$s МБ",
   "Maximum %1$d videos, MP4/WebM/MOV, up to %2$s MB each": "Максимум %1$d видео, MP4/WebM/MOV, размер до %2$s МБ",
   "Up to %d photos • Video compressed automatically": "До %d фото • Видео сжимается автоматически",
-  "You can remove files or rotate photos before submitting the review.": "Вы можете удалить файлы или повернуть фото перед отправкой отзыва.",
   "Submit Review": "Отправить отзыв",
   "Your review will appear after moderation if approval is required.": "Ваш отзыв появится после модерации, если требуется подтверждение.",
   "Store Owner": "Владелец магазина",
@@ -1106,5 +1105,6 @@
   "When off, videos cannot be attached to reviews (the video count limit is ignored).": "Когда выключено, к отзывам нельзя прикреплять видео (лимит количества видео игнорируется).",
   "Avatar upload is disabled": "Загрузка аватара отключена",
   "Product info": "Информация о товаре",
-  "Show the product photo and name inside the review form so customers see which product they are reviewing.": "Показывать фото и название товара в форме отзыва, чтобы покупатель видел, какой товар рецензирует."
+  "Show the product photo and name inside the review form so customers see which product they are reviewing.": "Показывать фото и название товара в форме отзыва, чтобы покупатель видел, какой товар рецензирует.",
+  "Please select a product first": "Сначала выберите товар"
 }

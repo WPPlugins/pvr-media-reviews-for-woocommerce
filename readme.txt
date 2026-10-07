@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.1.6
+Stable tag: 1.1.7
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -13,6 +13,8 @@ License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Photo and video reviews for WooCommerce. Browser-side video compression, media galleries, helpful voting and store replies.
 
 == Description ==
+
+Live Demo: https://demo.pv-reviews.site/
 
 **Photo & Video Reviews for WooCommerce (PVR Media Reviews)** empowers your customers to share authentic visual proof by adding photos and videos to their product reviews. 
 
@@ -61,6 +63,12 @@ Unlike other media review plugins that overwhelm your web server, PVR processes 
 * Custom tables with `{$wpdb->prefix}pvr_` prefix for scalable performance.
 * No external server dependencies or cloud subscription required.
 * Comprehensive actions and filters for deep theme and plugin customization.
+
+== Live Demo ==
+
+See PVR Media Reviews for WooCommerce in action on our live demo site:
+
+https://demo.pv-reviews.site/
 
 == Installation ==
 
@@ -129,6 +137,17 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.1.7 =
+* Fix: standalone review form ([pvr_review_form]) with the product selector — media upload now works after changing the selected product (the uploader re-binds its event handlers when the form is re-rendered)
+* New: the product picker starts in a neutral state — no product is preselected, the form header shows no product card, and submitting without a selection shows a "Please select a product first" message (explicit selection via the product attribute, URL parameter or saved default still preselects)
+* Improvement: switching the selected product no longer wipes what the customer has already typed — review text, title, pros/cons, name/email, rating and criteria selections are preserved across the product change
+* Fix: the Reviews Page ([pvr_all_reviews]) now loads its styles and scripts correctly on WordPress 6.9+ — enqueues with unregistered dependencies are rejected since 6.9, and the shared frontend assets are now registered explicitly before the page-specific ones
+* Improvement: Submit Review / Submit Reply buttons are right-aligned in the review and reply forms
+* Improvement: products without a featured image show a neutral image placeholder instead of an empty box in the product picker and the selected-product row
+* Improvement: product picker list is cached for 10 minutes to reduce database load on high-traffic pages
+* Improvement: media limits are clamped consistently to 0–10 on both the front-end and the server
+* Cleanup: removed the redundant "You can remove files or rotate photos" hint below the media uploader
 
 = 1.1.6 =
 * New: form field toggles in Settings → General → Display fields — separately disable the reviewer avatar, photo upload, video upload, and the product photo/name shown in the review form; all toggles are enforced server-side (upload requests are rejected, limits drop to zero), not just hidden in the UI

@@ -10,12 +10,16 @@
  */
 defined( 'ABSPATH' ) || exit;
 
-// Target product: preset by the [pvr_review_form product="…"] shortcode;
-// otherwise the current post (the product page).
+// Target product: preset by the [pvr_review_form product="…"] shortcode or
+// the ?pvr_product= URL parameter; otherwise the current post (the product
+// page). On non-product pages (neutral picker state) this stays 0 — the
+// customer must pick a product before submitting.
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
 if ( ! isset( $product_id ) || absint( $product_id ) <= 0 || 'product' !== get_post_type( $product_id ) ) {
     // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
-    $product_id = get_the_ID();
+    $page_id = get_the_ID();
+    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+    $product_id = ( $page_id && 'product' === get_post_type( $page_id ) ) ? absint( $page_id ) : 0;
 }
 
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
@@ -39,8 +43,11 @@ $max_photo_mb_label = number_format_i18n( $max_photo_mb, 0 );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
 $max_video_mb_label = number_format_i18n( $max_video_mb, 0 );
 
-// Permission check in template as a fallback in case JS did not hide the form
-if ( ! PVREV_Hooks::check_permission( 'review', $product_id ) ) {
+// Permission check in template as a fallback in case JS did not hide the
+// form. With product_id = 0 (neutral picker state) the product-bound check
+// is deferred to the submission validation.
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+if ( $product_id > 0 && ! PVREV_Hooks::check_permission( 'review', $product_id ) ) {
     return;
 }
 ?>
@@ -288,9 +295,6 @@ if ( ! PVREV_Hooks::check_permission( 'review', $product_id ) ) {
         </div>
 
         <div class="pvr-media-preview" id="pvr-media-preview"></div>
-        <span class="pvr-form__hint pvr-form__hint--media">
-            <?php esc_html_e( 'You can remove files or rotate photos before submitting the review.', 'pvr-media-reviews-for-woocommerce' ); ?>
-        </span>
 
         <div class="pvr-upload-progress" id="pvr-upload-progress" style="display:none;">
             <div class="pvr-progress-bar">

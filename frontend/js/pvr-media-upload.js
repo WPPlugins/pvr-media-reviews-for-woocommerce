@@ -22,7 +22,6 @@
     var activeUploads = 0;
     var currentXhr = null;
     var isCancelled = false;
-    var isInitialized = false;
     var watermarkImagePromise = null;
 
     function getText(key, fallback) {
@@ -1349,36 +1348,55 @@
         }
     }
 
+    // Handlers are named so the events can be re-bound when the form markup
+    // is swapped (the standalone [pvr_review_form] product picker replaces
+    // the upload zone in place).
+    function handleDropZoneDragover(e) {
+        e.preventDefault();
+        elements.dropZone.classList.add('pvr-upload-zone--dragover');
+    }
+
+    function handleDropZoneDragleave() {
+        elements.dropZone.classList.remove('pvr-upload-zone--dragover');
+    }
+
+    function handleDropZoneDrop(e) {
+        e.preventDefault();
+        elements.dropZone.classList.remove('pvr-upload-zone--dragover');
+        if (e.dataTransfer && e.dataTransfer.files) {
+            handleFiles(e.dataTransfer.files);
+        }
+    }
+
+    function handleFileInputChange() {
+        if (elements.fileInput.files && elements.fileInput.files.length) {
+            handleFiles(elements.fileInput.files);
+        }
+        elements.fileInput.value = '';
+    }
+
+    var boundNodes = { dropZone: null, fileInput: null, preview: null };
+
     function bindEvents() {
         if (!elements.dropZone || !elements.fileInput || !elements.preview) {
             return;
         }
 
-        elements.dropZone.addEventListener('dragover', function(e) {
-            e.preventDefault();
-            elements.dropZone.classList.add('pvr-upload-zone--dragover');
-        });
+        // Skip only when the exact same nodes are already bound; otherwise
+        // (re)bind to the current elements.
+        if (boundNodes.dropZone === elements.dropZone &&
+            boundNodes.fileInput === elements.fileInput &&
+            boundNodes.preview === elements.preview) {
+            return;
+        }
 
-        elements.dropZone.addEventListener('dragleave', function() {
-            elements.dropZone.classList.remove('pvr-upload-zone--dragover');
-        });
-
-        elements.dropZone.addEventListener('drop', function(e) {
-            e.preventDefault();
-            elements.dropZone.classList.remove('pvr-upload-zone--dragover');
-            if (e.dataTransfer && e.dataTransfer.files) {
-                handleFiles(e.dataTransfer.files);
-            }
-        });
-
-        elements.fileInput.addEventListener('change', function() {
-            if (elements.fileInput.files && elements.fileInput.files.length) {
-                handleFiles(elements.fileInput.files);
-            }
-            elements.fileInput.value = '';
-        });
-
+        elements.dropZone.addEventListener('dragover', handleDropZoneDragover);
+        elements.dropZone.addEventListener('dragleave', handleDropZoneDragleave);
+        elements.dropZone.addEventListener('drop', handleDropZoneDrop);
+        elements.fileInput.addEventListener('change', handleFileInputChange);
         elements.preview.addEventListener('click', handlePreviewActions);
+
+        boundNodes = { dropZone: elements.dropZone, fileInput: elements.fileInput, preview: elements.preview };
     }
 
     function resetState() {
@@ -1404,10 +1422,7 @@
             elements.progressWrap = opts.progressWrap || null;
             elements.mediaIdsInput = opts.mediaIdsInput || null;
 
-            if (!isInitialized) {
-                bindEvents();
-                isInitialized = true;
-            }
+            bindEvents();
 
             if (elements.progressWrap && elements.progressWrap.style.display === '') {
                 elements.progressWrap.style.display = 'none';

@@ -1854,6 +1854,12 @@
   display: grid;
   gap: 10px;
   justify-items: end;
+  /* Theme buttons set justify-self:start — force right alignment. */
+  align-items: start;
+}
+
+.pvr-form__submit-meta > * {
+  justify-self: end;
   text-align: right;
 }
 
@@ -3339,7 +3345,7 @@ body.pvr-modal-open {
 
   .pvr-submit-btn {
     width: auto;
-    justify-self: start;
+    justify-self: end;
   }
 
   .pvr-reviews-grid {

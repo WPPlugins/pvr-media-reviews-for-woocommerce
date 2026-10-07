@@ -3320,6 +3320,12 @@
         var productId = productIdInput ? productIdInput.value : '';
         var mediaIds = mediaIdsInput ? mediaIdsInput.value : '';
 
+        // Neutral picker state: no product chosen yet.
+        if (!productId || parseInt(productId, 10) <= 0) {
+            setFormMessage(messageEl, 'error', getText('picker_select_product', 'Please select a product first'));
+            return;
+        }
+
         if (!useCriteria && (!rating || rating < 1)) {
             setFormMessage(messageEl, 'error', getText('review_rating_required', 'Please select a rating'));
             return;
@@ -3856,9 +3862,25 @@
         }
 
         function updateProductRow(item) {
-            var row = document.querySelector('.pvr-form-standalone .pvr-form__product');
+            var card = document.querySelector('.pvr-form-standalone');
+            var row = card ? card.querySelector('.pvr-form__product[data-pvr-product-row]') : null;
             if (!row) {
-                return;
+                // Neutral initial state had no row — create it under the picker.
+                if (!card || !item.title) {
+                    return;
+                }
+                row = document.createElement('div');
+                row.className = 'pvr-form__product';
+                row.setAttribute('data-pvr-product-row', '');
+                row.innerHTML = '<span class="pvr-form__product-thumb"></span><span class="pvr-form__product-name"></span>';
+                var pickerWrap = card.querySelector('.pvr-form-picker');
+                if (pickerWrap && pickerWrap.nextSibling) {
+                    pickerWrap.parentNode.insertBefore(row, pickerWrap.nextSibling);
+                } else if (pickerWrap) {
+                    pickerWrap.parentNode.appendChild(row);
+                } else {
+                    card.insertBefore(row, card.firstChild.nextSibling);
+                }
             }
             var name = row.querySelector('.pvr-form__product-name');
             var thumb = row.querySelector('.pvr-form__product-thumb');
@@ -3953,6 +3975,52 @@
             }
         });
 
+        // Preserve user input across the product swap (text fields, rating,
+        // criteria selections, privacy consent).
+        function captureFormState(form) {
+            var state = {};
+            ['title', 'content', 'pros', 'cons', 'author', 'email', 'phone', 'city'].forEach(function(name) {
+                var el = form.querySelector('[name="' + name + '"]');
+                state[name] = el ? el.value : '';
+            });
+            var criteria = {};
+            form.querySelectorAll('input[name^="pvr_criteria["]:checked').forEach(function(input) {
+                criteria[input.getAttribute('name')] = input.value;
+            });
+            state.criteria = criteria;
+            var rating = form.querySelector('#pvr-rating-value');
+            state.rating = rating ? rating.value : '0';
+            var privacy = form.querySelector('#pvr-privacy-consent');
+            state.privacy = privacy ? privacy.checked : false;
+            return state;
+        }
+
+        function restoreFormState(form, saved) {
+            if (!saved) {
+                return;
+            }
+            ['title', 'content', 'pros', 'cons', 'author', 'email', 'phone', 'city'].forEach(function(name) {
+                var el = form.querySelector('[name="' + name + '"]');
+                if (el && saved[name]) {
+                    el.value = saved[name];
+                }
+            });
+            Object.keys(saved.criteria || {}).forEach(function(name) {
+                var el = form.querySelector('input[name="' + name + '"][value="' + saved.criteria[name] + '"]');
+                if (el) {
+                    el.checked = true;
+                }
+            });
+            var rating = form.querySelector('#pvr-rating-value');
+            if (rating && saved.rating) {
+                rating.value = saved.rating;
+            }
+            var privacy = form.querySelector('#pvr-privacy-consent');
+            if (privacy && saved.privacy) {
+                privacy.checked = true;
+            }
+        }
+
         function loadStandaloneForm(productId) {
             var id = parseInt(productId, 10) || 0;
             if (!id) {
@@ -3963,6 +4031,7 @@
             }
 
             form.classList.add('pvr-form--picker-loading');
+            var savedState = captureFormState(form);
 
             var formData = new FormData();
             formData.append('action', 'pvrev_get_review_form');
@@ -3982,6 +4051,7 @@
                     return;
                 }
                 form.innerHTML = result.data.html;
+                restoreFormState(form, savedState);
                 pvrInitUpload();
                 pvrInitRating();
                 initAvatarUpload();

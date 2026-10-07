@@ -1006,6 +1006,7 @@ class PVREV_Hooks {
 				'permission_denied_reply'  => __( 'You do not have permission to leave a reply.', 'pvr-media-reviews-for-woocommerce' ),
 				'permission_denied_vote'   => __( 'You do not have permission to vote.', 'pvr-media-reviews-for-woocommerce' ),
 				'picker_no_results'        => __( 'No products found', 'pvr-media-reviews-for-woocommerce' ),
+				'picker_select_product'    => __( 'Please select a product first', 'pvr-media-reviews-for-woocommerce' ),
             ],
         ];
 
@@ -1066,7 +1067,7 @@ class PVREV_Hooks {
         return [
             'review-item.php'  => '1.1.2',
             'review-list.php'  => '1.1.2',
-            'review-form.php'  => '1.1.6',
+            'review-form.php'  => '1.1.7',
         ];
     }
 
@@ -1218,14 +1219,14 @@ class PVREV_Hooks {
             if ( empty( $products ) ) {
                 return $admin_hint( __( 'PVR review form: no published products found for the picker.', 'pvr-media-reviews-for-woocommerce' ) );
             }
-            if ( $product_id <= 0 ) {
-                $product_id = (int) $products[0]->ID;
-            }
+            // No implicit preselection: without an explicit product (attribute,
+            // URL parameter or saved default) the form starts neutral and the
+            // customer must pick a product before submitting.
         } elseif ( $product_id <= 0 ) {
             return $admin_hint( __( 'PVR review form: set the product attribute, e.g. [pvr_review_form product="123"].', 'pvr-media-reviews-for-woocommerce' ) );
         }
 
-        if ( ! self::check_permission( 'review', $product_id ) ) {
+        if ( $product_id > 0 && ! self::check_permission( 'review', $product_id ) ) {
             return '';
         }
 
@@ -1275,7 +1276,9 @@ class PVREV_Hooks {
         }
 
         if ( $picker ) {
-            $selected_title = get_the_title( $product_id );
+            // get_the_title(0) falls back to the global post (the page
+            // title) — keep the neutral state visually empty.
+            $selected_title = $product_id > 0 ? get_the_title( $product_id ) : '';
             ?>
             <div class="pvr-form-picker">
                 <label class="pvr-form-picker__label" for="pvr-review-form-picker">
