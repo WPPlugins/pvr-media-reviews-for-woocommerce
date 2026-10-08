@@ -290,6 +290,80 @@ class PVREV_Hooks {
         return false;
     }
 
+    /**
+     * "Show only available products" (Review Form tab).
+     *
+     * @return bool
+     */
+    public static function only_available_products_enabled() {
+        return 'yes' === get_option( 'pvr_form_only_available', 'no' );
+    }
+
+    /**
+     * Whether the current visitor may open the review form for a product.
+     *
+     * With the option off this keeps the original page-context check; with it
+     * on the product is passed explicitly, since non-product contexts (e.g.
+     * admin-ajax.php or a standalone form page) have no global $product to
+     * fall back to.
+     *
+     * @param int $product_id Product ID.
+     * @return bool
+     */
+    public static function can_review_product( $product_id ) {
+        if ( ! self::only_available_products_enabled() ) {
+            return self::check_permission( 'review' );
+        }
+
+        return self::check_permission( 'review', absint( $product_id ) );
+    }
+
+    /**
+     * Keeps only the products the current visitor may review — the standalone
+     * form picker list. Applied AFTER the shared product cache, because the
+     * result depends on the visitor while the cache key does not.
+     *
+     * Replies are NOT filtered here: pvr_can_reply is a separate permission
+     * with its own mode and is the only thing that gates reply visibility.
+     *
+     * @param array $products Products (WP_Post).
+     * @return array
+     */
+    public static function filter_reviewable_products( $products ) {
+        if ( empty( $products ) || ! self::only_available_products_enabled() ) {
+            return $products;
+        }
+
+        $mode = get_option( 'pvr_can_review', 'all' );
+
+        // Everyone may review everything — nothing to filter.
+        if ( 'all' === $mode ) {
+            return $products;
+        }
+
+        // "Registered users" and "buyers" both require an account.
+        if ( ! is_user_logged_in() ) {
+            return [];
+        }
+
+        // "Registered users": any logged-in customer may review any product.
+        if ( 'buyers' !== $mode || ! function_exists( 'wc_customer_bought_product' ) ) {
+            return $products;
+        }
+
+        $user_id  = get_current_user_id();
+        $filtered = [];
+        foreach ( $products as $product ) {
+            // wc_customer_bought_product() caches the customer's whole
+            // purchased-product set per user, so this is one query per request.
+            if ( wc_customer_bought_product( '', $user_id, (int) $product->ID ) ) {
+                $filtered[] = $product;
+            }
+        }
+
+        return $filtered;
+    }
+
     public static function add_account_endpoints() {
         add_rewrite_endpoint( 'my-avatar', EP_ROOT | EP_PAGES );
         add_rewrite_endpoint( 'my-reviews', EP_ROOT | EP_PAGES );
@@ -1065,8 +1139,8 @@ class PVREV_Hooks {
      */
     public static function get_template_versions() {
         return [
-            'review-item.php'  => '1.1.2',
-            'review-list.php'  => '1.1.2',
+            'review-item.php'  => '1.1.9',
+            'review-list.php'  => '1.1.9',
             'review-form.php'  => '1.1.7',
         ];
     }
@@ -1462,6 +1536,11 @@ class PVREV_Hooks {
             }
         }
 
+        // Visitor-dependent: applied after the shared product cache and to
+        // both branches (the empty-query branch goes through
+        // get_picker_products(), which deliberately stays unfiltered).
+        $products = self::filter_reviewable_products( $products );
+
         if ( empty( $products ) ) {
             wp_send_json_success( [] );
         }
@@ -1609,6 +1688,11 @@ class PVREV_Hooks {
             );
         }
 
+        // NOTE: no visitor-availability filtering here — this method feeds the
+        // shortcode's "are there any products for the picker at all" check as
+        // well as the AJAX list. Filtering lives in the AJAX handler, so a
+        // visitor who may review nothing gets an empty list instead of the
+        // whole form disappearing.
         if ( $selected > 0 ) {
             $found = false;
             foreach ( $products as $product ) {

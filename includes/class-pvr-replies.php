@@ -51,7 +51,13 @@ class PVREV_Replies {
 			if ( ! class_exists( 'PVREV_Hooks' ) ) {
 				require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-hooks.php';
 			}
-			if ( ! PVREV_Hooks::check_permission( 'reply' ) ) {
+			// Product context for the "buyers" permission mode: admin-ajax.php
+			// has no product-page context, so check_permission() would fall
+			// back to 0 and reject a legitimate buyer. The review lives on the
+			// product, so its comment_post_ID is the product ID.
+			$permission_comment    = get_comment( $comment_id );
+			$permission_product_id = $permission_comment ? (int) $permission_comment->comment_post_ID : 0;
+			if ( ! PVREV_Hooks::check_permission( 'reply', $permission_product_id ) ) {
 				wp_send_json_error( [ 'message' => __( 'You do not have permission to leave a reply.', 'pvr-media-reviews-for-woocommerce' ) ], 403 );
 			}
 

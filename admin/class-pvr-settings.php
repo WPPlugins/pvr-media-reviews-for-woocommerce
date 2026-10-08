@@ -2234,6 +2234,7 @@ class PVREV_Settings {
         $picker_sort     = get_option( 'pvr_form_picker_sort', 'title' );
         $picker_counts   = get_option( 'pvr_form_picker_counts', 'no' );
         $picker_label    = (string) get_option( 'pvr_form_picker_label', '' );
+        $only_available  = get_option( 'pvr_form_only_available', 'no' );
         ?>
         <div class="pvr-card">
             <p class="pvr-card-title"><?php esc_html_e( 'Form Defaults', 'pvr-media-reviews-for-woocommerce' ); ?></p>
@@ -2312,6 +2313,19 @@ class PVREV_Settings {
         </div>
 
         <div class="pvr-card">
+            <p class="pvr-card-title"><?php esc_html_e( 'Available products', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+            <div class="pvr-row">
+                <label for="pvr_form_only_available"><?php esc_html_e( 'Show only available products', 'pvr-media-reviews-for-woocommerce' ); ?>
+                    <span class="pvr-row-desc"><?php esc_html_e( 'The product selector lists only products this visitor may review — for example only their purchased products when reviews are limited to customers. On product pages the button for opening the review form is hidden for products they cannot review.', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+                </label>
+                <label class="pvr-toggle">
+                    <input type="checkbox" name="pvr_form_only_available" id="pvr_form_only_available" value="yes" <?php checked( $only_available, 'yes' ); ?>>
+                    <span class="pvr-toggle-slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <div class="pvr-card">
             <p class="pvr-card-title"><?php esc_html_e( 'Shortcode', 'pvr-media-reviews-for-woocommerce' ); ?></p>
             <code id="pvr-form-shortcode" style="display: block; width: 100%; background: #f1f5f9; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; font-family: monospace; word-break: break-all;">[pvr_review_form]</code>
             <p class="pvr-row-desc" style="margin-top: 10px;">
@@ -2357,6 +2371,10 @@ class PVREV_Settings {
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified by the settings save flow.
         $picker_counts = isset( $_POST['pvr_form_picker_counts'] ) ? sanitize_key( wp_unslash( $_POST['pvr_form_picker_counts'] ) ) : 'no';
         update_option( 'pvr_form_picker_counts', 'yes' === $picker_counts ? 'yes' : 'no', false );
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified by the settings save flow.
+        $only_available = isset( $_POST['pvr_form_only_available'] ) ? sanitize_key( wp_unslash( $_POST['pvr_form_only_available'] ) ) : 'no';
+        update_option( 'pvr_form_only_available', 'yes' === $only_available ? 'yes' : 'no', false );
     }
 
     public static function render_tab_design() {

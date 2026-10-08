@@ -193,12 +193,8 @@ class PVREV_Review {
 				}
 			}
 
-			// Проверка прав доступа через центральный метод
 			if ( ! class_exists( 'PVREV_Hooks' ) ) {
 				require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-hooks.php';
-			}
-			if ( ! PVREV_Hooks::check_permission( 'review' ) ) {
-				wp_send_json_error( [ 'message' => __( 'You do not have permission to leave a review.', 'pvr-media-reviews-for-woocommerce' ) ], 403 );
 			}
 
 			// --- IP Check ---
@@ -228,7 +224,11 @@ class PVREV_Review {
 			}
 			// --- End User daily limit check ---
 
-			$can_review = PVREV_Hooks::check_permission( 'review' );
+			// Pass $product_id explicitly: admin-ajax.php has no product-page
+			// context, so the global $product / get_the_ID() fallback inside
+			// check_permission() resolves to 0 and the "buyers" mode would
+			// reject a legitimate buyer before running the purchase check.
+			$can_review = PVREV_Hooks::check_permission( 'review', $product_id );
 			if ( ! $can_review ) {
 				$permission_mode = get_option( 'pvr_can_review', 'all' );
 				if ( 'buyers' === $permission_mode ) {

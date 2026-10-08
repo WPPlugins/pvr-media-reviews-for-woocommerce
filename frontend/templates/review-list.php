@@ -6,7 +6,7 @@
  * Rendered inside review-list-wrapper.php, which applies the
  * pvrev_review_list_html filter to the final markup.
  *
- * @version 1.1.2
+ * @version 1.1.9
  */
 defined( 'ABSPATH' ) || exit;
 
@@ -148,7 +148,7 @@ $review_count = $rating_count;
             <h3 class="pvr-title"><?php esc_html_e( 'Customer Reviews', 'pvr-media-reviews-for-woocommerce' ); ?></h3>
             <p class="pvr-list-subtitle"><?php esc_html_e( 'Real feedback from customers who purchased this product.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
         </div>
-        <?php if ( comments_open() && PVREV_Hooks::check_permission( 'review' ) ) : ?>
+        <?php if ( comments_open() && PVREV_Hooks::can_review_product( $product_id ) ) : ?>
             <button type="button" class="pvr-btn pvr-write-review-btn pvr-trigger-review-form" id="pvr-open-review-form">
                 <?php esc_html_e( 'Write a review', 'pvr-media-reviews-for-woocommerce' ); ?>
             </button>
@@ -160,7 +160,7 @@ $review_count = $rating_count;
     do_action( 'pvrev_review_list_after_header', $product_id );
     ?>
 
-    <?php if ( comments_open() && PVREV_Hooks::check_permission( 'review' ) ) : ?>
+    <?php if ( comments_open() && PVREV_Hooks::can_review_product( $product_id ) ) : ?>
         <div class="pvr-review-form-modal" id="pvr-review-form-modal" hidden aria-hidden="true">
             <div class="pvr-review-form-modal__wrapper">
                 <button type="button" class="pvr-btn pvr-review-form-modal__close" id="pvr-close-review-form" aria-label="<?php esc_attr_e( 'Close', 'pvr-media-reviews-for-woocommerce' ); ?>">
@@ -184,7 +184,7 @@ $review_count = $rating_count;
         </div>
     <?php endif; ?>
 
-    <?php if ( PVREV_Hooks::check_permission( 'reply' ) ) : ?>
+    <?php if ( PVREV_Hooks::check_permission( 'reply', $product_id ) ) : ?>
         <div class="pvr-reply-form-modal" id="pvr-reply-form-modal" hidden aria-hidden="true">
             <div class="pvr-reply-form-modal__dialog" role="dialog" aria-modal="true" aria-label="<?php esc_attr_e( 'Reply', 'pvr-media-reviews-for-woocommerce' ); ?>">
                 <button type="button" class="pvr-btn pvr-reply-form-modal__close" id="pvr-close-reply-form" aria-label="<?php esc_attr_e( 'Close', 'pvr-media-reviews-for-woocommerce' ); ?>">

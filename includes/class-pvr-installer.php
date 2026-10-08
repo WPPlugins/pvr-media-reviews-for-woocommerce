@@ -540,6 +540,7 @@ class PVREV_Installer {
  			'pvr_form_picker_category'       => 0,
  			'pvr_form_picker_sort'           => 'title',
  			'pvr_form_picker_counts'         => 'no',
+ 			'pvr_form_only_available'        => 'no',
  		];
 
 		if ( $include_pro ) {

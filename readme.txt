@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.1.8
+Stable tag: 1.1.9
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -154,6 +154,11 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.1.9 =
+* Fix: "You do not have permission to leave a review." when "Who can review" is set to "Only customers (bought product)" — the submit-side permission check ran without the product ID, and an admin-ajax.php request has no product-page context, so the purchase check never started (and the mode-specific error message was unreachable). Registered buyers can submit reviews again
+* Fix: the same missing product ID for replies — "Who can reply = Only customers (bought product)" rejected every reply. Reply visibility and reply submission now pass the review's product explicitly; pvr_can_reply remains the only setting that gates replies
+* New: "Show only available products" in Settings → Review Form Widget — the product selector lists only products the current visitor may review (only their purchased products in "Only customers" mode), and product pages hide the "Write a review" button for products they cannot review; visitors who may review nothing get an empty selector instead of a missing form
 
 = 1.1.8 =
 * New: the product picker on the standalone form opens the full product list as soon as the field is focused — customers can recognise their product without recalling its exact name, while typing still filters exactly as before; add list="no" to [pvr_review_form] to keep the previous search-first behaviour

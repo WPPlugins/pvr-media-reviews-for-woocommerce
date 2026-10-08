@@ -6,7 +6,7 @@
  * Keep functional markup intact (see CUSTOMIZATION.md): .pvr-vote-btn,
  * data-* attributes, .pvr-helpful — the front-end JS depends on them.
  *
- * @version 1.1.2
+ * @version 1.1.9
  */
 defined( 'ABSPATH' ) || exit;
 
@@ -365,7 +365,8 @@ $review_data = apply_filters( 'pvrev_review_item_data', $review_data );
         <?php if ( ! $is_widget ) : ?>
         <button class="pvr-btn pvr-reply-toggle"
                 data-comment-id="<?php echo esc_attr( $comment_id ); ?>"
-                <?php if ( ! PVREV_Hooks::check_permission( 'reply' ) ) echo 'style="display:none;"'; ?>>
+                <?php // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable. ?>
+                <?php if ( ! PVREV_Hooks::check_permission( 'reply', (int) $review->comment_post_ID ) ) echo 'style="display:none;"'; ?>>
             <?php esc_html_e( 'Reply', 'pvr-media-reviews-for-woocommerce' ); ?>
         </button>
         <?php endif; ?>
