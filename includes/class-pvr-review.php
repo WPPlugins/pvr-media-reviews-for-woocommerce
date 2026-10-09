@@ -98,11 +98,19 @@ class PVREV_Review {
 			}
 
 			if ( function_exists( 'mb_substr' ) ) {
-				$title   = mb_substr( $title, 0, 200 );
-				$content = mb_substr( $content, 0, 5000 );
+				$title = mb_substr( $title, 0, 200 );
 			} else {
-				$title   = substr( $title, 0, 200 );
-				$content = substr( $content, 0, 5000 );
+				$title = substr( $title, 0, 200 );
+			}
+
+			// The save-time ceiling follows Review Max only. 0 means "no limit
+			// is configured": nothing is trimmed here, and an oversized text
+			// above the comment_content database column fails visibly on
+			// insert instead of being silently shortened.
+			if ( $max_review > 0 ) {
+				$content = function_exists( 'mb_substr' )
+					? mb_substr( $content, 0, $max_review )
+					: substr( $content, 0, $max_review );
 			}
 
 			if ( 'product' !== get_post_type( $product_id ) ) {
@@ -120,6 +128,14 @@ class PVREV_Review {
 
 			// Respect the form's actual criteria mode so server validation matches what the user saw.
 			$use_criteria = isset( $_POST['pvr_use_criteria'] ) ? ( '1' === (string) wp_unslash( $_POST['pvr_use_criteria'] ) ) : false;
+
+			// Parsed before the rating filter, so its payload matches the POST.
+			$media_ids_raw = '';
+			if ( isset( $_POST['media_ids'] ) ) {
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized via pvrev_ids_list below.
+				$media_ids_raw = wp_unslash( $_POST['media_ids'] );
+			}
+			$media_ids = pvrev_ids_list( $media_ids_raw );
 
 			$normalized_rating = apply_filters( 'pvrev_review_normalize_rating', $rating, $product_id, [
 				'author_name'  => $author_name,
@@ -141,9 +157,6 @@ class PVREV_Review {
 			if ( $rating < 1 || $rating > 5 ) {
 				wp_send_json_error( [ 'message' => __( 'Invalid rating', 'pvr-media-reviews-for-woocommerce' ) ], 400 );
 			}
-
-			$media_ids_raw = isset( $_POST['media_ids'] ) ? wp_unslash( $_POST['media_ids'] ) : '';
-			$media_ids     = pvrev_ids_list( $media_ids_raw );
 
 			if ( ! empty( $media_ids ) ) {
 				$max_photos = max( 0, absint( get_option( 'pvr_max_photos', 5 ) ) );
@@ -198,7 +211,7 @@ class PVREV_Review {
 			}
 
 			// --- IP Check ---
-			$user_ip = sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
+			$user_ip = PVREV_Hooks::get_client_ip();
 			$ip_hash = hash( 'sha256', $user_ip . NONCE_SALT );
 			$ip_limit = absint( get_option( 'pvr_ip_limit_reviews_day', 10 ) );
 

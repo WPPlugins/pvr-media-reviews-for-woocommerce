@@ -131,7 +131,7 @@ class PVREV_Media {
 	 * @return string Token in format "timestamp.hmac".
 	 */
 	public static function create_upload_token() {
-		$uid      = get_current_user_id() > 0 ? get_current_user_id() : wp_hash( sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) ) . NONCE_SALT );
+		$uid      = get_current_user_id() > 0 ? get_current_user_id() : wp_hash( self::get_token_ip() . NONCE_SALT );
 		$ts       = time();
 		$expected = wp_hash( $ts . '|' . $uid . '|pvr_upload_token' );
 		return $ts . '.' . $expected;
@@ -156,9 +156,21 @@ class PVREV_Media {
 			return false;
 		}
 
-		$uid      = get_current_user_id() > 0 ? get_current_user_id() : wp_hash( sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) ) . NONCE_SALT );
+		$uid      = get_current_user_id() > 0 ? get_current_user_id() : wp_hash( self::get_token_ip() . NONCE_SALT );
 		$expected = wp_hash( $ts . '|' . $uid . '|pvr_upload_token' );
 		return hash_equals( $expected, $hash );
+	}
+
+	/**
+	 * Client IP for the guest token binding — must stay identical between
+	 * create_upload_token() and verify_upload_token().
+	 *
+	 * @return string
+	 */
+	private static function get_token_ip() {
+		return class_exists( 'PVREV_Hooks' )
+			? PVREV_Hooks::get_client_ip()
+			: sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
 	}
 
 	/**
@@ -305,14 +317,14 @@ class PVREV_Media {
             $is_video = in_array( $mime_by_wp, $allowed_videos, true ) || ( $real_mime && in_array( $real_mime, $allowed_videos, true ) );
 
 		if ( ! $is_photo && ! $is_video ) {
-			$upload_ip = sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
+			$upload_ip = class_exists( 'PVREV_Hooks' ) ? PVREV_Hooks::get_client_ip() : '';
 			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Genuine error tracking.
 			error_log( '[PVR] Rejected upload: mime_by_wp=' . $mime_by_wp . ' real_mime=' . $real_mime . ' filename=' . $original_name . ' ip=' . $upload_ip );
 			wp_send_json_error( [ 'message' => __( 'File type not allowed', 'pvr-media-reviews-for-woocommerce' ) ], 400 );
 		}
 
 			// --- IP Weight Check ---
-			$user_ip = sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
+			$user_ip = class_exists( 'PVREV_Hooks' ) ? PVREV_Hooks::get_client_ip() : sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
 			$ip_hash = hash( 'sha256', $user_ip . NONCE_SALT );
 			$weight_limit_mb = (float) get_option( 'pvr_ip_limit_media_weight_day', 1500 );
 
@@ -403,6 +415,46 @@ class PVREV_Media {
 				$comment_id = 0;
 			} elseif ( is_user_logged_in() && (int) $comment->user_id !== get_current_user_id() ) {
 				$comment_id = 0;
+			} elseif ( ! is_user_logged_in() ) {
+				// Guests have no identity beyond their upload token's IP
+				// binding: a guest comment may receive media only from the
+				// address that submitted it, so sequential comment IDs from
+				// other visitors cannot be targeted.
+				$comment_ip = (string) $comment->comment_author_IP;
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Same normalization wp_new_comment applies to REMOTE_ADDR.
+				$current_ip = preg_replace( '/[^0-9a-fA-F:., ]/', '', (string) wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
+				if ( '' === $comment_ip || ! hash_equals( $comment_ip, $current_ip ) ) {
+					$comment_id = 0;
+				}
+			}
+		}
+
+		if ( $comment_id > 0 ) {
+			// Per-review quota: the client UI shows max_photos/max_videos, so
+			// the endpoint enforces the same counts against the rows already
+			// attached to this comment — repeated scripted requests must not
+			// exceed them (the client-side counters are not a boundary).
+			$count_table = $wpdb->pvr_media;
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name from $wpdb->prefix is safe.
+			$type_counts = (array) $wpdb->get_results(
+				$wpdb->prepare(
+					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					"SELECT type, COUNT(1) AS total FROM {$count_table} WHERE comment_id = %d GROUP BY type",
+					$comment_id
+				)
+			);
+			foreach ( $type_counts as $type_row ) {
+				$quota = ( 'video' === $type_row->type ) ? $max_videos : $max_photos;
+				if ( (int) $type_row->total >= $quota ) {
+					wp_send_json_error(
+						[
+							'message' => ( 'video' === $type_row->type )
+								? __( 'Too many videos in review', 'pvr-media-reviews-for-woocommerce' )
+								: __( 'Too many photos in review', 'pvr-media-reviews-for-woocommerce' )
+						],
+						400
+					);
+				}
 			}
 		}
 

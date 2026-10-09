@@ -223,7 +223,12 @@ $review_count = $rating_count;
                                     <span class="pvr-required">*</span>
                                 </label>
                                 <input type="text" id="pvr-reply-name" name="author_name"
-                                       class="pvr-form__input pvr-reply-name" required>
+                                       class="pvr-form__input pvr-reply-name" required
+                                       maxlength="100">
+                                <?php
+                                // pvr_replies.author_name is varchar(100) — cap
+                                // the input at the database limit.
+                                ?>
                             </div>
                             <div class="pvr-form__group">
                                 <label class="pvr-form__label" for="pvr-reply-email">
@@ -231,7 +236,8 @@ $review_count = $rating_count;
                                     <span class="pvr-required">*</span>
                                 </label>
                                 <input type="email" id="pvr-reply-email" name="author_email"
-                                       class="pvr-form__input pvr-reply-email" required>
+                                       class="pvr-form__input pvr-reply-email" required
+                                       maxlength="100">
                             </div>
                         </div>
                         <?php endif; ?>

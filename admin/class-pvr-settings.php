@@ -1051,6 +1051,8 @@ class PVREV_Settings {
 
             'pvr_ip_limit_reviews_day'          => 'int',
             'pvr_user_limit_reviews_day'        => 'int',
+            'pvr_ip_limit_replies_day'          => 'int',
+            'pvr_user_limit_replies_day'        => 'int',
             'pvr_ip_limit_media_count_day'      => 'int',
             'pvr_ip_limit_media_weight_day'     => 'float',
             'pvr_honeypot_enabled'              => 'checkbox',
@@ -1249,6 +1251,8 @@ class PVREV_Settings {
             'limits' => [
                 'pvr_ip_limit_reviews_day',
                 'pvr_user_limit_reviews_day',
+                'pvr_ip_limit_replies_day',
+                'pvr_user_limit_replies_day',
                 'pvr_ip_limit_media_count_day',
                 'pvr_ip_limit_media_weight_day',
                 'pvr_honeypot_enabled',
@@ -1644,7 +1648,10 @@ class PVREV_Settings {
             </div>
 
             <div class="pvr-row">
-                <div class="pvr-row-label"><?php esc_html_e( 'Name', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Name', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'WordPress stores reviewer names in its native comments table, which caps the author field at 250 characters — longer names cannot be saved regardless of this setting.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
                 <div class="pvr-range">
                     <span class="pvr-range-unit"><?php esc_html_e( 'Name Min', 'pvr-media-reviews-for-woocommerce' ); ?></span>
                     <input type="number" name="pvr_min_name_len" value="<?php echo esc_attr( get_option( 'pvr_min_name_len', 3 ) ); ?>" min="0">
@@ -1698,6 +1705,26 @@ class PVREV_Settings {
                 </div>
                 <div class="pvr-range">
                     <input type="number" class="pvr-input-single" name="pvr_user_limit_reviews_day" value="<?php echo esc_attr( get_option( 'pvr_user_limit_reviews_day', 20 ) ); ?>" min="0">
+                </div>
+            </div>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Replies from IP / Day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Maximum number of replies one visitor can submit per day (by IP address)', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <div class="pvr-range">
+                    <input type="number" class="pvr-input-single" name="pvr_ip_limit_replies_day" value="<?php echo esc_attr( get_option( 'pvr_ip_limit_replies_day', 20 ) ); ?>" min="0">
+                </div>
+            </div>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Replies from User / Day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Maximum number of replies one registered user account can submit per day', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <div class="pvr-range">
+                    <input type="number" class="pvr-input-single" name="pvr_user_limit_replies_day" value="<?php echo esc_attr( get_option( 'pvr_user_limit_replies_day', 20 ) ); ?>" min="0">
                 </div>
             </div>
 

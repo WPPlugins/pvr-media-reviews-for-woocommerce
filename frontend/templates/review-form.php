@@ -6,7 +6,7 @@
  * Keep input names and the upload/progress markup intact (see CUSTOMIZATION.md) —
  * the upload JS (pvr-media-upload.js) depends on them.
  *
- * @version 1.1.4
+ * @version 1.1.9
  */
 defined( 'ABSPATH' ) || exit;
 
@@ -151,8 +151,17 @@ if ( $product_id > 0 && ! PVREV_Hooks::check_permission( 'review', $product_id )
                 <?php esc_html_e( 'Name', 'pvr-media-reviews-for-woocommerce' ); ?>
                 <span class="pvr-required">*</span>
             </label>
+            <?php
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+            $pvr_name_max = max( 0, absint( get_option( 'pvr_max_name_len', 64 ) ) );
+            // 0 = no configured limit, but WordPress stores the author name
+            // in wp_comments.comment_author (varchar 250) — keep the input
+            // inside the database limit instead of failing the save.
+            $pvr_name_max = $pvr_name_max > 0 ? $pvr_name_max : 250;
+            ?>
             <input type="text" id="pvr-author" name="author"
-                   class="pvr-form__input" required>
+                   class="pvr-form__input" required
+                   maxlength="<?php echo esc_attr( $pvr_name_max ); ?>">
         </div>
         <div class="pvr-form__group">
             <label class="pvr-form__label" for="pvr-email">

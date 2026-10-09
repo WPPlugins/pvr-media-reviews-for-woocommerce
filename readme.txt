@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.1.9
+Stable tag: 1.2.0
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -14,7 +14,7 @@ Photo and video reviews for WooCommerce. Browser-side video compression, media g
 
 == Description ==
 
-Live Demo: https://demo.pv-reviews.site/
+Live Demo: [demo.pv-reviews.site](https://demo.pv-reviews.site/)
 
 **Photo & Video Reviews for WooCommerce (PVR Media Reviews)** empowers your customers to share authentic visual proof by adding photos and videos to their product reviews. 
 
@@ -73,7 +73,7 @@ Unlike other media review plugins that overwhelm your web server, PVR processes 
 
 See PVR Media Reviews for WooCommerce in action on our live demo site:
 
-https://demo.pv-reviews.site/
+[demo.pv-reviews.site](https://demo.pv-reviews.site/)
 
 == Installation ==
 
@@ -90,8 +90,8 @@ This plugin optionally connects to Google reCAPTCHA v3 to protect review submiss
 * **What data is sent:** The reCAPTCHA token (generated client-side) and the page action label are sent to Google's verification endpoint when a review is submitted. No personal data beyond the IP address (which is handled by Google's own privacy policy) is transmitted.
 * **When it is sent:** Only when the "reCAPTCHA" option is enabled in plugin settings AND a visitor submits a review.
 * **Links:**
-  * Google reCAPTCHA Terms of Service: https://policies.google.com/terms
-  * Google Privacy Policy: https://policies.google.com/privacy
+  * [Google reCAPTCHA Terms of Service](https://policies.google.com/terms)
+  * [Google Privacy Policy](https://policies.google.com/privacy)
 
 Note: Reviewer avatars are uploaded and stored locally on your WordPress server. This plugin does not use Gravatar or any external avatar service. Avatars are managed entirely through the plugin's own upload system (PVREV_Avatar class) and stored in the WordPress uploads directory.
 
@@ -154,6 +154,17 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.2.0 =
+* New: daily reply rate limits — "Replies from IP / Day" and "Replies from User / Day" in Settings → Limits & Anti-spam (0 disables them), mirroring the review limits
+* Security: one shared client-IP resolver now backs votes, review/media rate limits, upload tokens and reCAPTCHA — Cloudflare's CF-Connecting-IP is trusted only when the direct peer is a Cloudflare address, and X-Forwarded-For only behind a private proxy, so spoofable headers can no longer mint fresh voter identities; behind Cloudflare the daily review limit counts per visitor instead of per shared edge IP
+* Security: votes are rejected for non-review comments, and unapproved reviews can no longer be fetched by comment ID through pvrev_get_review_html (moderators keep access)
+* Security: guest avatar uploads now require the same time-limited page upload token as review media; the media upload endpoint enforces the per-review photo/video counts on the server; guest uploads can only attach media to reviews submitted from the same IP address
+* Fix: the second and every following logged-in vote on the same review returned a 500 error (an empty ip_hash collided with the unique index on the votes table)
+* Fix: Review Max = 0 no longer silently truncates review text to 5,000 characters on save; Reply Min/Max are validated on the server with a visible message instead of a hardcoded 2,000-character trim; the review form name input is capped at the WordPress 250-character column limit (documented in the Limits tab)
+* Fix: the media IDs posted with a review are now included in the pvrev_review_normalize_rating filter payload (they were missing)
+* Fix: in the review details modal the first prev/next click at the edge could be swallowed while a batch request was in flight — queued edge clicks are now dispatched when the response lands; jumping from the media gallery to a review no longer clears the cards accumulated by the infinite flip-through
+* Improvement: rate-limit labels and error messages for reviews and replies are now translated in all 7 bundled languages (previously always English)
 
 = 1.1.9 =
 * Fix: "You do not have permission to leave a review." when "Who can review" is set to "Only customers (bought product)" — the submit-side permission check ran without the product ID, and an admin-ajax.php request has no product-page context, so the purchase check never started (and the mode-specific error message was unreachable). Registered buyers can submit reviews again

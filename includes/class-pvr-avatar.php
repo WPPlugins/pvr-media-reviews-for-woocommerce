@@ -10,6 +10,16 @@ class PVREV_Avatar {
 			wp_send_json_error( [ 'message' => __( 'Security check failed', 'pvr-media-reviews-for-woocommerce' ) ], 403 );
 		}
 
+		// The page-scoped upload token bounds guest avatar uploads the same
+		// way review media uploads are bounded (2h TTL, IP-bound for guests).
+		if ( ! class_exists( 'PVREV_Media' ) ) {
+			require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-media.php';
+		}
+		$upload_token = isset( $_POST['upload_token'] ) ? sanitize_text_field( wp_unslash( $_POST['upload_token'] ) ) : '';
+		if ( ! PVREV_Media::verify_upload_token( $upload_token ) ) {
+			wp_send_json_error( [ 'message' => __( 'Upload session expired', 'pvr-media-reviews-for-woocommerce' ) ], 403 );
+		}
+
 		$is_review_form  = isset( $_POST['is_review_form'] ) && '1' === $_POST['is_review_form'];
 		$is_profile_form = isset( $_POST['is_profile_avatar'] ) && '1' === $_POST['is_profile_avatar'];
 		$user_id         = get_current_user_id();

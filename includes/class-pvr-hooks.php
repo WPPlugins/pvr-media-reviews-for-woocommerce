@@ -364,6 +364,142 @@ class PVREV_Hooks {
         return $filtered;
     }
 
+    /**
+     * Canonical client IP for rate limits, vote identity and upload tokens.
+     *
+     * REMOTE_ADDR is the default. Cloudflare's CF-Connecting-IP is honoured
+     * only when the direct peer really is inside a published Cloudflare
+     * range, and X-Forwarded-For only when the direct peer is a private
+     * (proxy) address — walking from the last hop backwards, because that is
+     * the value a trusted reverse proxy appends. Neither header can be
+     * spoofed by a client hitting the origin directly.
+     *
+     * @return string IP address, or '' when it cannot be determined.
+     */
+    public static function get_client_ip() {
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated via filter_var in sanitize_ip().
+        $remote = self::sanitize_client_ip( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
+
+        // Behind our own reverse proxy: trust forwarded hops only from the
+        // proxy-side (private) peer, newest hop first.
+        if ( '' !== $remote && self::is_private_ip( $remote ) ) {
+            // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Each hop is validated via sanitize_client_ip().
+            $xff_raw = isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ? (string) wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) : '';
+            foreach ( array_reverse( array_map( 'trim', explode( ',', $xff_raw ) ) ) as $hop ) {
+                $candidate = self::sanitize_client_ip( $hop );
+                if ( '' !== $candidate && ! self::is_private_ip( $candidate ) ) {
+                    return $candidate;
+                }
+            }
+            // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated via filter_var in sanitize_client_ip().
+            $x_real = self::sanitize_client_ip( wp_unslash( $_SERVER['HTTP_X_REAL_IP'] ?? '' ) );
+            if ( '' !== $x_real ) {
+                return $x_real;
+            }
+        }
+
+        // Behind Cloudflare: the real visitor IP, but only when the request
+        // actually came from a Cloudflare address.
+        if ( '' !== $remote && self::is_cloudflare_ip( $remote ) ) {
+            // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated via filter_var in sanitize_client_ip().
+            $cf_ip = self::sanitize_client_ip( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ?? '' ) );
+            return '' !== $cf_ip ? $cf_ip : $remote;
+        }
+
+        return $remote;
+    }
+
+    /**
+     * Validates and normalizes a single IP literal (strips port/brackets,
+     * unwraps IPv4-mapped IPv6).
+     *
+     * @param mixed $ip Raw value.
+     * @return string Valid IP or ''.
+     */
+    private static function sanitize_client_ip( $ip ) {
+        $ip = trim( (string) $ip );
+        if ( '' === $ip ) {
+            return '';
+        }
+        if ( preg_match( '/^\[(.+)\](?::\d+)?$/', $ip, $m ) ) {
+            $ip = $m[1];
+        } elseif ( preg_match( '/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/', $ip, $m ) ) {
+            $ip = $m[1];
+        } elseif ( 0 === stripos( $ip, '::ffff:' ) ) {
+            $mapped = substr( $ip, 7 );
+            if ( filter_var( $mapped, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ) {
+                $ip = $mapped;
+            }
+        }
+        return filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : '';
+    }
+
+    /**
+     * True for private, loopback or reserved addresses (i.e. the direct peer
+     * is our own proxy rather than a real client).
+     *
+     * @param string $ip Valid IP.
+     * @return bool
+     */
+    private static function is_private_ip( $ip ) {
+        return false === filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE );
+    }
+
+    /**
+     * True when the IP belongs to Cloudflare's published ingress ranges.
+     * If Cloudflare ever publishes new ranges, the fallback stays safe: the
+     * CF header is then simply ignored and the (shared) edge IP is used.
+     *
+     * @param string $ip Valid IP.
+     * @return bool
+     */
+    private static function is_cloudflare_ip( $ip ) {
+        $ranges = [
+            '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22',
+            '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20',
+            '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13',
+            '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+            '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32',
+            '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32',
+        ];
+        foreach ( $ranges as $cidr ) {
+            if ( self::ip_in_cidr( $ip, $cidr ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Prefix-length CIDR match (same family required).
+     *
+     * @param string $ip   Valid IP.
+     * @param string $cidr Subnet in CIDR notation.
+     * @return bool
+     */
+    private static function ip_in_cidr( $ip, $cidr ) {
+        $parts = explode( '/', $cidr );
+        if ( 2 !== count( $parts ) ) {
+            return false;
+        }
+        $ip_bin     = inet_pton( $ip );
+        $subnet_bin = inet_pton( $parts[0] );
+        if ( false === $ip_bin || false === $subnet_bin || strlen( $ip_bin ) !== strlen( $subnet_bin ) ) {
+            return false;
+        }
+        $bits     = (int) $parts[1];
+        $full     = intdiv( $bits, 8 );
+        $remainder = $bits % 8;
+        if ( $full > 0 && strncmp( $ip_bin, $subnet_bin, $full ) !== 0 ) {
+            return false;
+        }
+        if ( 0 === $remainder ) {
+            return true;
+        }
+        $mask = chr( ( 0xFF << ( 8 - $remainder ) ) & 0xFF );
+        return ( $ip_bin[ $full ] & $mask ) === ( $subnet_bin[ $full ] & $mask );
+    }
+
     public static function add_account_endpoints() {
         add_rewrite_endpoint( 'my-avatar', EP_ROOT | EP_PAGES );
         add_rewrite_endpoint( 'my-reviews', EP_ROOT | EP_PAGES );
@@ -768,7 +904,7 @@ class PVREV_Hooks {
             'body' => [
                 'secret'   => $secret,
                 'response' => $token,
-                'remoteip' => sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) ),
+                'remoteip' => self::get_client_ip(),
             ],
         ] );
 
@@ -903,7 +1039,6 @@ class PVREV_Hooks {
             'product_id'      => ( function_exists( 'is_product' ) && is_product() ) ? get_the_ID() : 0,
             'max_photos'      => max( 0, min( 10, absint( get_option( 'pvr_max_photos', 5 ) ) ) ),
             'max_videos'      => max( 0, min( 10, absint( get_option( 'pvr_max_videos', 3 ) ) ) ),
-            'max_photo_mb'    => max( 1, (float) get_option( 'pvr_max_photo_size_mb', 8 ) ),
             'min_photo_mb'    => max( 0, (float) get_option( 'pvr_min_photo_size_mb', 0.01 ) ),
             'max_avatar_mb'   => max( 0.1, (float) get_option( 'pvr_max_avatar_size_mb', 5 ) ),
             'avatar_target_size' => max( 64, absint( get_option( 'pvr_avatar_target_size_px', 500 ) ) ),
@@ -918,8 +1053,6 @@ class PVREV_Hooks {
             'min_video_mb'    => max( 0, (float) get_option( 'pvr_min_video_size_mb', 0.1 ) ),
             'server_max_upload_mb' => round( wp_max_upload_size() / ( 1024 * 1024 ), 1 ),
             'max_photo_mb'    => (float) get_option( 'pvr_max_photo_size_mb', 8 ),
-            'min_video_mb'    => (float) get_option( 'pvr_min_video_size_mb', 0.1 ),
-            'max_video_mb'    => (float) get_option( 'pvr_max_video_size_mb', 500 ),
             'allowed_photo_types' => array_values( array_filter( (array) get_option( 'pvr_allowed_photo_types', [ 'image/jpeg', 'image/png', 'image/webp', 'image/gif' ] ) ) ),
             'allowed_video_types' => array_values( array_filter( (array) get_option( 'pvr_allowed_video_types', [ 'video/mp4', 'video/webm', 'video/quicktime' ] ) ) ),
             'min_video_duration_sec' => max( 0, absint( get_option( 'pvr_min_video_duration_sec', 3 ) ) ),
@@ -1141,7 +1274,7 @@ class PVREV_Hooks {
         return [
             'review-item.php'  => '1.1.9',
             'review-list.php'  => '1.1.9',
-            'review-form.php'  => '1.1.7',
+            'review-form.php'  => '1.1.9',
         ];
     }
 
@@ -2198,6 +2331,12 @@ class PVREV_Hooks {
 
         $review = get_comment( $comment_id );
         if ( ! $review || 'review' !== $review->comment_type ) {
+            wp_send_json_error( [ 'message' => __( 'Review not found', 'pvr-media-reviews-for-woocommerce' ) ], 404 );
+        }
+
+        // Unpublished reviews are not enumerable content: only moderators
+        // (admin live preview) may fetch pending HTML by comment ID.
+        if ( '1' !== (string) $review->comment_approved && ! current_user_can( 'moderate_comments' ) ) {
             wp_send_json_error( [ 'message' => __( 'Review not found', 'pvr-media-reviews-for-woocommerce' ) ], 404 );
         }
 

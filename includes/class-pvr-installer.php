@@ -518,6 +518,8 @@ class PVREV_Installer {
 			'pvr_min_pros_cons_len'          => 0,
 			'pvr_ip_limit_reviews_day'       => 10,
 			'pvr_user_limit_reviews_day'     => 20,
+			'pvr_ip_limit_replies_day'       => 20,
+			'pvr_user_limit_replies_day'     => 20,
 			'pvr_ip_limit_media_count_day'   => 12,
 			'pvr_ip_limit_media_weight_day'  => 1500,
  			'pvr_max_video_thumbnail_size_mb' => 5,

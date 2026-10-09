@@ -808,6 +808,7 @@
             formData.append('action', 'pvrev_upload_avatar');
             formData.append('nonce', window.PVREV.nonce_avatar);
             formData.append('is_review_form', '1');
+            formData.append('upload_token', (window.PVREV && window.PVREV.upload_token) || '');
             if (croppedBlob instanceof Blob) {
                 formData.append('avatar', croppedBlob, 'avatar.jpg');
             } else {
@@ -1144,6 +1145,7 @@
             formData.append('action', 'pvrev_upload_avatar');
             formData.append('nonce', window.PVREV.nonce_avatar);
             formData.append('is_profile_avatar', '1');
+            formData.append('upload_token', (window.PVREV && window.PVREV.upload_token) || '');
             if (croppedBlob instanceof Blob) {
                 formData.append('avatar', croppedBlob, 'avatar.jpg');
             } else {
@@ -2316,8 +2318,15 @@
                 .then(function(response) {
                     if (!response || !response.success || !response.data || !response.data.html) return;
                     var container = getReviewContainer();
-                    container.innerHTML = response.data.html;
-                    var newReview = container.querySelector('.pvr-review-item');
+                    // Append instead of overwriting: the hidden container also
+                    // holds cards from the modal's infinite flip-through, and
+                    // wiping them would reset its anchors and counter.
+                    var incoming = document.createElement('div');
+                    incoming.innerHTML = response.data.html;
+                    var newReview = incoming.querySelector('.pvr-review-item');
+                    while (incoming.firstChild) {
+                        container.appendChild(incoming.firstChild);
+                    }
                     if (!newReview) return;
                     var t = newReview.querySelector('.pvr-review-media-trigger[data-media-id="' + mediaId + '"]')
                           || newReview.querySelector('.pvr-review-media-trigger');
@@ -2625,6 +2634,13 @@
                         loaderHasMore = false;
                         loaderHasPrev = false;
                         settlePendingAdvance();
+                        if (loaderPendingBackward) {
+                            // Nothing left to fetch backwards — honour the
+                            // dropped edge-click with the canonical wrap.
+                            loaderPendingBackward = false;
+                            currentIndex = mediaTriggers.length - 1;
+                            renderCurrentMedia();
+                        }
                         return;
                     }
                     var data = response.data;
@@ -2670,6 +2686,18 @@
                             currentIndex = mediaTriggers.length - 1;
                             renderCurrentMedia();
                         }
+                        // A forward edge-click may have been dropped by the
+                        // single-flight guard while this backward request was
+                        // in flight — send it now; it settles on its response.
+                        if (loaderPendingIndex !== null) {
+                            if (loaderHasMore) {
+                                fetchReviewBatch('forward');
+                            } else {
+                                loaderPendingIndex = null;
+                                currentIndex = 0;
+                                renderCurrentMedia();
+                            }
+                        }
                         return;
                     }
 
@@ -2693,10 +2721,25 @@
                         updateNavigationState();
                     }
                     settlePendingAdvance();
+                    // A backward edge-click may have been dropped while this
+                    // forward request was in flight — send it now instead of
+                    // waiting for the user's next click.
+                    if (loaderPendingBackward) {
+                        if (loaderHasPrev) {
+                            fetchReviewBatch('backward');
+                        } else {
+                            loaderPendingBackward = false;
+                            currentIndex = mediaTriggers.length - 1;
+                            renderCurrentMedia();
+                        }
+                    }
                 })
                 .catch(function() {
                     loaderFetching = false;
                     settlePendingAdvance();
+                    if (loaderPendingBackward && loaderHasPrev) {
+                        fetchReviewBatch('backward');
+                    }
                 });
         }
 

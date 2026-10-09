@@ -31,10 +31,16 @@ class PVREV_Replies {
 			$author_name     = isset( $_POST['author_name'] ) ? sanitize_text_field( wp_unslash( $_POST['author_name'] ) ) : '';
 			$author_email    = isset( $_POST['author_email'] ) ? sanitize_email( wp_unslash( $_POST['author_email'] ) ) : '';
 
-			if ( function_exists( 'mb_substr' ) ) {
-				$content = mb_substr( $content, 0, 2000 );
-			} else {
-				$content = substr( $content, 0, 2000 );
+			// Reply Min/Max settings, same contract as the review form: 0
+			// disables the limit and nothing is trimmed silently — a too-long
+			// reply is reported back to the customer instead.
+			$max_reply = max( 0, absint( get_option( 'pvr_max_reply_len', 2000 ) ) );
+			if ( $max_reply > 0 && mb_strlen( $content ) > $max_reply ) {
+				wp_send_json_error( [ 'message' => sprintf( __( 'Reply is too long (max %d chars)', 'pvr-media-reviews-for-woocommerce' ), $max_reply ) ], 400 );
+			}
+			$min_reply = max( 0, absint( get_option( 'pvr_min_reply_len', 10 ) ) );
+			if ( $min_reply > 0 && mb_strlen( $content ) < $min_reply ) {
+				wp_send_json_error( [ 'message' => sprintf( __( 'Reply is too short (min %d chars)', 'pvr-media-reviews-for-woocommerce' ), $min_reply ) ], 400 );
 			}
 
 			if ( $comment_id <= 0 ) {
@@ -102,6 +108,23 @@ class PVREV_Replies {
 				}
 			}
 
+			// --- Reply daily limits (0 = disabled) ---
+			$ip_limit_replies   = absint( get_option( 'pvr_ip_limit_replies_day', 20 ) );
+			$user_limit_replies = absint( get_option( 'pvr_user_limit_replies_day', 20 ) );
+			if ( $ip_limit_replies > 0 ) {
+				$reply_ip_key = 'pvr_limit_reply_ip_' . hash( 'sha256', PVREV_Hooks::get_client_ip() . NONCE_SALT );
+				if ( absint( get_transient( $reply_ip_key ) ) >= $ip_limit_replies ) {
+					wp_send_json_error( [ 'message' => __( 'Daily reply limit reached for your IP address.', 'pvr-media-reviews-for-woocommerce' ) ], 429 );
+				}
+			}
+			if ( $user_id > 0 && $user_limit_replies > 0 ) {
+				$reply_user_key = 'pvr_limit_reply_user_' . $user_id;
+				if ( absint( get_transient( $reply_user_key ) ) >= $user_limit_replies ) {
+					wp_send_json_error( [ 'message' => __( 'Daily reply limit reached for your account.', 'pvr-media-reviews-for-woocommerce' ) ], 429 );
+				}
+			}
+			// --- End reply daily limits ---
+
 			$default_status = sanitize_key( (string) get_option( 'pvr_reply_status_default', 'hold' ) );
 			$status         = 'approved' === $default_status ? 'approved' : 'hold';
 
@@ -128,6 +151,17 @@ class PVREV_Replies {
 			}
 
 			$reply_id = (int) $wpdb->insert_id;
+
+			// Burn the daily quota only after a successful insert — moderated
+			// (hold) replies count too, they are still submissions.
+			if ( $ip_limit_replies > 0 ) {
+				$reply_ip_key = 'pvr_limit_reply_ip_' . hash( 'sha256', PVREV_Hooks::get_client_ip() . NONCE_SALT );
+				set_transient( $reply_ip_key, absint( get_transient( $reply_ip_key ) ) + 1, DAY_IN_SECONDS );
+			}
+			if ( $user_id > 0 && $user_limit_replies > 0 ) {
+				$reply_user_key = 'pvr_limit_reply_user_' . $user_id;
+				set_transient( $reply_user_key, absint( get_transient( $reply_user_key ) ) + 1, DAY_IN_SECONDS );
+			}
 
 			if ( 'approved' === $status ) {
 				if ( ! class_exists( 'PVREV_Notifications' ) ) {

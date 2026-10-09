@@ -30,7 +30,7 @@ class PVREV_Votes {
 			}
 
 			$comment = get_comment( $comment_id );
-			if ( ! $comment ) {
+			if ( ! $comment || 'review' !== (string) $comment->comment_type ) {
 				wp_send_json_error( [ 'message' => __( 'Review not found', 'pvr-media-reviews-for-woocommerce' ) ], 404 );
 			}
 
@@ -112,15 +112,18 @@ class PVREV_Votes {
 			}
 		} else {
 			if ( $user_id > 0 ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table names from $wpdb->prefix are safe.
+				// ip_hash must be NULL here, never '': idx_vote_ip
+				// (comment_id, ip_hash) is UNIQUE, and an empty string
+				// collides with the first logged-in vote on this review —
+				// every later logged-in voter would get a 500.
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Table name from $wpdb->prefix is safe.
 				$inserted = $wpdb->query(
 					$wpdb->prepare(
 						// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 						"INSERT INTO {$votes_table} (comment_id, user_id, ip_hash, vote, created_at)
-						VALUES (%d, %d, %s, %s, NOW())",
+						VALUES (%d, %d, NULL, %s, NOW())",
 						$comment_id,
 						$user_id,
-						$ip_hash,
 						$vote
 					)
 				);
@@ -139,10 +142,15 @@ class PVREV_Votes {
 			}
 
 			if ( false === $inserted ) {
-				wp_send_json_error( [ 'message' => __( 'Failed to save vote', 'pvr-media-reviews-for-woocommerce' ) ], 500 );
-			}
-
-			if ( 'yes' === $vote ) {
+				// Concurrent duplicate (unique-key race): resolve to the vote
+				// that won instead of failing the request.
+				$race_vote = self::get_existing_vote( $comment_id, $user_id, $ip_hash );
+				if ( ! $race_vote ) {
+					wp_send_json_error( [ 'message' => __( 'Failed to save vote', 'pvr-media-reviews-for-woocommerce' ) ], 500 );
+				}
+				$vote        = (string) $race_vote['vote'];
+				$is_same_vote = true;
+			} elseif ( 'yes' === $vote ) {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table names from $wpdb->prefix are safe.
 				$wpdb->query(
 					$wpdb->prepare(
@@ -269,32 +277,14 @@ class PVREV_Votes {
 		return $counts;
 	}
 
+	/**
+	 * Voter identity. Delegates to the plugin-wide client IP helper so
+	 * votes, review limits and upload tokens all agree on the same address
+	 * (and none of them trusts spoofable headers blindly).
+	 *
+	 * @return string
+	 */
 	public static function get_ip() {
-		$headers = [
-			'HTTP_CF_CONNECTING_IP',
-			'HTTP_X_FORWARDED_FOR',
-			'HTTP_X_REAL_IP',
-			'REMOTE_ADDR',
-		];
-
-		foreach ( $headers as $header ) {
-			if ( empty( $_SERVER[ $header ] ) ) {
-				continue;
-			}
-
-			$raw_value = sanitize_text_field( wp_unslash( $_SERVER[ $header ] ) );
-			$ip        = $raw_value;
-
-			if ( 'HTTP_X_FORWARDED_FOR' === $header ) {
-				$parts = array_map( 'trim', explode( ',', $raw_value ) );
-				$ip    = isset( $parts[0] ) ? $parts[0] : '';
-			}
-
-			if ( filter_var( $ip, FILTER_VALIDATE_IP ) ) {
-				return $ip;
-			}
-		}
-
-		return '';
+		return class_exists( 'PVREV_Hooks' ) ? PVREV_Hooks::get_client_ip() : '';
 	}
 }
