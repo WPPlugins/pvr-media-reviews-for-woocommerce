@@ -180,6 +180,11 @@ $comment_id = isset( $_GET['comment_id'] ) ? absint( wp_unslash( $_GET['comment_
 			</div>
 			
 			<div class="pvr-editor-field-wrapper">
+				<label class="pvr-editor-inline-label" for="pvr-editor-title-input"><?php echo esc_html__( 'Review title:', 'pvr-media-reviews-for-woocommerce' ); ?></label>
+				<input type="text" id="pvr-editor-title-input" class="pvr-styled-input" maxlength="200">
+			</div>
+
+			<div class="pvr-editor-field-wrapper">
 				<label class="pvr-editor-inline-label" for="pvr-editor-content"><?php echo esc_html__( 'Review Text:', 'pvr-media-reviews-for-woocommerce' ); ?></label>
 				<textarea id="pvr-editor-content" class="pvr-styled-textarea pvr-textarea-large" rows="6"></textarea>
 			</div>

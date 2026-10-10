@@ -365,6 +365,15 @@ class PVREV_Hooks {
     }
 
     /**
+     * Physical body ceiling for the TEXT-backed columns (wp_comments.
+     * comment_content and pvr_replies.content are 64KB TEXT). 16000
+     * characters is the worst case of 4 bytes each — anything beyond fails
+     * visibly instead of being trimmed silently by a non-strict MySQL.
+     * Independent of Review/Reply Max, which govern the customer form only.
+     */
+    const HARD_CONTENT_LIMIT = 16000;
+
+    /**
      * Canonical client IP for rate limits, vote identity and upload tokens.
      *
      * REMOTE_ADDR is the default. Cloudflare's CF-Connecting-IP is honoured
@@ -729,7 +738,7 @@ class PVREV_Hooks {
                                         <span class="pvr-my-review-card__pending"><?php esc_html_e( 'Pending moderation', 'pvr-media-reviews-for-woocommerce' ); ?></span>
                                     <?php endif; ?>
                                 </div>
-                                <?php if ( ! empty( $title ) ) : ?>
+                                <?php if ( 'yes' === get_option( 'pvr_form_show_title', 'no' ) && '' !== $title ) : ?>
                                     <div class="pvr-my-review-card__title"><?php echo esc_html( $title ); ?></div>
                                 <?php endif; ?>
                                 <div class="pvr-my-review-card__content"><?php echo esc_html( $comment->comment_content ); ?></div>
@@ -812,6 +821,9 @@ class PVREV_Hooks {
                                 </div>
                             </div>
                             <div class="pvr-review__content" style="display:none;">
+                                <?php if ( 'yes' === get_option( 'pvr_form_show_title', 'no' ) && '' !== $title ) : ?>
+                                    <div class="pvr-review__title"><?php echo esc_html( $title ); ?></div>
+                                <?php endif; ?>
                                 <?php echo wp_kses_post( wpautop( $comment->comment_content ) ); ?>
                             </div>
                             <?php
@@ -1073,6 +1085,8 @@ class PVREV_Hooks {
                 'max_name'      => absint( get_option( 'pvr_max_name_len', 64 ) ),
                 'min_review'    => absint( get_option( 'pvr_min_review_len', 10 ) ),
                 'max_review'    => absint( get_option( 'pvr_max_review_len', 5000 ) ),
+                'min_title'     => absint( get_option( 'pvr_min_title_len', 0 ) ),
+                'max_title'     => absint( get_option( 'pvr_max_title_len', 200 ) ),
                 'min_reply'     => absint( get_option( 'pvr_min_reply_len', 10 ) ),
                 'max_reply'     => absint( get_option( 'pvr_max_reply_len', 2000 ) ),
                 'min_pros_cons' => absint( get_option( 'pvr_min_pros_cons_len', 0 ) ),
@@ -1272,9 +1286,9 @@ class PVREV_Hooks {
      */
     public static function get_template_versions() {
         return [
-            'review-item.php'  => '1.1.9',
+            'review-item.php'  => '1.2.1',
             'review-list.php'  => '1.1.9',
-            'review-form.php'  => '1.1.9',
+            'review-form.php'  => '1.2.1',
         ];
     }
 

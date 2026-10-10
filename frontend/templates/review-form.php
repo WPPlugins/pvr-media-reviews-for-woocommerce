@@ -6,7 +6,7 @@
  * Keep input names and the upload/progress markup intact (see CUSTOMIZATION.md) —
  * the upload JS (pvr-media-upload.js) depends on them.
  *
- * @version 1.1.9
+ * @version 1.2.1
  */
 defined( 'ABSPATH' ) || exit;
 
@@ -154,10 +154,10 @@ if ( $product_id > 0 && ! PVREV_Hooks::check_permission( 'review', $product_id )
             <?php
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
             $pvr_name_max = max( 0, absint( get_option( 'pvr_max_name_len', 64 ) ) );
-            // 0 = no configured limit, but WordPress stores the author name
-            // in wp_comments.comment_author (varchar 250) — keep the input
-            // inside the database limit instead of failing the save.
-            $pvr_name_max = $pvr_name_max > 0 ? $pvr_name_max : 250;
+            // 0 = no plugin limit, but wp_comments.comment_author (varchar
+            // 250) is the hard database ceiling — keep the input inside it
+            // instead of failing the save.
+            $pvr_name_max = min( $pvr_name_max > 0 ? $pvr_name_max : 250, 250 );
             ?>
             <input type="text" id="pvr-author" name="author"
                    class="pvr-form__input" required
@@ -219,6 +219,27 @@ if ( $product_id > 0 && ! PVREV_Hooks::check_permission( 'review', $product_id )
         <textarea id="pvr-cons" name="cons"
                   class="pvr-form__textarea pvr-form__limitations" rows="1"
                   placeholder="<?php esc_attr_e( 'What could be better?', 'pvr-media-reviews-for-woocommerce' ); ?>"<?php echo $pros_cons_required ? ' required' : ''; ?>></textarea>
+    </div>
+    <?php endif; ?>
+
+    <?php if ( 'yes' === get_option( 'pvr_form_show_title', 'no' ) ) : ?>
+        <?php
+        // Same rule as Pros/Cons: Min > 0 makes the field required.
+        $pvr_title_required = absint( get_option( 'pvr_min_title_len', 0 ) ) > 0;
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+        $pvr_title_max_setting = max( 0, absint( get_option( 'pvr_max_title_len', 200 ) ) );
+        // The headline carries a fixed internal ceiling of 200 characters —
+        // the setting can only tighten it, never exceed it.
+        $pvr_title_max = min( $pvr_title_max_setting > 0 ? $pvr_title_max_setting : 200, 200 );
+        ?>
+    <div class="pvr-form__group">
+        <label class="pvr-form__label" for="pvr-title">
+            <?php esc_html_e( 'Review title', 'pvr-media-reviews-for-woocommerce' ); ?>
+            <?php if ( $pvr_title_required ) : ?><span class="pvr-required">*</span><?php endif; ?>
+        </label>
+        <input type="text" id="pvr-title" name="title"
+               class="pvr-form__input"
+               maxlength="<?php echo esc_attr( $pvr_title_max ); ?>"<?php echo $pvr_title_required ? ' required' : ''; ?>>
     </div>
     <?php endif; ?>
 
@@ -376,7 +397,6 @@ if ( $product_id > 0 && ! PVREV_Hooks::check_permission( 'review', $product_id )
             <button type="submit" class="pvr-btn pvr-submit-btn" id="pvr-submit-btn">
                 <?php esc_html_e( 'Submit Review', 'pvr-media-reviews-for-woocommerce' ); ?>
             </button>
-            <span class="pvr-form__hint"><?php esc_html_e( 'Your review will appear after moderation if approval is required.', 'pvr-media-reviews-for-woocommerce' ); ?></span>
         </div>
         <span class="pvr-form__message" id="pvr-form-message"></span>
     </div>

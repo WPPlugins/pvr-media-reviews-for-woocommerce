@@ -1014,6 +1014,7 @@ class PVREV_Settings {
             'pvr_show_phone'                    => 'checkbox',
             'pvr_show_city'                     => 'checkbox',
             'pvr_show_avatar'                   => 'checkbox',
+            'pvr_form_show_title'               => 'checkbox',
             'pvr_show_product_info'             => 'checkbox',
             'pvr_allow_photo_upload'            => 'checkbox',
             'pvr_allow_video_upload'            => 'checkbox',
@@ -1030,6 +1031,8 @@ class PVREV_Settings {
 
             'pvr_min_name_len'                  => 'int',
             'pvr_max_name_len'                  => 'int',
+            'pvr_min_title_len'                 => 'int',
+            'pvr_max_title_len'                 => 'int',
             'pvr_min_review_len'                => 'int',
             'pvr_max_review_len'                => 'int',
             'pvr_min_reply_len'                 => 'int',
@@ -1239,6 +1242,7 @@ class PVREV_Settings {
                 'pvr_show_city',
                 'pvr_show_avatar',
                 'pvr_show_product_info',
+                'pvr_form_show_title',
                 'pvr_allow_photo_upload',
                 'pvr_allow_video_upload',
                 'pvr_require_purchase',
@@ -1264,6 +1268,8 @@ class PVREV_Settings {
                 'pvr_allowed_video_types',
                 'pvr_min_name_len',
                 'pvr_max_name_len',
+                'pvr_min_title_len',
+                'pvr_max_title_len',
                 'pvr_min_review_len',
                 'pvr_max_review_len',
                 'pvr_min_reply_len',
@@ -1526,6 +1532,17 @@ class PVREV_Settings {
 
             <div class="pvr-row">
                 <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Show review title', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Adds an optional headline field above the review text.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <label class="pvr-toggle">
+                    <input type="checkbox" name="pvr_form_show_title" value="yes" <?php checked( 'yes', get_option( 'pvr_form_show_title', 'no' ) ); ?>>
+                    <span class="pvr-toggle-slider"></span>
+                </label>
+            </div>
+
+            <div class="pvr-row">
+                <div>
                     <div class="pvr-row-label"><?php esc_html_e( 'Photo upload', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                     <div class="pvr-row-desc"><?php esc_html_e( 'When off, photos cannot be attached to reviews (the photo count limit is ignored).', 'pvr-media-reviews-for-woocommerce' ); ?></div>
                 </div>
@@ -1658,6 +1675,17 @@ class PVREV_Settings {
                     <span class="pvr-range-sep">-</span>
                     <span class="pvr-range-unit"><?php esc_html_e( 'Max', 'pvr-media-reviews-for-woocommerce' ); ?></span>
                     <input type="number" name="pvr_max_name_len" value="<?php echo esc_attr( get_option( 'pvr_max_name_len', 64 ) ); ?>" min="0">
+                </div>
+            </div>
+
+            <div class="pvr-row">
+                <div class="pvr-row-label"><?php esc_html_e( 'Title', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                <div class="pvr-range">
+                    <span class="pvr-range-unit"><?php esc_html_e( 'Title Min', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+                    <input type="number" name="pvr_min_title_len" value="<?php echo esc_attr( get_option( 'pvr_min_title_len', 0 ) ); ?>" min="0">
+                    <span class="pvr-range-sep">-</span>
+                    <span class="pvr-range-unit"><?php esc_html_e( 'Max', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+                    <input type="number" name="pvr_max_title_len" value="<?php echo esc_attr( get_option( 'pvr_max_title_len', 200 ) ); ?>" min="0" max="200">
                 </div>
             </div>
 

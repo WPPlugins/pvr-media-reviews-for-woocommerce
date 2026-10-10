@@ -510,6 +510,8 @@ class PVREV_Installer {
 			'pvr_show_city'                  => 'no',
 			'pvr_min_name_len'               => 3,
 			'pvr_max_name_len'               => 64,
+			'pvr_min_title_len'              => 0,
+			'pvr_max_title_len'              => 200,
 			'pvr_min_review_len'             => 10,
 			'pvr_max_review_len'             => 5000,
 			'pvr_min_reply_len'              => 10,
@@ -543,6 +545,7 @@ class PVREV_Installer {
  			'pvr_form_picker_sort'           => 'title',
  			'pvr_form_picker_counts'         => 'no',
  			'pvr_form_only_available'        => 'no',
+			'pvr_form_show_title'            => 'no',
  		];
 
 		if ( $include_pro ) {

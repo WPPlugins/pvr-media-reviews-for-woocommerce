@@ -3339,6 +3339,10 @@
         if (consInput) {
             consInput.value = '';
         }
+        var headlineInput = form.querySelector('[name="title"]');
+        if (headlineInput) {
+            headlineInput.value = '';
+        }
         resetRatingUI(form);
     }
 
@@ -3430,6 +3434,21 @@
             }
         }
 
+        var titleInput = form.querySelector('[name="title"]');
+        if (titleInput) {
+            var titleVal = titleInput.value.trim();
+            // Min > 0 makes the headline required — an empty value is caught
+            // by the same check (the form is novalidate, JS is the gate).
+            if (limits.min_title && titleVal.length < limits.min_title) {
+                setFormMessage(messageEl, 'error', getText('Title is too short (min %d chars)', 'Title is too short').replace('%d', limits.min_title));
+                return;
+            }
+            if (titleVal && limits.max_title && titleVal.length > limits.max_title) {
+                setFormMessage(messageEl, 'error', getText('Title is too long (max %d chars)', 'Title is too long').replace('%d', limits.max_title));
+                return;
+            }
+        }
+
         var prosInput = form.querySelector('[name="pros"]');
         var consInput = form.querySelector('[name="cons"]');
         var prosLen = prosInput ? prosInput.value.trim().length : 0;
@@ -3487,6 +3506,7 @@
             var requestPayload = {
                 rating: rating,
                 content: content,
+                title: form.querySelector('[name="title"]')?.value || '',
                 author: author,
                 email: email,
                 product_id: productId,

@@ -874,7 +874,11 @@ class PVREV_Admin {
 
 			$author_name  = isset( $_POST['author_name'] ) ? sanitize_text_field( wp_unslash( $_POST['author_name'] ) ) : '';
 			$author_email = isset( $_POST['author_email'] ) ? sanitize_email( wp_unslash( $_POST['author_email'] ) ) : '';
-			$title        = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
+			// The review headline is a technical/reserved field: the editor
+			// does not render an input for it, so remember whether the
+			// requester actually sent one before touching the meta.
+			$title_present = isset( $_POST['title'] );
+			$title         = $title_present ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
 			$content      = isset( $_POST['content'] ) ? sanitize_textarea_field( wp_unslash( $_POST['content'] ) ) : '';
 			$pros         = isset( $_POST['pros'] ) ? sanitize_textarea_field( wp_unslash( $_POST['pros'] ) ) : '';
 			$cons         = isset( $_POST['cons'] ) ? sanitize_textarea_field( wp_unslash( $_POST['cons'] ) ) : '';
@@ -902,16 +906,36 @@ class PVREV_Admin {
 			$is_verified_buyer = isset( $_POST['is_verified_buyer'] ) ? absint( wp_unslash( $_POST['is_verified_buyer'] ) ) : 0;
 			$notifications_enabled = isset( $_POST['notifications_enabled'] ) ? sanitize_key( wp_unslash( $_POST['notifications_enabled'] ) ) : 'no';
 
+			// Admin saves ignore the configured Min/Max — those govern the
+			// customer form; a trusted editor must be able to curate legacy
+			// or imported content even after a limit was tightened. Only the
+			// physical column limits stay, reported visibly so a non-strict
+			// MySQL can never trim silently.
+			$author_max = 250;
+
+			if ( mb_strlen( $author_name ) > $author_max ) {
+				/* translators: %d: maximum character count */
+				wp_send_json_error( [ 'message' => sprintf( __( 'Name is too long (max %d chars)', 'pvr-media-reviews-for-woocommerce' ), $author_max ) ], 400 );
+			}
+			if ( mb_strlen( $content ) > PVREV_Hooks::HARD_CONTENT_LIMIT ) {
+				/* translators: %d: maximum character count */
+				wp_send_json_error( [ 'message' => sprintf( __( 'Review text is too long (max %d chars)', 'pvr-media-reviews-for-woocommerce' ), PVREV_Hooks::HARD_CONTENT_LIMIT ) ], 400 );
+			}
+			if ( mb_strlen( $store_reply ) > PVREV_Hooks::HARD_CONTENT_LIMIT ) {
+				/* translators: %d: maximum character count */
+				wp_send_json_error( [ 'message' => sprintf( __( 'Reply is too long (max %d chars)', 'pvr-media-reviews-for-woocommerce' ), PVREV_Hooks::HARD_CONTENT_LIMIT ) ], 400 );
+			}
+
 			if ( function_exists( 'mb_substr' ) ) {
-				$author_name = mb_substr( $author_name, 0, 200 );
 				$title       = mb_substr( $title, 0, 200 );
-				$content     = mb_substr( $content, 0, 5000 );
-				$store_reply = mb_substr( $store_reply, 0, 2000 );
+				$content     = mb_substr( $content, 0, PVREV_Hooks::HARD_CONTENT_LIMIT );
+				$store_reply = mb_substr( $store_reply, 0, PVREV_Hooks::HARD_CONTENT_LIMIT );
+				$author_name = mb_substr( $author_name, 0, $author_max );
 			} else {
-				$author_name = substr( $author_name, 0, 200 );
 				$title       = substr( $title, 0, 200 );
-				$content     = substr( $content, 0, 5000 );
-				$store_reply = substr( $store_reply, 0, 2000 );
+				$content     = substr( $content, 0, PVREV_Hooks::HARD_CONTENT_LIMIT );
+				$store_reply = substr( $store_reply, 0, PVREV_Hooks::HARD_CONTENT_LIMIT );
+				$author_name = substr( $author_name, 0, $author_max );
 			}
 
 			if ( '' === $author_name || '' === $content ) {
@@ -946,7 +970,12 @@ class PVREV_Admin {
 			}
 
 			update_comment_meta( $comment_id, 'rating', $rating );
-			update_comment_meta( $comment_id, 'title', $title );
+			// Only write the headline when it was present in the request:
+			// editing a review must never wipe a title supplied by an
+			// external integration or stored by a legacy version.
+			if ( $title_present ) {
+				update_comment_meta( $comment_id, 'title', $title );
+			}
 			update_comment_meta( $comment_id, 'pvr_pros', $pros );
 			update_comment_meta( $comment_id, 'pvr_cons', $cons );
 
@@ -1337,7 +1366,21 @@ class PVREV_Admin {
 			$status       = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : 'approved';
 			$is_store_owner = isset( $_POST['is_store_owner'] ) ? absint( wp_unslash( $_POST['is_store_owner'] ) ) : 0;
 
-			if ( '' === $author_name || '' === $content ) {
+			// Which columns the requester actually sent: status-only updates
+			// (bulk approve from the Comments list) must neither fail the
+			// author/content requirement nor overwrite those columns with ''.
+			$author_name_sent  = isset( $_POST['author_name'] );
+			$author_email_sent = isset( $_POST['author_email'] );
+			$content_sent      = isset( $_POST['content'] );
+			$owner_sent        = isset( $_POST['is_store_owner'] );
+
+			if ( $reply_id <= 0 ) {
+				// Creating a reply: author and content are required.
+				if ( '' === $author_name || '' === $content ) {
+					wp_send_json_error( [ 'message' => __( 'Author and content are required', 'pvr-media-reviews-for-woocommerce' ) ], 400 );
+				}
+			} elseif ( ( $author_name_sent && '' === $author_name ) || ( $content_sent && '' === $content ) ) {
+				// Updating: reject an explicitly emptied field instead of saving it.
 				wp_send_json_error( [ 'message' => __( 'Author and content are required', 'pvr-media-reviews-for-woocommerce' ) ], 400 );
 			}
 
@@ -1345,10 +1388,21 @@ class PVREV_Admin {
 				wp_send_json_error( [ 'message' => __( 'Invalid email', 'pvr-media-reviews-for-woocommerce' ) ], 400 );
 			}
 
+			// Physical column limits only (see ajax_save_review): Reply Max
+			// governs the customer form, not the trusted editor.
+			if ( $author_name_sent && mb_strlen( $author_name ) > 100 ) {
+				// pvr_replies.author_name is varchar(100).
+				/* translators: %d: maximum character count */
+				wp_send_json_error( [ 'message' => sprintf( __( 'Name is too long (max %d chars)', 'pvr-media-reviews-for-woocommerce' ), 100 ) ], 400 );
+			}
+			if ( mb_strlen( $content ) > PVREV_Hooks::HARD_CONTENT_LIMIT ) {
+				/* translators: %d: maximum character count */
+				wp_send_json_error( [ 'message' => sprintf( __( 'Reply is too long (max %d chars)', 'pvr-media-reviews-for-woocommerce' ), PVREV_Hooks::HARD_CONTENT_LIMIT ) ], 400 );
+			}
 			if ( function_exists( 'mb_substr' ) ) {
-				$content = mb_substr( $content, 0, 2000 );
+				$content = mb_substr( $content, 0, PVREV_Hooks::HARD_CONTENT_LIMIT );
 			} else {
-				$content = substr( $content, 0, 2000 );
+				$content = substr( $content, 0, PVREV_Hooks::HARD_CONTENT_LIMIT );
 			}
 
 			if ( ! in_array( $status, [ 'approved', 'pending' ], true ) ) {
@@ -1358,18 +1412,33 @@ class PVREV_Admin {
 			$replies_table = $wpdb->pvr_replies;
 
 			if ( $reply_id > 0 ) {
+				// Only touch the columns that were sent — a status-only
+				// request keeps author, content and the owner flag intact.
+				$update_data = [ 'status' => $status ];
+				$formats     = [ '%s' ];
+				if ( $author_name_sent ) {
+					$update_data['author_name'] = $author_name;
+					$formats[] = '%s';
+				}
+				if ( $author_email_sent ) {
+					$update_data['author_email'] = $author_email;
+					$formats[] = '%s';
+				}
+				if ( $content_sent ) {
+					$update_data['content'] = $content;
+					$formats[] = '%s';
+				}
+				if ( $owner_sent ) {
+					$update_data['is_store_owner'] = $is_store_owner;
+					$formats[] = '%d';
+				}
+
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Table name from $wpdb->prefix is safe.
 				$updated = $wpdb->update(
 					$replies_table,
-					[
-						'author_name'    => $author_name,
-						'author_email'   => $author_email,
-						'content'        => $content,
-						'status'         => $status,
-						'is_store_owner' => $is_store_owner,
-					],
+					$update_data,
 					[ 'id' => $reply_id ],
-					[ '%s', '%s', '%s', '%s', '%d' ],
+					$formats,
 					[ '%d' ]
 				);
 

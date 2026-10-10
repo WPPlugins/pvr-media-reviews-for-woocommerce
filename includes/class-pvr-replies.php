@@ -43,6 +43,14 @@ class PVREV_Replies {
 				wp_send_json_error( [ 'message' => sprintf( __( 'Reply is too short (min %d chars)', 'pvr-media-reviews-for-woocommerce' ), $min_reply ) ], 400 );
 			}
 
+			// Physical ceiling, independent of Reply Max: pvr_replies.content
+			// is a 64KB TEXT column — fail visibly instead of letting a
+			// non-strict MySQL trim silently.
+			if ( mb_strlen( $content ) > PVREV_Hooks::HARD_CONTENT_LIMIT ) {
+				/* translators: %d: maximum character count */
+				wp_send_json_error( [ 'message' => sprintf( __( 'Reply is too long (max %d chars)', 'pvr-media-reviews-for-woocommerce' ), PVREV_Hooks::HARD_CONTENT_LIMIT ) ], 400 );
+			}
+
 			if ( $comment_id <= 0 ) {
 				wp_send_json_error( [ 'message' => __( 'Review not found', 'pvr-media-reviews-for-woocommerce' ) ], 404 );
 			}
@@ -106,6 +114,13 @@ class PVREV_Replies {
 				if ( '' === $author_name || '' === $author_email || ! is_email( $author_email ) ) {
 					wp_send_json_error( [ 'message' => __( 'Name and valid email are required', 'pvr-media-reviews-for-woocommerce' ) ], 400 );
 				}
+			}
+
+			// pvr_replies.author_name is varchar(100) — surface the column
+			// limit instead of letting MySQL trim the name silently.
+			if ( mb_strlen( $author_name ) > 100 ) {
+				/* translators: %d: maximum character count */
+				wp_send_json_error( [ 'message' => sprintf( __( 'Name is too long (max %d chars)', 'pvr-media-reviews-for-woocommerce' ), 100 ) ], 400 );
 			}
 
 			// --- Reply daily limits (0 = disabled) ---

@@ -6,7 +6,7 @@
  * Keep functional markup intact (see CUSTOMIZATION.md): .pvr-vote-btn,
  * data-* attributes, .pvr-helpful — the front-end JS depends on them.
  *
- * @version 1.1.9
+ * @version 1.2.1
  */
 defined( 'ABSPATH' ) || exit;
 
@@ -199,6 +199,15 @@ $review_data = apply_filters( 'pvrev_review_item_data', $review_data );
     <div class="pvr-review__content">
         <div class="pvr-review__content-inner">
         <?php
+        // Optional headline: rendered only while the setting is on and the
+        // meta actually holds a value.
+        if ( 'yes' === get_option( 'pvr_form_show_title', 'no' ) ) {
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+            $pvr_review_title = (string) get_comment_meta( $comment_id, 'title', true );
+            if ( '' !== $pvr_review_title ) {
+                echo '<div class="pvr-review__title">' . esc_html( $pvr_review_title ) . '</div>';
+            }
+        }
         if ( $is_widget ) {
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
             $plain = trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( $content ) ) );

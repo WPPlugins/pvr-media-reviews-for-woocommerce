@@ -67,15 +67,27 @@ class PVREV_Review {
 					/* translators: %d: minimum character count */
 					wp_send_json_error( [ 'message' => sprintf( __( 'Name is too short (min %d chars)', 'pvr-media-reviews-for-woocommerce' ), $min_name ) ], 400 );
 				}
-				if ( $max_name > 0 && mb_strlen( $author_name ) > $max_name ) {
+				// The wp_comments.comment_author column holds 250 characters —
+				// a hard database ceiling regardless of a looser Name Max (0
+				// means "no plugin limit", not "no column limit").
+				$name_cap = $max_name > 0 ? min( $max_name, 250 ) : 250;
+				if ( mb_strlen( $author_name ) > $name_cap ) {
 					/* translators: %d: maximum character count */
-					wp_send_json_error( [ 'message' => sprintf( __( 'Name is too long (max %d chars)', 'pvr-media-reviews-for-woocommerce' ), $max_name ) ], 400 );
+					wp_send_json_error( [ 'message' => sprintf( __( 'Name is too long (max %d chars)', 'pvr-media-reviews-for-woocommerce' ), $name_cap ) ], 400 );
 				}
 			}
 
 			if ( $min_review > 0 && mb_strlen( $content ) < $min_review ) {
 				/* translators: %d: minimum character count */
 				wp_send_json_error( [ 'message' => sprintf( __( 'Review text is too short (min %d chars)', 'pvr-media-reviews-for-woocommerce' ), $min_review ) ], 400 );
+			}
+
+			// Physical ceiling, independent of Review Max: comment_content is
+			// a 64KB TEXT column, and a non-strict MySQL would trim anything
+			// beyond 16000 characters silently — fail visibly instead.
+			if ( mb_strlen( $content ) > PVREV_Hooks::HARD_CONTENT_LIMIT ) {
+				/* translators: %d: maximum character count */
+				wp_send_json_error( [ 'message' => sprintf( __( 'Review text is too long (max %d chars)', 'pvr-media-reviews-for-woocommerce' ), PVREV_Hooks::HARD_CONTENT_LIMIT ) ], 400 );
 			}
 			if ( $max_review > 0 && mb_strlen( $content ) > $max_review ) {
 				/* translators: %d: maximum character count */
@@ -88,6 +100,25 @@ class PVREV_Review {
 			if ( $min_pc > 0 && ( mb_strlen( $pros ) < $min_pc || mb_strlen( $cons ) < $min_pc ) ) {
 				/* translators: %d: minimum character count */
 				wp_send_json_error( [ 'message' => sprintf( __( 'Pros/Cons too short (min %d chars)', 'pvr-media-reviews-for-woocommerce' ), $min_pc ) ], 400 );
+			}
+
+			// Headline contract: validated while the field is enabled. Min > 0
+			// makes it required (an empty value fails the Min check), Min = 0
+			// keeps it optional. Disabled keeps the legacy accept-and-trim
+			// contract for external integrations still posting a title.
+			if ( 'yes' === get_option( 'pvr_form_show_title', 'no' ) ) {
+				$min_title = max( 0, absint( get_option( 'pvr_min_title_len', 0 ) ) );
+				$title_raw = max( 0, absint( get_option( 'pvr_max_title_len', 200 ) ) );
+				$max_title = min( $title_raw > 0 ? $title_raw : 200, 200 );
+
+				if ( $min_title > 0 && mb_strlen( $title ) < $min_title ) {
+					/* translators: %d: minimum character count */
+					wp_send_json_error( [ 'message' => sprintf( __( 'Title is too short (min %d chars)', 'pvr-media-reviews-for-woocommerce' ), $min_title ) ], 400 );
+				}
+				if ( mb_strlen( $title ) > $max_title ) {
+					/* translators: %d: maximum character count */
+					wp_send_json_error( [ 'message' => sprintf( __( 'Title is too long (max %d chars)', 'pvr-media-reviews-for-woocommerce' ), $max_title ) ], 400 );
+				}
 			}
 			// --- End of limit enforcement ---
 

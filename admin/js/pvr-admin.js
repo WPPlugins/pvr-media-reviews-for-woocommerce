@@ -1448,7 +1448,9 @@
 				updateNotificationsState();
 				fields.helpfulYes.value = String(Number(review.helpful_yes) || 0);
 				fields.helpfulNo.value = String(Number(review.helpful_no) || 0);
-				// fields.title is intentionally not used in favor of pros/cons/content logic
+				if (fields.title) {
+					fields.title.value = review.title || '';
+				}
 				fields.content.value = review.content || '';
 				if (fields.pros) fields.pros.value = review.pros || '';
 				if (fields.cons) fields.cons.value = review.cons || '';
@@ -1509,16 +1511,24 @@
 					cons: fields.cons ? fields.cons.value : '',
 					comment_date: fields.date ? fields.date.value : '',
 					owner_reply_name: fields.ownerName ? fields.ownerName.value : '',
-					title: fields.title ? fields.title.value : '',
 					content: fields.content.value || '',
 					store_reply: getWpEditorContent('pvreditorreply'),
 					criteria_ratings: JSON.stringify(editorState.criteriaRatings || {}),
 					added_media_ids: JSON.stringify(editorState.addedMediaIds),
 					removed_media_ids: JSON.stringify(editorState.removedMediaIds)
 				};
+				// The headline field is not rendered by the editor — send the
+				// key only when the input exists, so the server-side save
+				// never overwrites an externally supplied title with ''.
+				if (fields.title) {
+					payload.title = fields.title.value || '';
+				}
 				const data = await postAction('pvrev_admin_save_review', payload);
 				if (!data || !data.success) {
-					throw new Error('save failed');
+					// Surface the server's reason (e.g. a length-limit error)
+					// instead of a generic failure toast.
+					showNotice(getErrorMessage(data, t('error', 'An error occurred. Please try again.')), 'error');
+					return;
 				}
 
 				if (editorState.commentId === 0 && data.data && data.data.comment_id) {

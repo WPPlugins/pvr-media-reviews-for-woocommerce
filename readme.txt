@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -154,6 +154,16 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.2.1 =
+* New: optional review title (headline) — the "Show review title" toggle in Settings → General → Display fields with Title Min/Max in Settings → Limits & Anti-spam. Min = 0 (default) keeps the field optional; any Min > 0 marks it required with the standard asterisk and validation on both ends. The headline renders at the top of the review text on product pages, in My Reviews, in the all-reviews hub and inside the review details modal, survives a product switch mid-form, and can be edited in the admin review editor
+* Fix: the admin review editor can no longer wipe a title supplied by an external integration — the headline meta is written only when the request actually contains one, and the editor sends the field only when its input exists
+* Fix: admin review and reply saves no longer apply the old hardcoded 2,000/5,000-character trims — a trusted editor can curate any stored content; saves are bounded only by WordPress column limits (250/100 characters for names, a 16,000-character body ceiling), each reported with a visible error instead of a silent database trim
+* Fix: review and reply bodies stop at the same physical 16,000-character ceiling on every save path including the front end, so a permissive MySQL can never silently truncate the 64KB text columns when limits are set to 0
+* Fix: the guest name limit is clamped to the WordPress column size everywhere — min(Name Max, 250) in validation and on the form input — instead of trusting a setting that could exceed the database
+* Fix: status-only reply updates from the Comments list (approve without re-sending content) no longer fail the required-fields check and no longer risk clearing the reply's author, content or store-owner flag
+* Fix: the admin review editor shows the server's validation message on a failed save instead of a generic error
+* Improvement: the moderation notice under the Submit Review button was removed, the review details modal now shows the headline for My Reviews cards too, and the form section-title spacing is hardened against theme CSS overrides
 
 = 1.2.0 =
 * New: daily reply rate limits — "Replies from IP / Day" and "Replies from User / Day" in Settings → Limits & Anti-spam (0 disables them), mirroring the review limits

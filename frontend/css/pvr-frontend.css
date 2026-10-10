@@ -1251,6 +1251,23 @@
   padding: 10px 6px;
 }
 
+/* Optional review headline (top of the text block, under the author info). */
+.pvr-review__title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--pvr-text-color);
+  margin: 0 0 6px;
+}
+
+.pvr-my-review-card__title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--pvr-text-color);
+  margin-bottom: 6px;
+}
+
 
 .pvr-review__field {
     margin-top: 10px;
@@ -1630,7 +1647,9 @@
 
 /* Section headings inside the form: "Your profile", "Your ratings". */
 .pvr-form__section-title {
-  margin: 2px 0 0;
+  /* !important: theme content rules like `.entry-content p` out-specify
+     this class and pull the heading's top spacing apart. */
+  margin: 2px 0 0 !important;
   font-size: 13px;
   font-weight: 700;
   color: var(--pvr-text-color);
