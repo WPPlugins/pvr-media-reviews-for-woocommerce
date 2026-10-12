@@ -25,12 +25,48 @@ class PVREV_Hooks {
     private static $form_dom_templates_printed = false;
 
     /**
+     * Whether the reviews block was already rendered on this request.
+     *
+     * Guards against duplicates on product pages: [pvr_reviews] in the
+     * description plus the replacement block in the Reviews tab would output
+     * two blocks with the same #pvr-reviews / #pvr-product-load-more IDs and
+     * break the delegated JS. First renderer wins, the other one yields.
+     *
+     * @var bool
+     */
+    private static $list_block_rendered = false;
+
+    /**
+     * Whether the plugin replaces the theme reviews block on product pages.
+     *
+     * When off, the theme keeps its own reviews block and plugin assets
+     * (scripts/styles) are not loaded on product pages.
+     *
+     * @return bool
+     */
+    public static function replace_product_reviews_enabled() {
+        $enabled = 'yes' === get_option( 'pvr_replace_product_reviews', 'yes' );
+
+        /**
+         * Filter whether the plugin replaces the theme reviews block
+         * on product pages.
+         *
+         * @param bool $enabled Current value.
+         */
+        return (bool) apply_filters( 'pvrev_replace_product_reviews_enabled', $enabled );
+    }
+
+    /**
      * Determine whether frontend assets are needed on the current request.
      *
      * @return bool
      */
     private static function should_load_frontend_assets() {
-        if ( function_exists( 'is_product' ) && is_product() ) {
+        if (
+            function_exists( 'is_product' )
+            && is_product()
+            && self::replace_product_reviews_enabled()
+        ) {
             return true;
         }
 
@@ -52,33 +88,120 @@ class PVREV_Hooks {
         }
 
         $post = get_post();
-        if ( ! $post || empty( $post->post_content ) ) {
+        if ( ! $post ) {
             return false;
         }
 
-        return has_shortcode( $post->post_content, 'pvr_reviews_grid' ) || has_shortcode( $post->post_content, 'pvr_reviews_carousel' ) || has_shortcode( $post->post_content, 'pvr_all_reviews' ) || has_shortcode( $post->post_content, 'pvr_review_form' ) || self::has_builder_shortcode( $post->ID );
+        // Elementor-built pages often have EMPTY post_content — the widget /
+        // shortcode data lives only in _elementor_data, so the builder check
+        // must run even when there is no classic content at all.
+        if ( ! empty( $post->post_content ) ) {
+            if (
+                has_shortcode( $post->post_content, 'pvr_reviews_grid' )
+                || has_shortcode( $post->post_content, 'pvr_reviews_carousel' )
+                || has_shortcode( $post->post_content, 'pvr_all_reviews' )
+                || has_shortcode( $post->post_content, 'pvr_review_form' )
+                || has_shortcode( $post->post_content, 'pvr_reviews' )
+            ) {
+                return true;
+            }
+        }
+
+        return self::has_builder_shortcode( $post->ID );
     }
 
     /**
-     * Page-builder content (Elementor) stores shortcodes in post meta, not in
-     * post_content, so has_shortcode() alone misses them at enqueue time.
+     * Page builders (Elementor, Breakdance, Bricks) store their document in
+     * post meta, not in post_content, so has_shortcode() alone misses their
+     * shortcodes at enqueue time.
      *
      * @param int $post_id Post ID.
      * @return bool
      */
     private static function has_builder_shortcode( $post_id ) {
-        $elementor = get_post_meta( $post_id, '_elementor_data', true );
+        $builder = self::get_builder_content( $post_id );
 
-        return is_string( $elementor ) && '' !== $elementor && false !== stripos( $elementor, 'pvr_review_form' );
+        if ( '' === $builder ) {
+            return false;
+        }
+
+        return false !== stripos( $builder, 'pvr_review_form' )
+            || false !== stripos( $builder, 'pvr_reviews' );
     }
 
     /**
-     * Target product of the [pvr_review_form] shortcode on the current page.
+     * Page-builder content stored in post meta, flattened to a searchable
+     * string.
+     *
+     * Builders hide their document outside post_content:
+     *  - Elementor  — _elementor_data (JSON string)
+     *  - Breakdance — _breakdance_data (JSON string)
+     *  - Bricks     — BRICKS_DB_PAGE_CONTENT / _bricks_page_content_2
+     *                 (serialized array of elements)
+     *  - Divi keeps its layout as [et_pb_*] shortcodes in post_content,
+     *    so it needs no meta key.
+     *
+     * Serialized arrays are walked instead of json_encoded so shortcode
+     * attributes keep their plain quotes for the regexes downstream.
+     *
+     * @param int $post_id Post ID.
+     * @return string Flattened builder content, '' when there is none.
+     */
+    private static function get_builder_content( $post_id ) {
+        $keys = [ '_elementor_data', '_breakdance_data', '_bricks_page_content_2', 'bricks_content' ];
+        if ( defined( 'BRICKS_DB_PAGE_CONTENT' ) && is_string( BRICKS_DB_PAGE_CONTENT ) && '' !== BRICKS_DB_PAGE_CONTENT ) {
+            $keys[] = BRICKS_DB_PAGE_CONTENT;
+        }
+
+        $out = '';
+        foreach ( array_unique( $keys ) as $key ) {
+            $value   = get_post_meta( $post_id, $key, true );
+            $flattened = self::flatten_builder_value( $value );
+            if ( '' !== $flattened ) {
+                $out .= ' ' . $flattened;
+            }
+        }
+
+        return trim( $out );
+    }
+
+    /**
+     * Recursively join every string found in a builder payload.
+     *
+     * @param mixed $value Meta value (string, array or object).
+     * @return string
+     */
+    private static function flatten_builder_value( $value ) {
+        if ( is_string( $value ) ) {
+            return $value;
+        }
+
+        if ( is_array( $value ) ) {
+            $parts = [];
+            foreach ( $value as $item ) {
+                $flat = self::flatten_builder_value( $item );
+                if ( '' !== $flat ) {
+                    $parts[] = $flat;
+                }
+            }
+            return implode( ' ', $parts );
+        }
+
+        if ( is_object( $value ) ) {
+            return self::flatten_builder_value( get_object_vars( $value ) );
+        }
+
+        return '';
+    }
+
+    /**
+     * Target product of the [pvr_review_form] / [pvr_reviews] shortcodes on
+     * the current page.
      *
      * Resolved at enqueue time so pvrev_frontend_data can point
      * PVREV.product_id at the product selected by the shortcode attribute.
      * Works for both post_content and page-builder (Elementor) markup.
-     * Caches the result for the request; 0 when the shortcode is absent.
+     * Caches the result for the request; 0 when neither shortcode is present.
      *
      * @return int
      */
@@ -90,36 +213,148 @@ class PVREV_Hooks {
         self::$shortcode_product_id = 0;
 
         $post = get_post();
-        if ( ! $post || empty( $post->post_content ) ) {
+        if ( ! $post ) {
             return self::$shortcode_product_id;
         }
 
-        $content = $post->post_content;
+        // Builders keep their document in post meta while post_content may be
+        // empty — search both (the [pvr_reviews] shortcode on a Bricks or
+        // Breakdance landing page would otherwise never be seen).
+        $content   = (string) $post->post_content;
         $elementor = get_post_meta( $post->ID, '_elementor_data', true );
-        if ( is_string( $elementor ) && '' !== $elementor && false !== stripos( $elementor, 'pvr_review_form' ) ) {
-            $content .= ' ' . $elementor;
+        $builder   = self::get_builder_content( $post->ID );
+        if ( '' !== $builder ) {
+            $content .= ' ' . $builder;
         }
 
-        if ( false === stripos( $content, 'pvr_review_form' ) ) {
+        // Builder documents are JSON, so embedded shortcode quotes arrive
+        // escaped ([pvr_reviews product=\"19\"]) — normalize before the
+        // attribute regexes run. Plain post_content and unserialized Bricks
+        // strings carry real quotes and are unaffected.
+        $content = str_replace( '\\"', '"', $content );
+
+        // \b after "pvr_reviews" keeps [pvr_reviews_grid] / [pvr_reviews_carousel]
+        // (multi-product widgets) out of this single-product resolution.
+        $found_form = (bool) preg_match( '/\[pvr_review_form\b[^\]]*\]/i', $content, $m_form );
+        $found_list = (bool) preg_match( '/\[pvr_reviews\b[^\]]*\]/i', $content, $m_list );
+
+        // Native Elementor widget ("widgetType":"pvr_reviews") — not a
+        // shortcode, so the patterns above never match it.
+        $found_widget = is_string( $elementor ) && '' !== $elementor && false !== stripos( $elementor, 'pvr_reviews' );
+
+        if ( ! $found_form && ! $found_list && ! $found_widget ) {
             return self::$shortcode_product_id;
         }
 
-        if ( preg_match( '/\[pvr_review_form\b[^\]]*\]/i', $content, $m ) ) {
+        if ( $found_form ) {
             // shortcode_parse_atts() expects the bare attribute string —
             // trailing "]" breaks its quoted-value patterns.
-            $atts = shortcode_parse_atts( trim( $m[0], '[]' ) );
+            $atts = shortcode_parse_atts( trim( $m_form[0], '[]' ) );
             if ( is_array( $atts ) && isset( $atts['product'] ) ) {
                 self::$shortcode_product_id = absint( $atts['product'] );
             }
         }
 
+        // The form owns the submission target; the reviews block is the
+        // fallback (its media grid and flip-through need the page product).
+        if ( self::$shortcode_product_id <= 0 && $found_list ) {
+            $atts = shortcode_parse_atts( trim( $m_list[0], '[]' ) );
+            if ( is_array( $atts ) && isset( $atts['product'] ) ) {
+                self::$shortcode_product_id = absint( $atts['product'] );
+            }
+        }
+
+        if ( self::$shortcode_product_id <= 0 && $found_widget ) {
+            self::$shortcode_product_id = self::get_elementor_widget_product_id( $elementor );
+        }
+
+        // On a product page the list render resolves the CURRENT product post
+        // before URL parameters and saved defaults — applying them here would
+        // point PVREV.product_id (media grid, flip-through, upload fallback)
+        // at a different product than the block on screen. The form render has
+        // no such step, so its URL preselect keeps working.
+        $is_product_page = function_exists( 'is_product' ) && is_product();
+
         // URL preselect (?pvr_product=123 / ?product_id=123) — same resolver
         // as the shortcode render, so PVREV.product_id matches the form.
-        if ( self::$shortcode_product_id <= 0 ) {
+        if ( self::$shortcode_product_id <= 0 && ( $found_form || ! $is_product_page ) ) {
             self::$shortcode_product_id = self::resolve_form_product_id( 0 );
         }
 
+        // Saved default of the [pvr_reviews] block (Settings → Reviews Block
+        // Widget) — mirrors the render-side resolution, never overrides the
+        // product page's own product.
+        if ( self::$shortcode_product_id <= 0 && $found_list && ! $is_product_page ) {
+            self::$shortcode_product_id = absint( get_option( 'pvr_list_default_product', 0 ) );
+        }
+
         return self::$shortcode_product_id;
+    }
+
+    /**
+     * Manual product of the native Elementor reviews widget in _elementor_data.
+     *
+     * @param mixed $elementor_raw Raw _elementor_data value.
+     * @return int Product ID, 0 when absent / "current product" source.
+     */
+    private static function get_elementor_widget_product_id( $elementor_raw ) {
+        if ( ! is_string( $elementor_raw ) || '' === $elementor_raw ) {
+            return 0;
+        }
+
+        // Meta may come back slashed depending on how it was written.
+        foreach ( [ wp_unslash( $elementor_raw ), $elementor_raw ] as $raw ) {
+            $data = json_decode( $raw, true );
+            if ( ! is_array( $data ) ) {
+                continue;
+            }
+
+            $found = self::find_elementor_widget_product( $data );
+            if ( $found > 0 ) {
+                return $found;
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * Depth-first walk of the Elementor document for the reviews widget.
+     *
+     * @param array<int|string, mixed> $elements Elementor elements tree.
+     * @return int Manual product ID, 0 when not found / "current" source.
+     */
+    private static function find_elementor_widget_product( $elements ) {
+        if ( ! is_array( $elements ) ) {
+            return 0;
+        }
+
+        $stack = array_values( $elements );
+        while ( ! empty( $stack ) ) {
+            $element = array_pop( $stack );
+            if ( ! is_array( $element ) ) {
+                continue;
+            }
+
+            if (
+                isset( $element['widgetType'], $element['settings'] )
+                && 'pvr_reviews' === $element['widgetType']
+                && is_array( $element['settings'] )
+            ) {
+                $source = isset( $element['settings']['product_source'] ) ? (string) $element['settings']['product_source'] : 'current';
+                if ( 'manual' === $source && isset( $element['settings']['product_id'] ) ) {
+                    return absint( $element['settings']['product_id'] );
+                }
+            }
+
+            if ( ! empty( $element['elements'] ) && is_array( $element['elements'] ) ) {
+                foreach ( $element['elements'] as $child ) {
+                    $stack[] = $child;
+                }
+            }
+        }
+
+        return 0;
     }
 
     /**
@@ -151,6 +386,11 @@ class PVREV_Hooks {
 
         // Standalone review form for non-product pages ([pvr_review_form]).
         add_shortcode( 'pvr_review_form', [ __CLASS__, 'render_review_form_shortcode' ] );
+
+        // Reviews list on any page ([pvr_reviews product="123"]) — entry point
+        // for page builders that never call comments_template() (Elementor
+        // Free landing pages, custom layouts, Gutenberg).
+        add_shortcode( 'pvr_reviews', [ __CLASS__, 'render_review_list_shortcode' ] );
         add_action( 'wp_ajax_pvrev_get_review_form', [ __CLASS__, 'handle_get_review_form' ] );
         add_action( 'wp_ajax_nopriv_pvrev_get_review_form', [ __CLASS__, 'handle_get_review_form' ] );
         add_action( 'wp_ajax_pvrev_search_picker_products', [ __CLASS__, 'handle_search_picker_products' ] );
@@ -1251,13 +1491,175 @@ class PVREV_Hooks {
     public static function override_reviews_template( $template ) {
         if ( ! is_product() ) return $template;
 
+        if ( ! self::replace_product_reviews_enabled() ) return $template;
+
+        // [pvr_reviews] already rendered earlier on this page (product
+        // description, builder section) — keep the theme block instead of
+        // outputting a second one with duplicate IDs.
+        if ( self::$list_block_rendered ) return $template;
+
         $pvr_template = PVREV_PLUGIN_DIR . 'frontend/templates/review-list-wrapper.php';
 
         if ( file_exists( $pvr_template ) ) {
+            self::$list_block_rendered = true;
             return $pvr_template;
         }
 
         return $template;
+    }
+
+    /**
+     * [pvr_reviews] — the full reviews block on any page.
+     *
+     * Alternate entry point to review-list-wrapper.php for contexts where
+     * WooCommerce never calls comments_template(): Elementor / Bricks /
+     * Breakdance landing pages, custom product layouts, Gutenberg. Renders
+     * the same block the product-page replacement uses (summary, list, form
+     * modal, media grid).
+     *
+     * Attributes:
+     *  - product:    WooCommerce product ID. Without it the resolution is the
+     *                current product post → ?pvr_product= / ?product_id= URL
+     *                parameter → saved default (Settings → Reviews Block
+     *                Widget) → admin-only hint.
+     *  - per_page:   reviews per page (empty = saved default → General tab).
+     *  - show_more:  yes|no "Show more" button (empty = saved default → General tab).
+     *  - pagination: yes|no numbered pagination (empty = saved default → General tab).
+     *
+     * One block per page: if the product-page replacement or an earlier
+     * instance already rendered it, later instances yield (admin-only hint).
+     *
+     * @param array|string $atts Shortcode attributes.
+     * @return string
+     */
+    public static function render_review_list_shortcode( $atts ) {
+        // One block per page: the product-page replacement or an earlier
+        // [pvr_reviews] instance already rendered it — a second block would
+        // duplicate #pvr-reviews / #pvr-product-load-more IDs and break the
+        // delegated JS.
+        if ( self::$list_block_rendered ) {
+            return current_user_can( 'manage_options' )
+                ? '<p class="pvr-form-picker__hint">' . esc_html__( 'PVR reviews: this page already shows the reviews block — the duplicate was not rendered.', 'pvr-media-reviews-for-woocommerce' ) . '</p>'
+                : '';
+        }
+
+        $list = self::resolve_list_atts( $atts );
+
+        $can_manage = current_user_can( 'manage_options' );
+        $admin_hint = static function ( $message ) use ( $can_manage ) {
+            return $can_manage
+                ? '<p class="pvr-form-picker__hint">' . esc_html( $message ) . '</p>'
+                : '';
+        };
+
+        $product_id = $list['product'];
+
+        if ( $product_id <= 0 ) {
+            $page_id = get_the_ID();
+            if ( $page_id && 'product' === get_post_type( $page_id ) ) {
+                $product_id = absint( $page_id );
+            }
+        }
+
+        if ( $product_id <= 0 ) {
+            $product_id = self::resolve_form_product_id( 0 );
+        }
+
+        if ( $product_id <= 0 ) {
+            $product_id = absint( get_option( 'pvr_list_default_product', 0 ) );
+        }
+
+        if ( $product_id <= 0 || 'product' !== get_post_type( $product_id ) ) {
+            return $admin_hint( __( 'PVR reviews: set the product attribute, e.g. [pvr_reviews product="123"].', 'pvr-media-reviews-for-woocommerce' ) );
+        }
+
+        $pvr_product = wc_get_product( $product_id );
+        if ( ! $pvr_product instanceof WC_Product ) {
+            return $admin_hint( __( 'PVR reviews: product not found.', 'pvr-media-reviews-for-woocommerce' ) );
+        }
+
+        // Detection (post_content / builder meta) already enqueued the assets
+        // at wp_enqueue_scripts; builders rendering later need the push —
+        // styles would otherwise never leave the (already fired) head.
+        self::enqueue_frontend_assets( true );
+        if ( did_action( 'wp_head' ) && wp_style_is( 'pvr-frontend', 'enqueued' ) && ! wp_style_is( 'pvr-frontend', 'done' ) ) {
+            if ( class_exists( 'PVREV_Frontend_Styles' ) ) {
+                PVREV_Frontend_Styles::print_css_vars();
+            }
+            wp_print_styles( [ 'pvr-frontend' ] );
+        }
+
+        // Block settings for review-list.php: the template reads them from
+        // this scope and falls back to the General tab options when empty.
+        $pvr_per_page   = $list['per_page'];
+        $pvr_show_more  = $list['show_more'];
+        $pvr_pagination = $list['pagination'];
+
+        // review-list.php resolves its target from global $product — pin it
+        // to the shortcode product, then restore whatever was there before.
+        global $product;
+        $pvr_previous_product = isset( $product ) ? $product : null; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- WooCommerce global product.
+        $product              = $pvr_product; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- WooCommerce global product.
+
+        self::$list_block_rendered = true;
+
+        ob_start();
+        include PVREV_PLUGIN_DIR . 'frontend/templates/review-list-wrapper.php';
+        $html = (string) ob_get_clean();
+
+        $product = $pvr_previous_product; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- WooCommerce global product.
+
+        return $html;
+    }
+
+    /**
+     * Normalize [pvr_reviews] attributes against the saved block defaults.
+     *
+     * @param array|string $atts Raw shortcode attributes.
+     * @return array{product: int, per_page: int, show_more: string, pagination: string}
+     */
+    private static function resolve_list_atts( $atts ) {
+        $atts = shortcode_atts(
+            [
+                'product'    => 0,
+                'per_page'   => '',
+                'show_more'  => '',
+                'pagination' => '',
+            ],
+            (array) $atts,
+            'pvr_reviews'
+        );
+
+        $per_page = absint( $atts['per_page'] );
+        if ( $per_page <= 0 ) {
+            $per_page = absint( get_option( 'pvr_list_default_per_page', 0 ) );
+        }
+
+        return [
+            'product'    => absint( $atts['product'] ),
+            'per_page'   => $per_page,
+            'show_more'  => self::resolve_tri_state( $atts['show_more'], get_option( 'pvr_list_default_show_more', '' ) ),
+            'pagination' => self::resolve_tri_state( $atts['pagination'], get_option( 'pvr_list_default_pagination', '' ) ),
+        ];
+    }
+
+    /**
+     * Tri-state setting: an explicit yes/no attribute wins, then the saved
+     * default, then '' — which tells review-list.php to use the General tab.
+     *
+     * @param mixed $attr     Shortcode attribute value.
+     * @param mixed $fallback Saved option value.
+     * @return string '', 'yes' or 'no'.
+     */
+    private static function resolve_tri_state( $attr, $fallback ) {
+        foreach ( [ $attr, $fallback ] as $value ) {
+            $value = is_string( $value ) ? strtolower( trim( $value ) ) : '';
+            if ( in_array( $value, [ 'yes', 'no' ], true ) ) {
+                return $value;
+            }
+        }
+
+        return '';
     }
 
     /**
@@ -1287,7 +1689,7 @@ class PVREV_Hooks {
     public static function get_template_versions() {
         return [
             'review-item.php'  => '1.2.1',
-            'review-list.php'  => '1.1.9',
+            'review-list.php'  => '1.2.2',
             'review-form.php'  => '1.2.1',
         ];
     }

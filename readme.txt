@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.2.1
+Stable tag: 1.2.2
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -154,6 +154,16 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.2.2 =
+* New: "Replace the theme reviews block" toggle in Settings → General (on by default). When off, the theme keeps its own reviews block and plugin scripts and styles are no longer loaded on product pages
+* New: `[pvr_reviews]` shortcode renders the full reviews block — rating summary, review list, write-review modal and media gallery — on any page, for page builders that never render the WooCommerce reviews tab (Elementor, Divi, Bricks, Breakdance). Attributes: `product`, `per_page`, `show_more`, `pagination`
+* New: Settings → "Reviews Block Widget" tab with the shortcode defaults (default product, reviews per page, Show more, page numbers) and a live shortcode builder
+* New: native Elementor widget "PVR Reviews" (panel category PVR Reviews, current or manual product) — works with free Elementor
+* Improvement: page-builder content is detected in post meta (Elementor, Breakdance, Bricks), so front-end assets load on builder pages even when the page has no classic content — this also fixes asset loading for the existing `[pvr_review_form]` shortcode on such pages
+* Improvement: on a product page the shortcode resolves the current product automatically, and duplicate protection keeps only one reviews block per page — the shortcode and the product-page replacement yield to each other in either order
+* Fix: the write-review button on a builder page now follows the target product's comment status instead of the surrounding page's
+* Fix: escaped quotes inside builder JSON no longer break product resolution for embedded shortcodes
 
 = 1.2.1 =
 * New: optional review title (headline) — the "Show review title" toggle in Settings → General → Display fields with Title Min/Max in Settings → Limits & Anti-spam. Min = 0 (default) keeps the field optional; any Min > 0 marks it required with the standard asterisk and validation on both ends. The headline renders at the top of the review text on product pages, in My Reviews, in the all-reviews hub and inside the review details modal, survives a product switch mid-form, and can be edited in the admin review editor

@@ -32,6 +32,7 @@ class PVREV_Settings {
         add_action( 'pvrev_settings_tab_content_media', [ self::class, 'render_tab_media' ] );
         add_action( 'pvrev_settings_tab_content_review_form', [ self::class, 'render_tab_review_form' ] );
         add_action( 'pvrev_save_settings_review_form', [ self::class, 'save_review_form' ] );
+        add_action( 'pvrev_settings_tab_content_reviews_block', [ self::class, 'render_tab_reviews_block' ] );
         add_action( 'pvrev_settings_tab_content_notifications', [ self::class, 'render_tab_notifications' ] );
         add_action( 'pvrev_settings_tab_content_design', [ self::class, 'render_tab_design' ] );
         add_action( 'pvrev_save_settings_design', [ self::class, 'handle_design_custom_colors' ] );
@@ -111,6 +112,7 @@ class PVREV_Settings {
                 'limits'        => __( 'Limits & Anti-spam', 'pvr-media-reviews-for-woocommerce' ),
                 'media'         => __( 'Media', 'pvr-media-reviews-for-woocommerce' ),
                 'review_form'   => __( 'Review Form Widget', 'pvr-media-reviews-for-woocommerce' ),
+                'reviews_block' => __( 'Reviews Block Widget', 'pvr-media-reviews-for-woocommerce' ),
                 'notifications' => __( 'Emails & Notifications', 'pvr-media-reviews-for-woocommerce' ),
                 'import_export' => __( 'Import / Export', 'pvr-media-reviews-for-woocommerce' ),
                 'design'        => __( 'Design', 'pvr-media-reviews-for-woocommerce' ),
@@ -540,7 +542,7 @@ class PVREV_Settings {
             }
         }
 
-		$free_tab_order = [ 'general', 'limits', 'media', 'review_form', 'notifications', 'import_export', 'design', 'system' ];
+		$free_tab_order = [ 'general', 'limits', 'media', 'review_form', 'reviews_block', 'notifications', 'import_export', 'design', 'system' ];
         $free_tabs      = [];
         $other_tabs     = [];
 
@@ -1025,9 +1027,16 @@ class PVREV_Settings {
             'pvr_reply_status_default'          => 'enum_reply_status',
             'pvr_privacy_policy_url'            => 'url',
 
+            'pvr_replace_product_reviews'         => 'checkbox',
             'pvr_reviews_per_page'              => 'int',
             'pvr_reviews_pagination'            => 'checkbox',
             'pvr_reviews_show_more'             => 'checkbox',
+
+            // Reviews Block Widget tab ([pvr_reviews] defaults).
+            'pvr_list_default_product'          => 'int',
+            'pvr_list_default_per_page'         => 'int',
+            'pvr_list_default_show_more'        => 'text',
+            'pvr_list_default_pagination'       => 'text',
 
             'pvr_min_name_len'                  => 'int',
             'pvr_max_name_len'                  => 'int',
@@ -1231,6 +1240,7 @@ class PVREV_Settings {
     private static function get_options_for_tab( string $active_tab ): array {
         $tab_map = [
             'general' => [
+                'pvr_replace_product_reviews',
                 'pvr_default_admin_name',
                 'pvr_auto_approve_mode',
                 'pvr_one_review_per_user',
@@ -1251,6 +1261,12 @@ class PVREV_Settings {
                 'pvr_reviews_per_page',
                 'pvr_reviews_pagination',
                 'pvr_reviews_show_more',
+            ],
+            'reviews_block' => [
+                'pvr_list_default_product',
+                'pvr_list_default_per_page',
+                'pvr_list_default_show_more',
+                'pvr_list_default_pagination',
             ],
             'limits' => [
                 'pvr_ip_limit_reviews_day',
@@ -1432,6 +1448,21 @@ class PVREV_Settings {
     public static function render_tab_general() {
         ?>
         <p class="pvr-section-label"><?php esc_html_e( 'General Settings', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+        <div class="pvr-card">
+            <p class="pvr-card-title"><?php esc_html_e( 'Product Page Reviews Block', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Replace the theme reviews block', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'When on, the standard reviews block of your theme on the product page is replaced by the plugin block. When off, the theme block stays untouched and plugin scripts and styles are not loaded on product pages.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <label class="pvr-toggle">
+                    <input type="checkbox" name="pvr_replace_product_reviews" value="yes" <?php checked( 'yes', get_option( 'pvr_replace_product_reviews', 'yes' ) ); ?>>
+                    <span class="pvr-toggle-slider"></span>
+                </label>
+            </div>
+        </div>
 
         <div class="pvr-card">
             <p class="pvr-card-title"><?php esc_html_e( 'Moderation', 'pvr-media-reviews-for-woocommerce' ); ?></p>
@@ -2430,6 +2461,77 @@ class PVREV_Settings {
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified by the settings save flow.
         $only_available = isset( $_POST['pvr_form_only_available'] ) ? sanitize_key( wp_unslash( $_POST['pvr_form_only_available'] ) ) : 'no';
         update_option( 'pvr_form_only_available', 'yes' === $only_available ? 'yes' : 'no', false );
+    }
+
+    /**
+     * Reviews Block tab: defaults for the [pvr_reviews] shortcode and a
+     * live shortcode builder (same pattern as the Review Form tab).
+     *
+     * Saved through the generic schema flow (get_options_for_tab()), no
+     * dedicated save handler needed.
+     *
+     * @return void
+     */
+    public static function render_tab_reviews_block() {
+        $default_product    = (int) get_option( 'pvr_list_default_product', 0 );
+        $default_per_page   = (int) get_option( 'pvr_list_default_per_page', 0 );
+        $default_show_more  = (string) get_option( 'pvr_list_default_show_more', '' );
+        $default_pagination = (string) get_option( 'pvr_list_default_pagination', '' );
+        $general_per_page   = max( 1, (int) get_option( 'pvr_reviews_per_page', 6 ) );
+        ?>
+        <div class="pvr-card">
+            <p class="pvr-card-title"><?php esc_html_e( 'Shortcode Defaults', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+            <p class="pvr-row-desc" style="margin-top: -6px;">
+                <?php esc_html_e( 'Reviews block for any page ([pvr_reviews] shortcode). Product pages use the General Settings options — these defaults apply only to the shortcode and are overridden by its attributes.', 'pvr-media-reviews-for-woocommerce' ); ?>
+            </p>
+            <div class="pvr-row">
+                <label>
+                    <?php esc_html_e( 'Default product', 'pvr-media-reviews-for-woocommerce' ); ?>
+                    <span class="pvr-row-desc"><?php esc_html_e( 'Product shown when the shortcode has no product attribute and the page is not a product. The block also accepts the ?pvr_product=123 URL parameter.', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+                </label>
+                <div class="pvr-autocomplete-wrap">
+                    <input type="text" class="pvr-input-single pvr-autocomplete-input" id="pvr_list_product_search" placeholder="<?php esc_attr_e( 'Search product…', 'pvr-media-reviews-for-woocommerce' ); ?>" style="width:220px;" autocomplete="off">
+                    <input type="hidden" name="pvr_list_default_product" id="pvr_list_default_product" value="<?php echo esc_attr( $default_product ); ?>">
+                    <div class="pvr-autocomplete-name" id="pvr_list_product_name"><?php
+                        echo $default_product ? esc_html( get_the_title( $default_product ) ) : '';
+                    ?></div>
+                </div>
+            </div>
+            <div class="pvr-row">
+                <label for="pvr_list_default_per_page"><?php esc_html_e( 'Reviews per page', 'pvr-media-reviews-for-woocommerce' ); ?>
+                    <span class="pvr-row-desc"><?php esc_html_e( 'Reviews loaded per page in the block. Leave empty to use the General Settings value.', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+                </label>
+                <input class="pvr-input-single" type="number" name="pvr_list_default_per_page" id="pvr_list_default_per_page" value="<?php echo esc_attr( $default_per_page > 0 ? $default_per_page : '' ); ?>" min="1" max="100" placeholder="<?php echo esc_attr( $general_per_page ); ?>">
+            </div>
+            <div class="pvr-row">
+                <label for="pvr_list_default_show_more"><?php esc_html_e( 'Show more button', 'pvr-media-reviews-for-woocommerce' ); ?></label>
+                <select name="pvr_list_default_show_more" id="pvr_list_default_show_more">
+                    <option value="" <?php selected( $default_show_more, '' ); ?>><?php esc_html_e( 'Same as General Settings', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                    <option value="yes" <?php selected( $default_show_more, 'yes' ); ?>><?php esc_html_e( 'Show', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                    <option value="no" <?php selected( $default_show_more, 'no' ); ?>><?php esc_html_e( 'Hide', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                </select>
+            </div>
+            <div class="pvr-row">
+                <label for="pvr_list_default_pagination"><?php esc_html_e( 'Page numbers', 'pvr-media-reviews-for-woocommerce' ); ?></label>
+                <select name="pvr_list_default_pagination" id="pvr_list_default_pagination">
+                    <option value="" <?php selected( $default_pagination, '' ); ?>><?php esc_html_e( 'Same as General Settings', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                    <option value="yes" <?php selected( $default_pagination, 'yes' ); ?>><?php esc_html_e( 'Show', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                    <option value="no" <?php selected( $default_pagination, 'no' ); ?>><?php esc_html_e( 'Hide', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                </select>
+            </div>
+        </div>
+
+        <div class="pvr-card">
+            <p class="pvr-card-title"><?php esc_html_e( 'Shortcode', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+            <code id="pvr-list-shortcode" style="display: block; width: 100%; background: #f1f5f9; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; font-family: monospace; word-break: break-all;">[pvr_reviews]</code>
+            <p class="pvr-row-desc" style="margin-top: 10px;">
+                <?php esc_html_e( 'Copy the shortcode to any page or page builder — Elementor, Divi, Bricks and Breakdance all have a Shortcode element. Attributes in the shortcode override these saved defaults.', 'pvr-media-reviews-for-woocommerce' ); ?>
+            </p>
+            <p class="pvr-row-desc" style="margin-top: 6px;">
+                <?php esc_html_e( 'The block needs a product: the product attribute, the default product above, or ?pvr_product=123 in the page URL.', 'pvr-media-reviews-for-woocommerce' ); ?>
+            </p>
+        </div>
+        <?php
     }
 
     public static function render_tab_design() {

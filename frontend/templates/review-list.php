@@ -6,7 +6,7 @@
  * Rendered inside review-list-wrapper.php, which applies the
  * pvrev_review_list_html filter to the final markup.
  *
- * @version 1.1.9
+ * @version 1.2.2
  */
 defined( 'ABSPATH' ) || exit;
 
@@ -16,6 +16,12 @@ global $product;
 if ( ! $product instanceof WC_Product ) {
     // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable for WooCommerce product context.
     $product = wc_get_product( get_the_ID() );
+}
+
+// No product context (trashed product, unexpected comments_template call):
+// bail instead of fataling on $product->get_id() below.
+if ( ! $product instanceof WC_Product ) {
+    return;
 }
 
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
@@ -33,14 +39,22 @@ $args = [
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
 $reviews = get_comments( $args );
 
-// Pagination settings (General tab): slice the full list per page and
-// expose "Show more" / numbered pagination, mirroring the all-reviews page.
+// Pagination settings: slice the full list per page and expose "Show more" /
+// numbered pagination, mirroring the all-reviews page. The [pvr_reviews]
+// shortcode passes overrides via $pvr_per_page / $pvr_show_more /
+// $pvr_pagination in its scope (empty = fall back to the General tab).
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
-$per_page   = max( 1, (int) get_option( 'pvr_reviews_per_page', 6 ) );
+$per_page   = ( isset( $pvr_per_page ) && (int) $pvr_per_page > 0 )
+    ? (int) $pvr_per_page
+    : max( 1, (int) get_option( 'pvr_reviews_per_page', 6 ) );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
-$show_more  = 'yes' === (string) get_option( 'pvr_reviews_show_more', 'yes' );
+$show_more  = isset( $pvr_show_more ) && '' !== (string) $pvr_show_more
+    ? 'yes' === (string) $pvr_show_more
+    : 'yes' === (string) get_option( 'pvr_reviews_show_more', 'yes' );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
-$use_pagination = 'yes' === (string) get_option( 'pvr_reviews_pagination', 'yes' );
+$use_pagination = isset( $pvr_pagination ) && '' !== (string) $pvr_pagination
+    ? 'yes' === (string) $pvr_pagination
+    : 'yes' === (string) get_option( 'pvr_reviews_pagination', 'yes' );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound, WordPress.Security.NonceVerification.Recommended -- Read-only URL parameter.
 $cpage  = max( 1, (int) ( $_GET['cpage'] ?? 1 ) );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
@@ -148,7 +162,7 @@ $review_count = $rating_count;
             <h3 class="pvr-title"><?php esc_html_e( 'Customer Reviews', 'pvr-media-reviews-for-woocommerce' ); ?></h3>
             <p class="pvr-list-subtitle"><?php esc_html_e( 'Real feedback from customers who purchased this product.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
         </div>
-        <?php if ( comments_open() && PVREV_Hooks::can_review_product( $product_id ) ) : ?>
+        <?php if ( comments_open( $product_id ) && PVREV_Hooks::can_review_product( $product_id ) ) : ?>
             <button type="button" class="pvr-btn pvr-write-review-btn pvr-trigger-review-form" id="pvr-open-review-form">
                 <?php esc_html_e( 'Write a review', 'pvr-media-reviews-for-woocommerce' ); ?>
             </button>
@@ -160,7 +174,7 @@ $review_count = $rating_count;
     do_action( 'pvrev_review_list_after_header', $product_id );
     ?>
 
-    <?php if ( comments_open() && PVREV_Hooks::can_review_product( $product_id ) ) : ?>
+    <?php if ( comments_open( $product_id ) && PVREV_Hooks::can_review_product( $product_id ) ) : ?>
         <div class="pvr-review-form-modal" id="pvr-review-form-modal" hidden aria-hidden="true">
             <div class="pvr-review-form-modal__wrapper">
                 <button type="button" class="pvr-btn pvr-review-form-modal__close" id="pvr-close-review-form" aria-label="<?php esc_attr_e( 'Close', 'pvr-media-reviews-for-woocommerce' ); ?>">

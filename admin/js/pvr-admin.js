@@ -3966,6 +3966,7 @@
 		updateGridShortcode();
 		updateCarouselShortcode();
 		updateFormShortcode();
+		updateListShortcode();
 		updateInertiaOutput();
 	}
 
@@ -3988,6 +3989,23 @@
 		if (counts === 'yes') attrs += ' counts="yes"';
 
 		el.textContent = '[pvr_review_form ' + attrs + ']';
+	}
+
+	function updateListShortcode() {
+		var el = document.getElementById('pvr-list-shortcode');
+		if (!el) return;
+		var pid = pvrGetVal('pvr_list_default_product', '0');
+		var perPage = pvrGetVal('pvr_list_default_per_page', '');
+		var showMore = pvrGetVal('pvr_list_default_show_more', '');
+		var pagination = pvrGetVal('pvr_list_default_pagination', '');
+
+		var attrs = [];
+		if (pid && pid !== '0') attrs.push('product="' + pid + '"');
+		if (perPage) attrs.push('per_page="' + perPage + '"');
+		if (showMore) attrs.push('show_more="' + showMore + '"');
+		if (pagination) attrs.push('pagination="' + pagination + '"');
+
+		el.textContent = attrs.length ? '[pvr_reviews ' + attrs.join(' ') + ']' : '[pvr_reviews]';
 	}
 
 	function updateGridShortcode() {
@@ -4224,6 +4242,7 @@
 		setup('pvr_carousel_product_search', 'pvr_carousel_product_id', 'pvr_carousel_product_name', 'pvrev_admin_search_products', productMap);
 		setup('pvr_carousel_category_search', 'pvr_carousel_category_id', 'pvr_carousel_category_name', 'pvrev_admin_search_categories', categoryMap);
 		setup('pvr_form_product_search', 'pvr_form_default_product', 'pvr_form_product_name', 'pvrev_admin_search_products', productMap);
+		setup('pvr_list_product_search', 'pvr_list_default_product', 'pvr_list_product_name', 'pvrev_admin_search_products', productMap);
 		setup('pvr_form_category_search', 'pvr_form_picker_category', 'pvr_form_category_name', 'pvrev_admin_search_categories', categoryMap);
 	}
 

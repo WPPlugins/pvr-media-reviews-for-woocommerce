@@ -76,12 +76,14 @@ class PVREV_Plugin {
 		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-frontend-styles.php';
 		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-upload-limits.php';
 		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-email-template.php';
+		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-elementor.php';
 	}
 
 	private static function init_hooks() {
 		PVREV_Hooks::init();
 		PVREV_Media::init();
 		PVREV_Frontend_Styles::init();
+		PVREV_Elementor::init();
 
 		$schema = new PVREV_Schema();
 		$schema->init();
