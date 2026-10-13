@@ -1225,6 +1225,9 @@ class PVREV_Settings {
             'pvrev_reviews_page_h1_cat_brand_template'      => 'text',
             'pvrev_reviews_page_seo_title_cat_brand_template' => 'text',
             'pvrev_reviews_page_seo_desc_cat_brand_template'  => 'text',
+            'pvrev_reviews_page_h1_product'                => 'text',
+            'pvrev_reviews_page_seo_title_product'         => 'text',
+            'pvrev_reviews_page_seo_desc_product'          => 'text',
 
             // pro/modules/class-pvr-criteria.php
             'pvr_criteria_show_list'            => 'checkbox',

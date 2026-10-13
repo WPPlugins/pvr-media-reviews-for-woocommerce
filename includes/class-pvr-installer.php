@@ -350,15 +350,20 @@ class PVREV_Installer {
             id bigint(20) NOT NULL AUTO_INCREMENT,
             category_slug varchar(200) NOT NULL DEFAULT '',
             manufacturer_slug varchar(200) NOT NULL DEFAULT '',
+            product_id bigint(20) NOT NULL DEFAULT 0,
+            page_id bigint(20) NOT NULL DEFAULT 0,
             h1 varchar(255) NOT NULL DEFAULT '',
             seo_title varchar(255) NOT NULL DEFAULT '',
             seo_desc text,
             description longtext,
             status varchar(20) DEFAULT 'active',
+            noindex tinyint(1) NOT NULL DEFAULT 0,
             updated_at datetime DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (id),
             KEY idx_category (category_slug),
-            KEY idx_manufacturer (manufacturer_slug)
+            KEY idx_manufacturer (manufacturer_slug),
+            KEY idx_product (product_id),
+            KEY idx_page (page_id)
         ) $charset;" );
 
 		dbDelta( "CREATE TABLE $wpdb->pvr_criteria (

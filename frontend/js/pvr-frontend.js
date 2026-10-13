@@ -4279,6 +4279,8 @@
             formData.append('product_id', btn.dataset.productId || '');
             formData.append('page', page);
             formData.append('per_page', perPage);
+            formData.append('show_more', btn.dataset.showMore || '');
+            formData.append('pagination', btn.dataset.pagination || '');
 
             fetch((window.PVREV && PVREV.ajax_url) || '', {
                 method: 'POST',

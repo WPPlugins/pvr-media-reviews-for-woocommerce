@@ -121,6 +121,9 @@ class PVREV_Avatar {
 		if ( ! $wp_filesystem->move( $tmp_name, $path ) ) {
 			wp_send_json_error( [ 'message' => __( 'Failed to save avatar file', 'pvr-media-reviews-for-woocommerce' ) ], 500 );
 		}
+		if ( class_exists( 'PVREV_Media' ) ) {
+			PVREV_Media::normalize_file_permissions( $path );
+		}
 		$saved_path = $path;
 	}
 

@@ -2344,7 +2344,12 @@ class PVREV_Hooks {
             $out .= '<div class="pvr-load-more-block pvr-load-more-btn" id="pvr-product-load-more" role="button" tabindex="0"'
                 . ' data-product-id="' . esc_attr( $product_id ) . '"'
                 . ' data-page="' . esc_attr( $cpage + 1 ) . '"'
-                . ' data-per-page="' . esc_attr( $per_page ) . '">'
+                . ' data-per-page="' . esc_attr( $per_page ) . '"'
+                // Nav flags travel with the button so the AJAX response
+                // rebuilds the nav with the SAME settings the page rendered
+                // (the [pvr_reviews] shortcode may differ from the General tab).
+                . ' data-show-more="' . esc_attr( $show_more_on ? 'yes' : 'no' ) . '"'
+                . ' data-pagination="' . esc_attr( $pagination_on ? 'yes' : 'no' ) . '">'
                 . '<svg class="pvr-load-more-arrow" viewBox="0 0 19 21" aria-hidden="true" focusable="false">'
                 . '<path fill-rule="evenodd" clip-rule="evenodd" d="M8.827.118c-.27-.203-.74-.135-.943.134-.202.27-.202.741.135.943l1.14.874a9.134 9.134 0 00-3.363.743c-2.29 1.01-4.11 2.83-5.052 5.187-.943 2.358-.876 4.917.067 7.208a9.106 9.106 0 002.83 3.705c.201.202.336.202.47.202.203 0 .405-.068.54-.27.202-.27.202-.74-.135-.943-1.078-.808-1.886-1.953-2.425-3.166-.876-1.953-.876-4.176-.068-6.197.809-2.021 2.358-3.57 4.312-4.446 1.024-.41 2.086-.664 3.188-.673L8.49 4.766c-.202.269-.202.74.135.943.067.067.202.067.337.067.202 0 .404-.067.539-.27l1.953-2.56c.202-.269.202-.74-.134-.942L8.827.118zm9.364 7.814c-.135-.337-.54-.472-.876-.337-.337.135-.472.539-.337.876.135.269.27.606.337.943.067.202.337.404.606.404h.202c.337-.135.54-.472.472-.809-.135-.404-.27-.74-.404-1.077zm-.607 3.974c0 .539-.134 1.078-.27 1.617-.066.337.136.74.473.808.067.135.134.135.202.135.269 0 .538-.202.673-.472.135-.606.27-1.28.27-1.953a.733.733 0 00-.607-.741.79.79 0 00-.74.606zm-3.166 6.063c.741-.54 1.348-1.213 1.886-2.021.203-.337.607-.405.944-.202.336.202.404.606.202.943a10.516 10.516 0 01-2.223 2.357c-.135.068-.27.135-.405.135-.202 0-.404-.067-.538-.27-.203-.269-.135-.74.134-.942zm-7.342 1.28c-.337-.135-.741.067-.876.471-.135.404.067.741.472.876.943.27 1.886.404 2.829.404a9.45 9.45 0 002.762-.404c.337-.135.539-.472.471-.876-.134-.337-.471-.539-.876-.471a8.263 8.263 0 01-4.782 0z"/>'
                 . '</svg>'
@@ -2353,27 +2358,34 @@ class PVREV_Hooks {
         }
 
         if ( $pagination_on && $total_pages > 1 ) {
-            $permalink = get_permalink( $product_id );
-            if ( $permalink ) {
+            // Numbered links must stay on the CURRENT page: the product
+            // permalink on its own product page, the request URL everywhere
+            // else ([pvr_reviews] on a landing/short page — linking to the
+            // product would navigate away from the block).
+            $is_product_page = function_exists( 'is_product' ) && is_product() && get_queried_object_id() === $product_id;
+            $base = $is_product_page ? get_permalink( $product_id ) : home_url( add_query_arg( [] ) );
+
+            if ( $base ) {
+                $url_for = static function ( $page_num ) use ( $base ) {
+                    return 1 === $page_num ? remove_query_arg( 'cpage', $base ) : add_query_arg( 'cpage', $page_num, $base );
+                };
+
                 $out .= '<nav class="pvr-pagination" id="pvr-product-pagination" data-current="' . esc_attr( $cpage ) . '" aria-label="' . esc_attr__( 'Reviews pagination', 'pvr-media-reviews-for-woocommerce' ) . '">';
-                $sep  = false !== strpos( $permalink, '?' ) ? '&' : '?';
 
                 if ( $cpage > 1 ) {
-                    $prev_url = ( 2 === $cpage ) ? $permalink : $permalink . $sep . 'cpage=' . ( $cpage - 1 );
-                    $out .= '<a href="' . esc_url( $prev_url ) . '">&laquo;</a>';
+                    $out .= '<a href="' . esc_url( $url_for( $cpage - 1 ) ) . '">&laquo;</a>';
                 }
 
                 for ( $i = 1; $i <= $total_pages; $i++ ) {
-                    $url = ( 1 === $i ) ? $permalink : $permalink . $sep . 'cpage=' . $i;
                     if ( $i === $cpage ) {
                         $out .= '<span class="current">' . absint( $i ) . '</span>';
                     } else {
-                        $out .= '<a href="' . esc_url( $url ) . '">' . absint( $i ) . '</a>';
+                        $out .= '<a href="' . esc_url( $url_for( $i ) ) . '">' . absint( $i ) . '</a>';
                     }
                 }
 
                 if ( $cpage < $total_pages ) {
-                    $out .= '<a href="' . esc_url( $permalink . $sep . 'cpage=' . ( $cpage + 1 ) ) . '">&raquo;</a>';
+                    $out .= '<a href="' . esc_url( $url_for( $cpage + 1 ) ) . '">&raquo;</a>';
                 }
 
                 $out .= '</nav>';
@@ -2413,6 +2425,15 @@ class PVREV_Hooks {
         $has_more = $page * $per_page < $total;
         $page_reviews = array_slice( $all_reviews, ( $page - 1 ) * $per_page, $per_page );
 
+        // Nav flags sent by the button: rebuild the nav exactly as the page
+        // rendered it (shortcode overrides beat the General tab options).
+        $show_more_on  = in_array( $_POST['show_more'] ?? '', [ 'yes', 'no' ], true )
+            ? 'yes' === $_POST['show_more']
+            : 'yes' === (string) get_option( 'pvr_reviews_show_more', 'yes' );
+        $pagination_on = in_array( $_POST['pagination'] ?? '', [ 'yes', 'no' ], true )
+            ? 'yes' === $_POST['pagination']
+            : 'yes' === (string) get_option( 'pvr_reviews_pagination', 'yes' );
+
         ob_start();
         foreach ( $page_reviews as $review ) {
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
@@ -2430,8 +2451,8 @@ class PVREV_Hooks {
                 $per_page,
                 $total,
                 $has_more,
-                'yes' === (string) get_option( 'pvr_reviews_show_more', 'yes' ),
-                'yes' === (string) get_option( 'pvr_reviews_pagination', 'yes' )
+                $show_more_on,
+                $pagination_on
             ),
         ] );
     }

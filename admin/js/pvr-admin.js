@@ -3065,11 +3065,19 @@
 			}
 
 			function landingReset() {
-				var ids = ['pvr-landing-category', 'pvr-landing-manufacturer', 'pvr-landing-h1', 'pvr-landing-seo-title', 'pvr-landing-seo-desc', 'pvr-landing-description'];
+				var ids = ['pvr-landing-category', 'pvr-landing-manufacturer', 'pvr-landing-h1', 'pvr-landing-seo-title', 'pvr-landing-seo-desc', 'pvr-landing-description', 'pvr-landing-product-search'];
 				ids.forEach(function(id) {
 					var el = document.getElementById(id);
 					if (el) el.value = '';
 				});
+				var productId = document.getElementById('pvr-landing-product-id');
+				if (productId) productId.value = '0';
+				var productName = document.getElementById('pvr-landing-product-name');
+				if (productName) productName.textContent = '';
+				var pageEl = document.getElementById('pvr-landing-page');
+				if (pageEl) pageEl.value = '0';
+				var noindexEl = document.getElementById('pvr-landing-noindex');
+				if (noindexEl) noindexEl.checked = false;
 				var statusEl = document.getElementById('pvr-landing-status');
 				if (statusEl) statusEl.value = 'active';
 				var idEl = document.getElementById('pvr-landing-id');
@@ -3192,6 +3200,16 @@
 							brand.value = data.manufacturer || '';
 							brand.dispatchEvent(new Event('change', { bubbles: true }));
 						}
+						var productId = document.getElementById('pvr-landing-product-id');
+						if (productId) productId.value = String(data.product_id || 0);
+						var productName = document.getElementById('pvr-landing-product-name');
+						if (productName) productName.textContent = data.product_id ? (data.product_name || '') : '';
+						var productSearch = document.getElementById('pvr-landing-product-search');
+						if (productSearch) productSearch.value = '';
+						var pageEl = document.getElementById('pvr-landing-page');
+						if (pageEl) pageEl.value = String(data.page_id || 0);
+						var noindexEl = document.getElementById('pvr-landing-noindex');
+						if (noindexEl) noindexEl.checked = !!parseInt(data.noindex, 10);
 						var h1 = document.getElementById('pvr-landing-h1');
 						if (h1) h1.value = data.h1 || '';
 						var title = document.getElementById('pvr-landing-seo-title');
@@ -3230,15 +3248,20 @@
 				landingSave.addEventListener('click', function() {
 					var cat = (document.getElementById('pvr-landing-category') || {}).value || '';
 					var brand = (document.getElementById('pvr-landing-manufacturer') || {}).value || '';
-					if (!cat && !brand) {
-						window.pvrShowError && window.pvrShowError('Select a category or a manufacturer for the landing page.');
+					var productId = (document.getElementById('pvr-landing-product-id') || {}).value || '0';
+					if (productId === '0' && !cat && !brand) {
+						window.pvrShowError && window.pvrShowError('Select a product, a category or a manufacturer for the landing page.');
 						return;
 					}
+					var noindexEl = document.getElementById('pvr-landing-noindex');
 					landingSubmit({
 						pvrev_action: 'pvrev_save_landing',
 						pvr_landing_id: (document.getElementById('pvr-landing-id') || {}).value || '0',
-						pvr_landing_category: cat,
-						pvr_landing_manufacturer: brand,
+						pvr_landing_category: productId !== '0' ? '' : cat,
+						pvr_landing_manufacturer: productId !== '0' ? '' : brand,
+						pvr_landing_product: productId,
+						pvr_landing_page: (document.getElementById('pvr-landing-page') || {}).value || '0',
+						pvr_landing_noindex: (noindexEl && noindexEl.checked) ? 'yes' : '',
 						pvr_landing_h1: (document.getElementById('pvr-landing-h1') || {}).value || '',
 						pvr_landing_seo_title: (document.getElementById('pvr-landing-seo-title') || {}).value || '',
 						pvr_landing_seo_desc: (document.getElementById('pvr-landing-seo-desc') || {}).value || '',
@@ -3256,6 +3279,193 @@
 			function landingCancelReset() {
 				landingReset();
 			}
+
+			// ------------------------------------------------------------
+			// Bulk generation / deletion (Landing Pages sub-tab).
+			// One batch per AJAX request; every batch re-queries the catalog,
+			// so the loop is idempotent and can be resumed by re-running it.
+			// ------------------------------------------------------------
+			var BULK_LIMIT = 500;
+			var BULK_BATCH = 15;
+			var BULK_CONFIRM = 200;
+			var bulkBusy = { gen: false, del: false };
+
+			function bulkCriteria(prefix) {
+				return {
+					category: (document.getElementById('pvr-bulk-' + prefix + '-category') || {}).value || '',
+					min_reviews: (document.getElementById('pvr-bulk-' + prefix + '-min') || {}).value || ''
+				};
+			}
+
+			function bulkNonce() {
+				return (window.PVREV_Admin && window.PVREV_Admin.landing_nonce)
+					|| (document.getElementById('pvr-landing-nonce') || {}).value
+					|| '';
+			}
+
+			function bulkStatus(prefix, text) {
+				var el = document.getElementById('pvr-bulk-' + prefix + '-status');
+				if (el) el.textContent = text || '';
+			}
+
+			function bulkFill(key, fallback, vars) {
+				var text = t(key, fallback);
+				Object.keys(vars || {}).forEach(function(name) {
+					text = text.split('{' + name + '}').join(String(vars[name]));
+				});
+				return text;
+			}
+
+			async function bulkCount(prefix) {
+				var op = 'gen' === prefix ? 'generate' : 'delete';
+				bulkStatus(prefix, t('working', 'Working...'));
+				try {
+					var res = await postAction('pvrev_landing_bulk', Object.assign({
+						op: op,
+						dry_run: '1',
+						_nonce: bulkNonce()
+					}, bulkCriteria(prefix)));
+					if (res && res.success) {
+						var label = 'gen' === prefix ? 'bulk_count_gen' : 'bulk_count_del';
+						bulkStatus(prefix, bulkFill(label, 'Matches: {count}', { count: res.data.count }));
+					} else {
+						bulkStatus(prefix, '');
+						pvrAdminNotify('error', getErrorMessage(res, t('error', 'An error occurred. Please try again.')));
+					}
+				} catch (err) {
+					bulkStatus(prefix, '');
+					pvrAdminNotify('error', t('network_error_short', 'Network error.'));
+				}
+			}
+
+			async function bulkRun(prefix) {
+				if (bulkBusy[prefix]) {
+					return;
+				}
+				var op = 'gen' === prefix ? 'generate' : 'delete';
+				bulkBusy[prefix] = true;
+				var runBtn = document.getElementById('pvr-bulk-' + prefix + '-run');
+				if (runBtn) runBtn.disabled = true;
+
+				try {
+					var criteria = bulkCriteria(prefix);
+					bulkStatus(prefix, t('working', 'Working...'));
+
+					var preview = await postAction('pvrev_landing_bulk', Object.assign({
+						op: op,
+						dry_run: '1',
+						_nonce: bulkNonce()
+					}, criteria));
+					if (!preview || !preview.success) {
+						throw new Error(getErrorMessage(preview, t('error', 'An error occurred. Please try again.')));
+					}
+					var total = parseInt(preview.data.count, 10) || 0;
+
+					if (!total) {
+						bulkStatus(prefix, t('gen' === prefix ? 'bulk_no_match' : 'bulk_no_affected', 'Nothing to do.'));
+						return;
+					}
+
+					if (total > BULK_CONFIRM) {
+						var question = bulkFill(
+							'gen' === prefix ? 'bulk_confirm_gen' : 'bulk_confirm_del',
+							'Process about {count} landing pages?',
+							{ count: total }
+						);
+						if (!confirm(question)) {
+							bulkStatus(prefix, '');
+							return;
+						}
+					}
+
+					var done = 0;
+					var pages = 0;
+					var kept = 0;
+					var idle = 0;
+					var iterations = 0;
+					var maxIterations = Math.ceil(BULK_LIMIT / BULK_BATCH) + 2;
+
+					while (done < BULK_LIMIT && iterations < maxIterations) {
+						iterations++;
+						var res = await postAction('pvrev_landing_bulk', Object.assign({
+							op: op,
+							_nonce: bulkNonce()
+						}, criteria));
+						if (!res || !res.success) {
+							throw new Error(getErrorMessage(res, t('error', 'An error occurred. Please try again.')));
+						}
+
+						var batch = 'generate' === op
+							? (parseInt(res.data.created, 10) || 0)
+							: (parseInt(res.data.removed, 10) || 0);
+						done += batch;
+						if ('generate' === op) {
+							pages += parseInt(res.data.pages, 10) || 0;
+						} else {
+							pages += parseInt(res.data.pages_deleted, 10) || 0;
+							kept += parseInt(res.data.pages_kept, 10) || 0;
+						}
+
+						bulkStatus(prefix, bulkFill(
+							'generate' === op ? 'bulk_progress_gen' : 'bulk_progress_del',
+							'{done} of about {total}',
+							{ done: done, total: total }
+						));
+
+						// Two idle batches in a row = no forward progress
+						// (e.g. every create started failing) — stop instead
+						// of spinning until the cap.
+						idle = batch > 0 ? 0 : (idle + 1);
+						if (idle >= 2) {
+							break;
+						}
+						if ((parseInt(res.data.remaining, 10) || 0) <= 0) {
+							break;
+						}
+					}
+
+					var summary;
+					if (done >= BULK_LIMIT) {
+						summary = bulkFill('bulk_cap', 'Limit of {limit} items per run reached. Run again to continue.', { limit: BULK_LIMIT });
+					} else if ('generate' === op) {
+						summary = bulkFill('bulk_gen_done', 'Landing pages created: {done}.', { done: done });
+					} else {
+						summary = bulkFill('bulk_del_done', 'Deleted: {done}. Pages removed: {pages}, kept (edited): {kept}.', {
+							done: done,
+							pages: pages,
+							kept: kept
+						});
+					}
+					bulkStatus(prefix, summary);
+					pvrAdminNotify('success', summary);
+				} catch (err) {
+					bulkStatus(prefix, '');
+					pvrAdminNotify('error', (err && err.message) || t('error', 'An error occurred. Please try again.'));
+				} finally {
+					bulkBusy[prefix] = false;
+					if (runBtn) runBtn.disabled = false;
+					loadLandingList(1);
+				}
+			}
+
+			// Per-run iteration guard lives in bulkRun() (local counter).
+
+			['gen', 'del'].forEach(function(prefix) {
+				var countBtn = document.getElementById('pvr-bulk-' + prefix + '-count');
+				if (countBtn && !countBtn.dataset.pvrBound) {
+					countBtn.dataset.pvrBound = '1';
+					countBtn.addEventListener('click', function() {
+						bulkCount(prefix);
+					});
+				}
+				var runBtn = document.getElementById('pvr-bulk-' + prefix + '-run');
+				if (runBtn && !runBtn.dataset.pvrBound) {
+					runBtn.dataset.pvrBound = '1';
+					runBtn.addEventListener('click', function() {
+						bulkRun(prefix);
+					});
+				}
+			});
 
 			bindLandingList();
 
@@ -4243,6 +4453,7 @@
 		setup('pvr_carousel_category_search', 'pvr_carousel_category_id', 'pvr_carousel_category_name', 'pvrev_admin_search_categories', categoryMap);
 		setup('pvr_form_product_search', 'pvr_form_default_product', 'pvr_form_product_name', 'pvrev_admin_search_products', productMap);
 		setup('pvr_list_product_search', 'pvr_list_default_product', 'pvr_list_product_name', 'pvrev_admin_search_products', productMap);
+		setup('pvr-landing-product-search', 'pvr-landing-product-id', 'pvr-landing-product-name', 'pvrev_admin_search_products', productMap);
 		setup('pvr_form_category_search', 'pvr_form_picker_category', 'pvr_form_category_name', 'pvrev_admin_search_categories', categoryMap);
 	}
 

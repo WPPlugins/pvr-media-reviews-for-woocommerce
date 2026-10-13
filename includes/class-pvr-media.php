@@ -35,6 +35,44 @@ class PVREV_Media {
 	}
 
 	/**
+	 * Normalize permissions of a file the plugin wrote outside wp_handle_upload().
+	 *
+	 * PHP creates upload temp files with mode 0600 and rename() (the path used
+	 * by WP_Filesystem::move()) keeps that mode, so the web server answers 403
+	 * for the public URL of videos, thumbnails and avatars. WordPress core
+	 * applies the same fix right after moving an upload (see the "Set correct
+	 * file permissions" step in _wp_handle_upload()); PVR mirrors it for every
+	 * file it moves, renames or copies itself.
+	 *
+	 * @param string $file_path Absolute or uploads-relative file path.
+	 * @return string Absolute path when the file exists, empty string otherwise.
+	 */
+	public static function normalize_file_permissions( $file_path ) {
+		$file_path = self::get_absolute_path( (string) $file_path );
+		if ( '' === $file_path || ! file_exists( $file_path ) ) {
+			return '';
+		}
+
+		if ( ! function_exists( 'WP_Filesystem' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+
+		global $wp_filesystem;
+		if ( ! is_object( $wp_filesystem ) ) {
+			WP_Filesystem();
+		}
+		if ( ! is_object( $wp_filesystem ) || ! method_exists( $wp_filesystem, 'chmod' ) ) {
+			return $file_path;
+		}
+
+		// FS_CHMOD_FILE already forces 0644 read bits; the mask only strips
+		// execute bits inherited from index.php on odd hosts.
+		$wp_filesystem->chmod( $file_path, defined( 'FS_CHMOD_FILE' ) ? ( FS_CHMOD_FILE & 0666 ) : 0644 );
+
+		return $file_path;
+	}
+
+	/**
 	 * Atomically increment a daily rate-limit counter stored in wp_options.
 	 *
 	 * @param string $key   Unique counter key (e.g. IP hash).
@@ -406,6 +444,7 @@ class PVREV_Media {
 		if ( ! $wp_filesystem->move( $tmp_name, $target_path ) ) {
 			wp_send_json_error( [ 'message' => __( 'Failed to save file', 'pvr-media-reviews-for-woocommerce' ) ], 500 );
 		}
+		self::normalize_file_permissions( $target_path );
 
 		$comment_id = isset( $_POST['comment_id'] ) ? absint( wp_unslash( $_POST['comment_id'] ) ) : 0;
 
@@ -643,6 +682,7 @@ class PVREV_Media {
 	if ( ! $wp_filesystem->move( $thumb_tmp, $thumb_path ) ) {
 		return null;
 	}
+	self::normalize_file_permissions( $thumb_path );
 
 		return $thumb_path;
 	}
@@ -720,6 +760,7 @@ class PVREV_Media {
 			self::safe_unlink( $tmp_file );
 			return null;
 		}
+		self::normalize_file_permissions( $thumb_path );
 
 		return $thumb_path;
 	}
@@ -1057,6 +1098,7 @@ class PVREV_Media {
 			error_log( '[PVR] Failed to copy imported attachment: ' . $source_path . ' -> ' . $target_path );
 				continue;
 			}
+			self::normalize_file_permissions( $target_path );
 
 			$file_size      = (int) filesize( $target_path );
 			$thumbnail_path = null;

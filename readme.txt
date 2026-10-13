@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.2.2
+Stable tag: 1.2.3
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -33,6 +33,11 @@ Unlike other media review plugins that overwhelm your web server, PVR processes 
 
 * **Photo & Video Reviews** — Customers can attach multiple photos (JPG, PNG, WebP, GIF) and videos (MP4, WebM, MOV) to any review.
 * **Client-Side Video Compression** — Automatic compression in the user's browser with real-time progress preview and thumbnail creation.
+* **Reviews Block Replacement Toggle** — The plugin replaces the theme's reviews block on product pages with its own (rating summary, media galleries, helpful voting, store replies). A single "Replace the theme reviews block" switch in General Settings keeps the theme block when you don't need it — and when it's off, plugin scripts and styles are not loaded on product pages at all, so nothing slows the page down.
+* **Reviews Block Anywhere — Shortcode & Elementor Widget** — `[pvr_reviews product="123"]` renders the full reviews block on any page: landing pages, builder pages, classic content. Attributes: `product`, `per_page`, `show_more`, `pagination`. Elementor users get a native "PVR Reviews" widget under its own panel category — it works with the free Elementor version.
+* **Reviews Block Widget Settings** — A dedicated tab with shortcode defaults (default product, reviews per page, Show more, page numbers) and a live shortcode builder — configure once and copy the shortcode.
+* **Flexible List Navigation** — Configurable reviews per page with an AJAX "Show more" button and/or numbered pagination. Navigation always stays on the current page and AJAX rebuilds keep the block's own settings.
+* **Builder-Aware Asset Loading** — Shortcode and widget content is detected inside Elementor, Bricks and Breakdance page data (even when the classic content is empty), so assets load exactly where the block is used — and nowhere else.
 * **Standalone Review Form Widget** — Place the complete review form on any page (e.g. a "Share Your Experience" page) with the [pvr_review_form] shortcode. Includes a product autocomplete with thumbnails; products can be preselected via the shortcode attribute, URL parameter or saved defaults.
 * **Form Field Controls** — Turn the reviewer avatar, photo upload, video upload, product info, Pros/Cons, phone and city on or off; separate Disabled options for review replies and helpful voting.
 * **Reviewer Avatars** — Allow customers to upload custom profile pictures with an interactive crop tool.
@@ -51,16 +56,18 @@ Unlike other media review plugins that overwhelm your web server, PVR processes 
 * **Review Discount Coupons** — Incentivize customers by automatically sending discount coupons for text, photo, or video reviews.
 * **Multi-Criteria Ratings** — Define custom rating criteria (e.g. Quality, Size, Shipping) per product category.
 * **SEO All Reviews Page** — Dedicated store-wide review hub with category filters and auto-generated, customizable SEO titles and meta descriptions for search traffic.
+* **SEO Landing Pages** — Dedicated landing pages for exact category/manufacturer combinations and for single products — each with its own H1, title and meta description built from templates (`%product%`, `%count%`, `%rating%`, `%category%`, `%manufacturer%`, plus ready-made media phrases like `with 5 photos and 3 videos` that simply drop out when a product has no media). Product landings get their WordPress page created automatically; optional noindex per page.
+* **Mass Generation & Cleanup** — Bulk-create landing pages for products that match your criteria (category + minimum reviews), and bulk-delete the ones that stop matching. Batched with live progress, a confirmation above 200 pages and a 500-per-run cap — and manually edited pages are never deleted.
 * **Review Carousels & Grid Widgets** — Showcase your best reviews anywhere using flexible shortcodes and responsive sliders.
 * **Analytics Dashboard** — Track review volume, media coverage, coupon redemption rates, and rating distributions.
 
 = How It Works =
 
 1. Install and activate the plugin.
-2. An enhanced review form with photo/video upload automatically appears on your WooCommerce product tabs.
+2. An enhanced review form with photo/video upload automatically appears on your WooCommerce product tabs — or keep your theme's block and switch the replacement off in one click.
 3. Shoppers upload media; videos compress smoothly in their browser.
 4. Reviews appear instantly with rich media galleries, helpful voting, and store reply threads.
-5. Or place the full review form on any page with the [pvr_review_form] shortcode — standalone "Share Your Experience" pages work out of the box.
+5. Place the block anywhere: `[pvr_reviews]` for the full reviews list, or `[pvr_review_form]` for a standalone "Share Your Experience" page — both work in any page builder, and Elementor gets a native widget.
 
 = Developer Friendly =
 
@@ -111,7 +118,7 @@ Yes. The plugin automatically adds Schema.org structured data (`AggregateRating`
 
 = Does this plugin replace WooCommerce reviews? =
 
-No. The plugin seamlessly extends native WooCommerce reviews stored as WordPress comments. All reviews remain fully standard, portable, and compatible with other WooCommerce tools.
+Not the data — reviews stay 100% native WordPress comments, fully portable and compatible with other WooCommerce tools. On product pages the plugin replaces the theme's reviews *block* with its own richer one (summary, media, voting, replies), and this is controlled by a single "Replace the theme reviews block" switch in General Settings — turn it off and the theme's block stays untouched.
 
 = What video formats and sizes are supported? =
 
@@ -125,6 +132,18 @@ No. PVR Media Reviews requires WooCommerce to be installed and active.
 
 Yes. Use the [pvr_review_form] shortcode on any page or post — for example a standalone "Share Your Experience" page. With picker="yes" the customer chooses a product by name (with thumbnails and optional review counts). Products can also be preselected via the product attribute, the ?pvr_product= URL parameter, or the saved default in the Review Form Widget settings tab.
 
+= Can I show the reviews block on a page built with Elementor, Divi, Bricks or Breakdance? =
+
+Yes. Elementor users get a native "PVR Reviews" widget (it works with the free Elementor version). In any other builder use its built-in Shortcode element with `[pvr_reviews product="123"]` — attributes let you set the product, reviews per page, "Show more" and pagination. Content inside Elementor, Bricks and Breakdance page data is detected automatically, so assets load even when the classic editor content is empty.
+
+= Can I keep my theme's reviews block? =
+
+Yes. Settings → General → "Replace the theme reviews block" controls the replacement. Turn it off and the theme keeps its native block — plugin scripts and styles are not loaded on product pages at all, so they don't slow the page down. Reviews still work normally: they are saved, moderated and notified as usual.
+
+= Can I create SEO landing pages for reviews? =
+
+In the Pro version, yes — for category/manufacturer combinations and for individual products. Each landing gets its own H1, title and meta description from templates with variables like %product%, %count%, %rating%, %category%, %manufacturer% and ready-made media phrases (they drop out automatically when a product has no photos or videos). Product pages are created automatically, and mass generation/deletion lets you create or clean up hundreds of them by criteria such as category and minimum review count.
+
 = Can I customize the design of the review section? =
 
 Yes. The Design tab controls the color scheme (light/dark/auto) and the accent, card, text and border colors plus corner radius — all applied through CSS variables. Templates (review-item.php, review-list.php, review-form.php) can be overridden from your theme, and output filters such as pvrev_review_item_html let you adjust the markup without touching plugin files.
@@ -135,7 +154,7 @@ Yes. "Who can reply" and "Who can vote" include a Disabled option, and the revie
 
 = Is there a Pro version? =
 
-Yes. The Pro version unlocks automated review reminder emails, discount coupons for reviews, custom category criteria ratings, review carousels/grids, an analytics dashboard, and a dedicated SEO All Reviews landing page.
+Yes. The Pro version unlocks automated review reminder emails, discount coupons for reviews, custom category criteria ratings, review carousels/grids, an analytics dashboard, a dedicated SEO All Reviews hub, and SEO landing pages for categories, brands and single products — with template-driven titles/meta descriptions plus mass generation and cleanup of those landing pages.
 
 = What PHP version is required? =
 
@@ -154,6 +173,14 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.2.3 =
+* New (Pro): SEO landing pages for individual products — the WordPress page with the reviews block is created automatically, with its own H1, title and meta description built from templates (%product%, %count%, %rating%, %category%, %manufacturer%, %site_name%) and ready-made media phrases like "with 5 photos and 3 videos" that disappear when the counts are zero; optional noindex per page
+* New (Pro): Mass generation and cleanup of landing pages — bulk-create pages for products matching category and minimum-review criteria in progress-tracked batches (confirmation above 200 pages, 500 per run), and bulk-delete landings that stop matching; manually edited pages are never deleted
+* Fix: uploaded videos, thumbnails and avatars are no longer stored with 0600 permissions — every file the plugin moves is normalized to public read permissions, so media URLs no longer answer 403
+* Improvement: numbered pagination links in the reviews block stay on the current page — a [pvr_reviews] block on a landing page no longer navigates to the product page
+* Improvement: the AJAX "Show more" rebuild keeps the block's own Show more and pagination settings instead of resetting them to the General tab values
+* Improvement: readme description refreshed with the reviews block toggle, the [pvr_reviews] shortcode, the Elementor widget and page-builder support
 
 = 1.2.2 =
 * New: "Replace the theme reviews block" toggle in Settings → General (on by default). When off, the theme keeps its own reviews block and plugin scripts and styles are no longer loaded on product pages
