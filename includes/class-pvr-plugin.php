@@ -7,10 +7,35 @@ class PVREV_Plugin {
 	private static $svg_icons_rendered = false;
 
 	/**
+	 * Whether server-rendered frontend markup (SVG sprite, JS DOM templates)
+	 * may be echoed in the current request.
+	 *
+	 * REST and admin-ajax responses are JSON: echoing HTML there corrupts the
+	 * payload — the block editor renders a page's content.rendered through
+	 * REST while saving, and stray output produces
+	 * "Updating failed. The response is not a valid JSON response."
+	 * (headers already sent, logged with output started at review-icons.php).
+	 *
+	 * @return bool
+	 */
+	public static function can_print_frontend_markup() {
+		if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
+			return false;
+		}
+		if ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) {
+			return false;
+		}
+		return true;
+	}
+
+	/**
 	 * Render the shared SVG sprite once per request.
 	 */
 	public static function render_svg_icons() {
 		if ( self::$svg_icons_rendered ) {
+			return;
+		}
+		if ( ! self::can_print_frontend_markup() ) {
 			return;
 		}
 		self::$svg_icons_rendered = true;

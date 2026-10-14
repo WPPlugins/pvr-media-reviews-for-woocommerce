@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.2.3
+Stable tag: 1.2.4
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -173,6 +173,16 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.2.4 =
+* New (Pro): `[pvr_media_gallery]` media gallery block — customer photos and videos on any page with All/Photos/Videos chips, category and manufacturer dropdowns, infinite scroll and a native Elementor widget; defaults and a live shortcode builder in Settings → Widgets → Media Gallery
+* New (Pro): thumbnail format for the gallery — 2:3 (default), 1:1, 3:4, 4:3, 3:2, 9:16, 16:9, 5:4, 4:5, 21:9 — set globally in the gallery settings or per shortcode via the `ratio` attribute
+* Fix: the Elementor widget registers reliably on Elementor 3.5+ and 4 — on Elementor 4 the widget silently disappeared because the old load hook fires before Widget_Base exists
+* Fix: saving a page in the block editor no longer fails with "Updating failed. The response is not a valid JSON response." when a plugin shortcode is on the page — shared frontend templates are buffered and are never echoed into REST/AJAX JSON responses
+* Improvement: clicking a media thumbnail opens the review details modal instantly — a skeleton is shown while the review loads instead of a click that appears to do nothing
+* Improvement: the details modal shows the full "Lightbox Image Max" image — the small tile preview is no longer stretched into the popup
+* Improvement: the review sequence in the details modal (prev/next) follows the gallery block's own sort and filters; product pages and the all-reviews hub keep their own order
+* Improvement: new strings added to the English, Russian and Spanish translation catalogs
 
 = 1.2.3 =
 * New (Pro): SEO landing pages for individual products — the WordPress page with the reviews block is created automatically, with its own H1, title and meta description built from templates (%product%, %count%, %rating%, %category%, %manufacturer%, %site_name%) and ready-made media phrases like "with 5 photos and 3 videos" that disappear when the counts are zero; optional noindex per page

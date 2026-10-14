@@ -9,6 +9,11 @@
     var activeMediaGridEscHandler = null;
     var mediaGridCache = {};
     var _pvrGridFromAllMedia = false;
+    var _pvrGridFromInline = false;
+    // The inline gallery block ([pvr_media_gallery]) the current tile belongs
+    // to — the details modal's flip-through loader mirrors THIS widget's
+    // scope and sort when opened from it.
+    var _pvrGalleryRoot = null;
     var preloadedMediaUrls = {};
     // Single window resize listener for the avatar crop modal: the modal
     // lives inside the review form and is recreated whenever the product
@@ -2083,6 +2088,275 @@
         syncBodyModalClass();
     }
 
+    // ---- Instant open for tiles whose review card is not on the page ----
+    //
+    // commentId → true while pvrev_get_review_html is in flight; a second
+    // tile click of the same review only builds another skeleton placeholder
+    // and waits for the same landing (one request per comment).
+    var pvrReviewLoadsInFlight = {};
+
+    /**
+     * Media trigger for the skeleton placeholder card. It deliberately
+     * carries NO img/video: the tile's size and aspect ratio differ from the
+     * popup image (Lightbox Image Max), so painting the tile and swapping it
+     * later would visibly jump — the media pane shows a shimmer block
+     * instead until the fetched card renders the real media.
+     */
+    function buildLoadingTrigger(mediaId) {
+        var trigger = document.createElement('div');
+        trigger.className = 'pvr-review-media-trigger';
+        trigger.setAttribute('data-media-id', String(mediaId || ''));
+        trigger.setAttribute('tabindex', '0');
+        trigger.setAttribute('role', 'button');
+        trigger.setAttribute('aria-label', getText('media_modal_open', 'Open review media'));
+        return trigger;
+    }
+
+    /**
+     * Skeleton placeholder review card: shown in the details modal while
+     * pvrev_get_review_html is in flight. Media pane = shimmer block (via
+     * [data-pvr-loading]); shimmer blocks in the same class names the modal
+     * clones (author info / content) give the aside and mobile slide their
+     * skeleton for free.
+     */
+    function buildLoadingReview(commentId, mediaId) {
+        var trigger = buildLoadingTrigger(mediaId);
+        if (!trigger) {
+            return null;
+        }
+
+        var card = document.createElement('div');
+        card.className = 'pvr-review-item pvr-review-item--loading';
+        card.setAttribute('data-comment-id', String(commentId || ''));
+
+        var mediaWrap = document.createElement('div');
+        mediaWrap.className = 'pvr-review__media';
+        mediaWrap.appendChild(trigger);
+        card.appendChild(mediaWrap);
+
+        var authorInfo = document.createElement('div');
+        authorInfo.className = 'pvr-review__author-info';
+        var avatar = document.createElement('div');
+        avatar.className = 'pvr-review__avatar pvr-review__skeleton pvr-review__skeleton--avatar';
+        var meta = document.createElement('div');
+        meta.className = 'pvr-review__meta';
+        var metaTop = document.createElement('div');
+        metaTop.className = 'pvr-review__meta-top';
+        var name = document.createElement('span');
+        name.className = 'pvr-review__author pvr-review__skeleton pvr-review__skeleton--name';
+        metaTop.appendChild(name);
+        var rating = document.createElement('div');
+        rating.className = 'pvr-review__rating pvr-stars pvr-review__skeleton pvr-review__skeleton--stars';
+        meta.appendChild(metaTop);
+        meta.appendChild(rating);
+        authorInfo.appendChild(avatar);
+        authorInfo.appendChild(meta);
+        card.appendChild(authorInfo);
+
+        var content = document.createElement('div');
+        content.className = 'pvr-review__content';
+        var inner = document.createElement('div');
+        inner.className = 'pvr-review__content-inner';
+        ['pvr-review__skeleton pvr-review__skeleton--line',
+            'pvr-review__skeleton pvr-review__skeleton--line',
+            'pvr-review__skeleton pvr-review__skeleton--line pvr-review__skeleton--short'
+        ].forEach(function(lineClass) {
+            var line = document.createElement('div');
+            line.className = lineClass;
+            inner.appendChild(line);
+        });
+        content.appendChild(inner);
+        card.appendChild(content);
+
+        return card;
+    }
+
+    /**
+     * Fetch the real review card for placeholder cards and swap it in: every
+     * skeleton placeholder of the comment is replaced in the DOM, and the
+     * open modal re-populates its details — the media pane drops the
+     * shimmer and renders the real file (data-full = Lightbox Image Max).
+     * One request per comment — a second tile click of the same review while
+     * the first fetch is in flight only builds another placeholder, which
+     * this landing consolidates. On failure every placeholder of the comment
+     * is dropped and the modal closes.
+     */
+    function fetchReviewIntoPlaceholder(commentId) {
+        commentId = String(commentId || '');
+        if (pvrReviewLoadsInFlight[commentId]) {
+            return;
+        }
+        pvrReviewLoadsInFlight[commentId] = true;
+
+        function collectPlaceholders() {
+            // Match by attribute comparison (not selector interpolation) —
+            // openReviewFromMedia is a public export, so commentId may be
+            // anything a caller passes.
+            var all = document.querySelectorAll('.pvr-review-item--loading');
+            var found = [];
+            for (var i = 0; i < all.length; i++) {
+                if (all[i].getAttribute('data-comment-id') === commentId) {
+                    found.push(all[i]);
+                }
+            }
+            return found;
+        }
+
+        var fd = new FormData();
+        fd.append('action', 'pvrev_get_review_html');
+        fd.append('nonce', (window.PVREV && window.PVREV.nonce) || '');
+        fd.append('comment_id', commentId);
+
+        fetch((window.PVREV && window.PVREV.ajax_url) || '', { method: 'POST', body: fd })
+            .then(function(r) { return r.json(); })
+            .then(function(response) {
+                delete pvrReviewLoadsInFlight[commentId];
+                if (!response || !response.success || !response.data || !response.data.html) {
+                    throw new Error('review fetch failed');
+                }
+                var incoming = document.createElement('div');
+                incoming.innerHTML = response.data.html;
+                var newReview = incoming.querySelector('.pvr-review-item');
+                if (!newReview) {
+                    throw new Error('review card missing');
+                }
+
+                var loads = collectPlaceholders();
+                var parent = loads.length ? loads[0].parentNode : getReviewContainer();
+                var ref = loads.length ? loads[0] : null;
+                while (incoming.firstChild) {
+                    parent.insertBefore(incoming.firstChild, ref);
+                }
+
+                var modal = activeLightbox;
+                if (modal && typeof modal._swapReview === 'function') {
+                    modal._swapReview(newReview, commentId);
+                }
+
+                for (var i = 0; i < loads.length; i++) {
+                    if (loads[i].parentNode) {
+                        loads[i].parentNode.removeChild(loads[i]);
+                    }
+                }
+            })
+            .catch(function() {
+                delete pvrReviewLoadsInFlight[commentId];
+                var loads = collectPlaceholders();
+                if (!loads.length) {
+                    return; // already swapped in — never tear down on swap errors
+                }
+                var modalOpenOnPlaceholder = activeLightbox
+                    && activeLightbox._loadingCard
+                    && loads.indexOf(activeLightbox._loadingCard) !== -1;
+                for (var i = 0; i < loads.length; i++) {
+                    if (loads[i].parentNode) {
+                        loads[i].parentNode.removeChild(loads[i]);
+                    }
+                }
+                if (modalOpenOnPlaceholder) {
+                    closeLightbox();
+                }
+                // No modal opened — never leave the inline flag sticky, or the
+                // next unrelated trigger click would hide its back button.
+                _pvrGridFromInline = false;
+                if (window.pvrShowError) {
+                    window.pvrShowError(getText('review_load_error', 'Could not load the review. Please try again.'));
+                }
+            });
+    }
+
+    /**
+     * Open the review details modal for one media item from a tile.
+     *
+     * Shared by the media grid modal and the inline gallery block (Pro).
+     * `source` controls where the modal's back button returns:
+     *   'all'     — reopen the all-media grid modal (hub),
+     *   'product' — reopen the product media grid modal,
+     *   'inline'  — the gallery lives on the page behind the modal, so the
+     *               back button is hidden instead (same as account pages).
+     * `sourceEl` is the clicked tile — optional, kept for API compatibility:
+     * the placeholder no longer paints the tile (its size/format differs from
+     * the popup image), the media pane shows a skeleton block instead, so the
+     * path works even without the tile. A tile click must never feel dead
+     * while waiting for the AJAX round-trip.
+     */
+    function openReviewFromMedia(commentId, mediaId, source, sourceEl) {
+        _pvrGridFromAllMedia = (source === 'all');
+        _pvrGridFromInline = (source === 'inline');
+        _pvrGalleryRoot = (sourceEl && sourceEl.closest) ? sourceEl.closest('[data-pvr-gallery]') : null;
+
+        var reviewEl = document.querySelector('.pvr-review-item[data-comment-id="' + commentId + '"]');
+        if (reviewEl) {
+            var isLoadingCard = reviewEl.classList.contains('pvr-review-item--loading');
+            var trigger = reviewEl.querySelector('.pvr-review-media-trigger[data-media-id="' + mediaId + '"]');
+            if (!trigger && !isLoadingCard) {
+                // Real card without the requested tile — fall back to its first media.
+                trigger = reviewEl.querySelector('.pvr-review-media-trigger');
+            }
+            if (trigger) {
+                trigger.click();
+                return;
+            }
+            // Skeleton placeholder without this tile (another tile of the same
+            // review clicked while its fetch is in flight): fall through and
+            // build a placeholder for the missing media — the in-flight fetch
+            // consolidates every placeholder when it lands.
+        }
+
+        var placeholder = buildLoadingReview(commentId, mediaId);
+        if (placeholder) {
+            getReviewContainer().appendChild(placeholder);
+            var phTrigger = placeholder.querySelector('.pvr-review-media-trigger');
+            if (phTrigger) {
+                phTrigger.click();
+                fetchReviewIntoPlaceholder(commentId);
+                return;
+            }
+            placeholder.parentNode.removeChild(placeholder);
+        }
+
+        // Fallback: no placeholder could be built — fetch first, open when ready.
+        var fd = new FormData();
+        fd.append('action', 'pvrev_get_review_html');
+        fd.append('nonce', (window.PVREV && window.PVREV.nonce) || '');
+        fd.append('comment_id', commentId);
+
+        fetch((window.PVREV && window.PVREV.ajax_url) || '', { method: 'POST', body: fd })
+            .then(function(r) { return r.json(); })
+            .then(function(response) {
+                if (!response || !response.success || !response.data || !response.data.html) {
+                    _pvrGridFromInline = false;
+                    return;
+                }
+                var container = getReviewContainer();
+                // Append instead of overwriting: the hidden container also
+                // holds cards from the modal's infinite flip-through, and
+                // wiping them would reset its anchors and counter.
+                var incoming = document.createElement('div');
+                incoming.innerHTML = response.data.html;
+                var newReview = incoming.querySelector('.pvr-review-item');
+                while (incoming.firstChild) {
+                    container.appendChild(incoming.firstChild);
+                }
+                if (!newReview) {
+                    _pvrGridFromInline = false;
+                    return;
+                }
+                var t = newReview.querySelector('.pvr-review-media-trigger[data-media-id="' + mediaId + '"]')
+                      || newReview.querySelector('.pvr-review-media-trigger');
+                if (t) {
+                    t.click();
+                } else {
+                    _pvrGridFromInline = false;
+                }
+            })
+            .catch(function() {
+                // No modal opened — never leave the inline flag sticky, or the
+                // next unrelated trigger click would hide its back button.
+                _pvrGridFromInline = false;
+            });
+    }
+
     function openMediaGridModal(config, warmOnly) {
         if (!config) return;
 
@@ -2292,49 +2566,14 @@
         grid.addEventListener('click', function(event) {
             var btn = event.target.closest('.pvr-grid-media-item');
             if (!btn) return;
-            var commentId = btn.dataset.commentId;
-            var mediaId = btn.dataset.mediaId;
 
             closeProductMediaGridModal();
-
-            var reviewEl = document.querySelector('.pvr-review-item[data-comment-id="' + commentId + '"]');
-            if (reviewEl) {
-                var trigger = reviewEl.querySelector('.pvr-review-media-trigger[data-media-id="' + mediaId + '"]')
-                           || reviewEl.querySelector('.pvr-review-media-trigger');
-                if (trigger) {
-                    _pvrGridFromAllMedia = (config.mode === 'all');
-                    trigger.click();
-                    return;
-                }
-            }
-
-            var fd = new FormData();
-            fd.append('action', 'pvrev_get_review_html');
-            fd.append('nonce', (window.PVREV && window.PVREV.nonce) || '');
-            fd.append('comment_id', commentId);
-
-            fetch((window.PVREV && window.PVREV.ajax_url) || '', { method: 'POST', body: fd })
-                .then(function(r) { return r.json(); })
-                .then(function(response) {
-                    if (!response || !response.success || !response.data || !response.data.html) return;
-                    var container = getReviewContainer();
-                    // Append instead of overwriting: the hidden container also
-                    // holds cards from the modal's infinite flip-through, and
-                    // wiping them would reset its anchors and counter.
-                    var incoming = document.createElement('div');
-                    incoming.innerHTML = response.data.html;
-                    var newReview = incoming.querySelector('.pvr-review-item');
-                    while (incoming.firstChild) {
-                        container.appendChild(incoming.firstChild);
-                    }
-                    if (!newReview) return;
-                    var t = newReview.querySelector('.pvr-review-media-trigger[data-media-id="' + mediaId + '"]')
-                          || newReview.querySelector('.pvr-review-media-trigger');
-                    if (t) {
-                        _pvrGridFromAllMedia = (config.mode === 'all');
-                        t.click();
-                    }
-                });
+            openReviewFromMedia(
+                btn.dataset.commentId,
+                btn.dataset.mediaId,
+                config.mode === 'all' ? 'all' : 'product',
+                btn
+            );
         });
 
         document.body.appendChild(overlay);
@@ -2555,11 +2794,27 @@
         var mobileBar = overlay ? overlay.querySelector('.pvr-media-modal__mobile-bar') : null;
         var mobileSlide = overlay ? overlay.querySelector('.pvr-media-modal__mobile-slide') : null;
 
-        if (isAccountPage && backToGalleryButton) {
+        // No gallery to return to: on account pages there is no grid at all,
+        // and when the modal was opened from the inline gallery block the
+        // gallery is on the page behind the modal — a plain close suffices.
+        if ((isAccountPage || _pvrGridFromInline) && backToGalleryButton) {
             backToGalleryButton.style.display = 'none';
         }
+        // Captured for initLoaderContext() before the one-shot flags reset:
+        // opened from an inline gallery tile, the flip-through loader walks
+        // the WIDGET's scope and sort — not the page's product/hub order.
+        var openedFromGallery = (_pvrGridFromInline && _pvrGalleryRoot) ? _pvrGalleryRoot : null;
+        _pvrGridFromInline = false;
+        _pvrGalleryRoot = null;
         if (!overlay || !dialog || !closeButton || !backToGalleryButton || !mediaPane || !prevButton || !nextButton || !counter || !aside) {
             return null;
+        }
+
+        // Skeleton placeholder card (instant open from a tile): remember the
+        // card this modal opened with — the failure handler closes on it and
+        // renderCurrentMedia() manages the [data-pvr-loading] shimmer state.
+        if (reviewItem.classList.contains('pvr-review-item--loading')) {
+            overlay._loadingCard = reviewItem;
         }
 
         var swipeState = { startX: 0, startY: 0, isSwiping: false };
@@ -2574,14 +2829,44 @@
         var loaderPendingBackward = false;
         var loaderSeenIds = {};
 
+        /**
+         * Loader context mirroring an inline gallery block: same scope
+         * (pinned product / category / manufacturer / media type) and the
+         * widget's own sort — the details flip-through then sequences the
+         * reviews exactly like the shortcode's tiles (the batch endpoint's
+         * ORDER BY already mirrors query_media_grid's review order).
+         */
+        function buildGalleryLoaderContext(root) {
+            var ds = (root && root.dataset) || {};
+            var pinnedProduct = parseInt(ds.product || 0, 10) || 0;
+            return {
+                mode: pinnedProduct ? 'product' : 'all',
+                productId: pinnedProduct,
+                sort: ds.sort || 'date',
+                order: 'desc',
+                category: ds.category || '',
+                manufacturer: ds.manufacturer || '',
+                filterMedia: (ds.media === 'photo' || ds.media === 'video') ? ds.media : ''
+            };
+        }
+
         function initLoaderContext() {
             if (isAccountPage) return;
             var productId = parseInt((window.PVREV && window.PVREV.product_id) || 0, 10) || 0;
             var sort = getCurrentSort();
-            if (productId) {
+            var pageGallery = document.querySelector('[data-pvr-gallery]');
+            if (openedFromGallery) {
+                // Opened from a gallery tile: THE WIDGET wins — its scope and
+                // sort, even on product/hub pages that carry their own order.
+                loaderContext = buildGalleryLoaderContext(openedFromGallery);
+            } else if (productId) {
                 loaderContext = { mode: 'product', productId: productId, filterMedia: sort.filterMedia };
             } else if (document.getElementById('pvr-reviews-grid')) {
                 loaderContext = { mode: 'all', sort: sort.orderby, order: sort.order, category: sort.category, manufacturer: sort.manufacturer, filterMedia: sort.filterMedia };
+            } else if (pageGallery) {
+                // Gallery-only page: cards opened from review triggers (the
+                // flip continuing after the first load) keep the widget order.
+                loaderContext = buildGalleryLoaderContext(pageGallery);
             }
             mediaTriggers.forEach(function(t) {
                 var r = t.closest('.pvr-review-item');
@@ -2616,12 +2901,17 @@
             fd.append('direction', direction);
             if (loaderContext.mode === 'product') {
                 fd.append('product_id', loaderContext.productId);
-            } else {
-                fd.append('sort', loaderContext.sort || 'date');
-                fd.append('order', loaderContext.order || 'desc');
-                if (loaderContext.category) fd.append('category', loaderContext.category);
-                if (loaderContext.manufacturer) fd.append('manufacturer', loaderContext.manufacturer);
             }
+            // sort/order travel only when the context carries them (hub page
+            // order / gallery widget order) — the product-page context has no
+            // sort key, so its payload stays exactly as before (the endpoint
+            // defaults it to date).
+            if (loaderContext.sort) {
+                fd.append('sort', loaderContext.sort);
+                fd.append('order', loaderContext.order || 'desc');
+            }
+            if (loaderContext.category) fd.append('category', loaderContext.category);
+            if (loaderContext.manufacturer) fd.append('manufacturer', loaderContext.manufacturer);
             if (loaderContext.filterMedia) fd.append('filter_media', loaderContext.filterMedia);
             var ids = Object.keys(loaderSeenIds);
             if (ids.length) fd.append('loaded_ids', ids.join(','));
@@ -2971,9 +3261,43 @@
                 return;
             }
 
+            overlay.setAttribute('data-comment-id', commentId);
+
             if (oldVideo) {
                 oldVideo.pause();
             }
+
+            // Skeleton frame — the placeholder card (instant open from a tile
+            // whose review is not on the page). The pane never paints the
+            // tile: its size/aspect differs from the popup image (Lightbox
+            // Image Max), a shimmer block stands in instead (CSS keyed on
+            // [data-pvr-loading]) while pvrev_get_review_html is in flight;
+            // details come from the placeholder's own skeleton clones.
+            if (currentReview.classList.contains('pvr-review-item--loading')) {
+                overlay.setAttribute('data-pvr-loading', '1');
+                mediaPane.innerHTML = '';
+                mediaPane.appendChild(counter);
+                overlay.classList.remove('pvr-video-modal');
+                mediaPane.style.removeProperty('--pvr-media-bg-image');
+                mediaPane.classList.remove('has-blur-bg');
+                var loadingExpandBtn = overlay.querySelector('.pvr-media-modal__expand');
+                if (loadingExpandBtn) {
+                    loadingExpandBtn.style.display = 'none';
+                }
+
+                fillModalAside(aside, currentReview, commentId, currentTrigger);
+                populateMobileBar(currentReview, commentId);
+                populateMobileSlide(currentReview, commentId, currentTrigger);
+                updateNavigationState();
+
+                if (mobileSlide) {
+                    mobileSlide.classList.remove('pvr-media-modal__mobile-slide--open');
+                }
+                return;
+            }
+
+            // Real card — the loading shimmer (pane + mobile bar) is over.
+            overlay.removeAttribute('data-pvr-loading');
 
             var mediaNode = createModalMedia(currentTrigger);
             if (!mediaNode) {
@@ -3002,7 +3326,6 @@
                 mediaPane.classList.remove('has-blur-bg');
             }
 
-            overlay.setAttribute('data-comment-id', commentId);
             fillModalAside(aside, currentReview, commentId, currentTrigger);
             populateMobileBar(currentReview, commentId);
             populateMobileSlide(currentReview, commentId, currentTrigger);
@@ -3136,6 +3459,90 @@
 
         overlay._navigate = navigate;
         overlay._switchToMedia = switchToMedia;
+
+        /**
+         * Swap the fetched review card in for every skeleton placeholder of
+         * the comment. Called by fetchReviewIntoPlaceholder() after
+         * pvrev_get_review_html: the real card is already in the DOM — this
+         * patches the trigger list (the modal keeps navigation state) and,
+         * when the displayed media came from a placeholder, re-fills the
+         * review details; the pane photo is upgraded in place to the real
+         * trigger's data-full (Lightbox Image Max) instead of the tile's
+         * Modal Preview size.
+         */
+        overlay._swapReview = function(newCard, commentId) {
+            if (!newCard) {
+                return;
+            }
+            var marker = String(commentId || '');
+
+            var oldCurrent = mediaTriggers[currentIndex];
+            var currentWasPlaceholder = false;
+            var insertAt = -1;
+            var kept = [];
+            for (var i = 0; i < mediaTriggers.length; i++) {
+                var card = mediaTriggers[i].closest('.pvr-review-item');
+                var isLoading = card
+                    && card.classList.contains('pvr-review-item--loading')
+                    && card.getAttribute('data-comment-id') === marker;
+                if (isLoading) {
+                    if (insertAt === -1) {
+                        insertAt = kept.length;
+                    }
+                    if (mediaTriggers[i] === oldCurrent) {
+                        currentWasPlaceholder = true;
+                    }
+                    continue;
+                }
+                kept.push(mediaTriggers[i]);
+            }
+
+            if (insertAt === -1) {
+                // No placeholders of this comment in this modal's list.
+                return;
+            }
+
+            var newTriggers = collectReviewMedia(newCard);
+            var target = null;
+            if (currentWasPlaceholder && oldCurrent) {
+                var currentMediaId = oldCurrent.getAttribute('data-media-id');
+                for (var j = 0; j < newTriggers.length; j++) {
+                    if (newTriggers[j].getAttribute('data-media-id') === currentMediaId) {
+                        target = newTriggers[j];
+                        break;
+                    }
+                }
+            }
+            if (!target && newTriggers.length) {
+                target = newTriggers[0];
+            }
+
+            Array.prototype.splice.apply(kept, [insertAt, 0].concat(newTriggers));
+            mediaTriggers = kept;
+
+            if (currentWasPlaceholder && target) {
+                currentIndex = insertAt + newTriggers.indexOf(target);
+            } else {
+                var sameIdx = mediaTriggers.indexOf(oldCurrent);
+                currentIndex = sameIdx >= 0 ? sameIdx : Math.min(currentIndex, mediaTriggers.length - 1);
+            }
+            if (currentIndex < 0) {
+                currentIndex = 0;
+            }
+
+            overlay._loadingCard = null;
+
+            if (currentWasPlaceholder && mediaTriggers[currentIndex]) {
+                // Full render: the pane drops the skeleton and paints the real
+                // media (data-full = Lightbox Image Max), details come from
+                // the fetched card.
+                renderCurrentMedia();
+                ensureMoreTriggers();
+            } else {
+                updateNavigationState();
+            }
+        };
+
         return overlay;
     }
 
@@ -4442,4 +4849,7 @@
     window.PVREV = window.PVREV || {};
     window.PVREV.refreshProductMediaGallery = pvrInitProductMediaGallery;
     window.PVREV.appendProductMediaGallery = pvrAppendProductMediaGallery;
+    // Shared "media tile → review details modal" flow (media grid modal and
+    // the Pro inline gallery block). Keep the contract stable.
+    window.PVREV.openReviewFromMedia = openReviewFromMedia;
 })(window);

@@ -99,6 +99,7 @@ class PVREV_Hooks {
             if (
                 has_shortcode( $post->post_content, 'pvr_reviews_grid' )
                 || has_shortcode( $post->post_content, 'pvr_reviews_carousel' )
+                || has_shortcode( $post->post_content, 'pvr_media_gallery' )
                 || has_shortcode( $post->post_content, 'pvr_all_reviews' )
                 || has_shortcode( $post->post_content, 'pvr_review_form' )
                 || has_shortcode( $post->post_content, 'pvr_reviews' )
@@ -126,7 +127,8 @@ class PVREV_Hooks {
         }
 
         return false !== stripos( $builder, 'pvr_review_form' )
-            || false !== stripos( $builder, 'pvr_reviews' );
+            || false !== stripos( $builder, 'pvr_reviews' )
+            || false !== stripos( $builder, 'pvr_media_gallery' );
     }
 
     /**
@@ -1463,6 +1465,7 @@ class PVREV_Hooks {
 				'media_gallery_title'      => __( 'Product media gallery', 'pvr-media-reviews-for-woocommerce' ),
 				'media_grid_title_all'     => __( 'Photos and videos from customers', 'pvr-media-reviews-for-woocommerce' ),
 				'media_gallery_close'      => __( 'Close media gallery', 'pvr-media-reviews-for-woocommerce' ),
+				'review_load_error'        => __( 'Could not load the review. Please try again.', 'pvr-media-reviews-for-woocommerce' ),
 				'permission_denied_review' => __( 'You do not have permission to leave a review.', 'pvr-media-reviews-for-woocommerce' ),
 				'permission_denied_reply'  => __( 'You do not have permission to leave a reply.', 'pvr-media-reviews-for-woocommerce' ),
 				'permission_denied_vote'   => __( 'You do not have permission to vote.', 'pvr-media-reviews-for-woocommerce' ),
@@ -2141,6 +2144,9 @@ class PVREV_Hooks {
         if ( self::$form_sprite_printed ) {
             return;
         }
+        if ( ! PVREV_Plugin::can_print_frontend_markup() ) {
+            return;
+        }
 
         self::$form_sprite_printed = true;
         include PVREV_PLUGIN_DIR . 'frontend/templates/review-icons.php';
@@ -2155,6 +2161,9 @@ class PVREV_Hooks {
      */
     private static function print_form_dom_templates_once() {
         if ( self::$form_dom_templates_printed ) {
+            return;
+        }
+        if ( ! PVREV_Plugin::can_print_frontend_markup() ) {
             return;
         }
 
@@ -2521,14 +2530,52 @@ class PVREV_Hooks {
             wp_send_json_error( [ 'message' => __( 'Invalid nonce', 'pvr-media-reviews-for-woocommerce' ) ], 403 );
         }
 
-        $product_id   = absint( $_POST['product_id'] ?? 0 );
-        $offset       = max( 0, absint( $_POST['offset'] ?? 0 ) );
-        $per_page     = max( 1, min( 50, absint( $_POST['per_page'] ?? 20 ) ) );
-        $sort         = sanitize_key( $_POST['sort'] ?? 'date' );
-        $order        = sanitize_key( $_POST['order'] ?? 'desc' );
-        $category     = sanitize_text_field( wp_unslash( $_POST['category'] ?? '' ) );
-        $manufacturer = sanitize_text_field( wp_unslash( $_POST['manufacturer'] ?? '' ) );
-        $filter_media = sanitize_key( $_POST['filter_media'] ?? '' );
+        wp_send_json_success(
+            self::query_media_grid(
+                [
+                    'product_id'   => absint( $_POST['product_id'] ?? 0 ),
+                    'offset'       => absint( $_POST['offset'] ?? 0 ),
+                    'per_page'     => absint( $_POST['per_page'] ?? 20 ),
+                    'sort'         => sanitize_key( $_POST['sort'] ?? 'date' ),
+                    'order'        => sanitize_key( $_POST['order'] ?? 'desc' ),
+                    'category'     => sanitize_text_field( wp_unslash( $_POST['category'] ?? '' ) ),
+                    'manufacturer' => sanitize_text_field( wp_unslash( $_POST['manufacturer'] ?? '' ) ),
+                    'filter_media' => sanitize_key( $_POST['filter_media'] ?? '' ),
+                ]
+            )
+        );
+    }
+
+    /**
+     * Shared media-grid query: tile HTML + total + has_more.
+     *
+     * Used by the AJAX handler (grid modal, gallery scroll loads) and by the
+     * Pro media gallery block for its server-rendered first batch — keep one
+     * implementation so both surfaces always agree on scope, order and tiles.
+     *
+     * @param array $args {
+     *     Query arguments. All optional.
+     *
+     *     @type int    $product_id   Restrict to one product (0 = all).
+     *     @type int    $offset       Row offset (clamped to >= 0).
+     *     @type int    $per_page     Batch size (clamped to 1..50, default 20).
+     *     @type string $sort         date|rating|helpful (default date).
+     *     @type string $order        asc|desc (default desc).
+     *     @type string $category     product_cat slug.
+     *     @type string $manufacturer product_brand slug.
+     *     @type string $filter_media photo|video ('' = both).
+     * }
+     * @return array{html: string, has_more: bool, total: int}
+     */
+    public static function query_media_grid( array $args ) {
+        $product_id   = absint( $args['product_id'] ?? 0 );
+        $offset       = max( 0, absint( $args['offset'] ?? 0 ) );
+        $per_page     = max( 1, min( 50, absint( $args['per_page'] ?? 20 ) ?: 20 ) );
+        $sort         = sanitize_key( $args['sort'] ?? 'date' );
+        $order        = sanitize_key( $args['order'] ?? 'desc' );
+        $category     = isset( $args['category'] ) ? sanitize_text_field( (string) $args['category'] ) : '';
+        $manufacturer = isset( $args['manufacturer'] ) ? sanitize_text_field( (string) $args['manufacturer'] ) : '';
+        $filter_media = sanitize_key( $args['filter_media'] ?? '' );
 
         global $wpdb;
 
@@ -2541,8 +2588,7 @@ class PVREV_Hooks {
         } elseif ( '' !== $category || '' !== $manufacturer ) {
             $scope_ids = self::get_filter_scope_product_ids( $category, $manufacturer );
             if ( empty( $scope_ids ) ) {
-                wp_send_json_success( [ 'html' => '', 'has_more' => false, 'total' => 0 ] );
-                return;
+                return [ 'html' => '', 'has_more' => false, 'total' => 0 ];
             }
             $placeholders = implode( ',', array_fill( 0, count( $scope_ids ), '%d' ) );
             $where       .= " AND c.comment_post_ID IN ({$placeholders})";
@@ -2597,11 +2643,11 @@ class PVREV_Hooks {
             }
         }
 
-        wp_send_json_success( [
+        return [
             'html'     => $html,
             'has_more' => ( $offset + $per_page ) < $total,
             'total'    => $total,
-        ] );
+        ];
     }
 
     /**

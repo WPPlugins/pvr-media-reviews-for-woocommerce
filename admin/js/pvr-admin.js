@@ -4175,6 +4175,7 @@
 	function updateAllShortcodes() {
 		updateGridShortcode();
 		updateCarouselShortcode();
+		updateGalleryShortcode();
 		updateFormShortcode();
 		updateListShortcode();
 		updateInertiaOutput();
@@ -4284,6 +4285,35 @@
 		var slider = document.getElementById('pvr_carousel_inertia_power');
 		var output = document.getElementById('pvr-inertia-output');
 		if (slider && output) output.textContent = slider.value;
+	}
+
+	function updateGalleryShortcode() {
+		var el = document.getElementById('pvr-gallery-shortcode');
+		if (!el) return;
+		var pid = pvrGetVal('pvr_gallery_product_id', '0');
+		var catId = pvrGetVal('pvr_gallery_category_id', '0');
+		var brandId = pvrGetVal('pvr_gallery_brand_id', '0');
+		var media = pvrGetVal('pvr_gallery_media', 'all');
+		var limit = pvrGetVal('pvr_gallery_limit', '12');
+		var columns = pvrGetVal('pvr_gallery_columns', '4');
+		var ratio = pvrGetVal('pvr_gallery_ratio', '2:3');
+		var sort = pvrGetVal('pvr_gallery_orderby', 'date');
+		var filters = pvrGetVal('pvr_gallery_show_filters', 'yes');
+		var title = pvrGetVal('pvr_gallery_title', '');
+
+		var attrs = [];
+		if (pid && pid !== '0') attrs.push('product="' + pid + '"');
+		if (catId && catId !== '0') attrs.push('category="' + catId + '"');
+		if (brandId && brandId !== '0') attrs.push('manufacturer="' + brandId + '"');
+		if (media && media !== 'all') attrs.push('media="' + media + '"');
+		if (limit && limit !== '12') attrs.push('limit="' + limit + '"');
+		if (columns && columns !== '4') attrs.push('columns="' + columns + '"');
+		if (ratio && ratio !== '2:3') attrs.push('ratio="' + ratio + '"');
+		if (sort && sort !== 'date') attrs.push('sort="' + sort + '"');
+		if (filters === 'no') attrs.push('filters="no"');
+		if (title) attrs.push('title="' + String(title).replace(/"/g, '') + '"');
+
+		el.textContent = attrs.length ? '[pvr_media_gallery ' + attrs.join(' ') + ']' : '[pvr_media_gallery]';
 	}
 
 	document.addEventListener('input', function(e) {
@@ -4451,6 +4481,8 @@
 		setup('pvr_grid_category_search', 'pvr_grid_category_id', 'pvr_grid_category_name', 'pvrev_admin_search_categories', categoryMap);
 		setup('pvr_carousel_product_search', 'pvr_carousel_product_id', 'pvr_carousel_product_name', 'pvrev_admin_search_products', productMap);
 		setup('pvr_carousel_category_search', 'pvr_carousel_category_id', 'pvr_carousel_category_name', 'pvrev_admin_search_categories', categoryMap);
+		setup('pvr_gallery_product_search', 'pvr_gallery_product_id', 'pvr_gallery_product_name', 'pvrev_admin_search_products', productMap);
+		setup('pvr_gallery_category_search', 'pvr_gallery_category_id', 'pvr_gallery_category_name', 'pvrev_admin_search_categories', categoryMap);
 		setup('pvr_form_product_search', 'pvr_form_default_product', 'pvr_form_product_name', 'pvrev_admin_search_products', productMap);
 		setup('pvr_list_product_search', 'pvr_list_default_product', 'pvr_list_product_name', 'pvrev_admin_search_products', productMap);
 		setup('pvr-landing-product-search', 'pvr-landing-product-id', 'pvr-landing-product-name', 'pvrev_admin_search_products', productMap);

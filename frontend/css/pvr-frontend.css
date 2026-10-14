@@ -641,7 +641,8 @@
   cursor: pointer;
   overflow: hidden;
   width: 100%;
-  height: 40vh;
+  aspect-ratio: 3 / 4;
+  height: auto;
   position: relative;
   border-radius: var(--pvr-radius-lg);
   box-shadow: var(--pvr-shadow-md);
@@ -695,7 +696,8 @@
 /* Skeleton placeholders shown while a media grid batch is loading. */
 .pvr-grid-skeleton {
   width: 100%;
-  height: 40vh;
+  aspect-ratio: 3 / 4;
+  height: auto;
   border-radius: var(--pvr-radius-lg);
   box-shadow: var(--pvr-shadow-md);
   background: linear-gradient(100deg, #e2e8f0 32%, #f8fafc 50%, #e2e8f0 68%);
@@ -711,6 +713,87 @@
   100% {
     background-position: -130% 0;
   }
+}
+
+/* ---- Review details modal: skeleton while the review card is fetched ----
+   The placeholder card carries these blocks in the class names the modal
+   clones (author info / content), so the aside and mobile slide shimmer
+   from the very first frame the modal opens. */
+.pvr-review__skeleton {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(100deg, #e2e8f0 32%, #f8fafc 50%, #e2e8f0 68%);
+  background-size: 200% 100%;
+  animation: pvr-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.pvr-review__skeleton--avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.pvr-review__skeleton--name {
+  width: min(140px, 40vw);
+  height: 13px;
+}
+
+.pvr-review__skeleton--stars {
+  width: 92px;
+  height: 14px;
+  margin-top: 6px;
+}
+
+.pvr-review__skeleton--line {
+  height: 11px;
+  width: 100%;
+  margin-top: 10px;
+}
+
+.pvr-review__skeleton--line:first-child {
+  margin-top: 4px;
+}
+
+.pvr-review__skeleton--short {
+  width: 58%;
+}
+
+/* Media pane: while the placeholder card is shown the pane paints NO image —
+   the tile's size/aspect differs from the popup image (Lightbox Image Max),
+   so a shimmer block stands in instead (dark palette fits the pane bg). */
+.pvr-media-modal[data-pvr-loading] .pvr-media-modal__media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(100deg, #1e293b 32%, #334155 50%, #1e293b 68%);
+  background-size: 200% 100%;
+  animation: pvr-skeleton-shimmer 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Mobile bottom bar: the placeholder card has no text yet — shimmer bars
+   stand in for the author name and the review excerpt. */
+.pvr-media-modal[data-pvr-loading] .pvr-media-modal__mobile-bar-name {
+  display: block;
+  width: 110px;
+  min-height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(100deg, #e2e8f0 32%, #f8fafc 50%, #e2e8f0 68%);
+  background-size: 200% 100%;
+  animation: pvr-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.pvr-media-modal[data-pvr-loading] .pvr-media-modal__mobile-bar-text {
+  display: block;
+  width: 65%;
+  min-height: 12px;
+  margin-top: 6px;
+  border-radius: 6px;
+  background: linear-gradient(100deg, #e2e8f0 32%, #f8fafc 50%, #e2e8f0 68%);
+  background-size: 200% 100%;
+  animation: pvr-skeleton-shimmer 1.4s ease-in-out infinite;
 }
 
 .pvr-summary__average {
