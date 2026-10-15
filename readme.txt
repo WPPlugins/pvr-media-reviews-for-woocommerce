@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.2.4
+Stable tag: 1.2.5
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -173,6 +173,11 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.2.5 =
+* New: the review details modal now shows the product card (photo, name and link) at the top of the sidebar — reviews opened from the all-media gallery, the all-reviews hub, My Reviews or the reviews strip always show which product they belong to; the card follows the review while flipping through, on desktop and on mobile
+* Fix: the Reply button in the review details modal works on every surface that renders review cards — the reply form modal is now a shared template printed once per request (media gallery, all-reviews hub, My Reviews, standalone review form), where it used to exist only inside the reviews list
+* Improvement: review cards resolve product data once per product per request instead of one product lookup per card
 
 = 1.2.4 =
 * New (Pro): `[pvr_media_gallery]` media gallery block — customer photos and videos on any page with All/Photos/Videos chips, category and manufacturer dropdowns, infinite scroll and a native Elementor widget; defaults and a live shortcode builder in Settings → Widgets → Media Gallery

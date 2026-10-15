@@ -1888,6 +1888,11 @@
         var wrapper = aside.querySelector('.pvr-media-modal__aside-scroll') || aside;
         wrapper.innerHTML = '';
 
+        var productBlock = cloneProductBlock(reviewItem);
+        if (productBlock) {
+            wrapper.appendChild(productBlock);
+        }
+
         var authorInfo = cloneReviewBlock(reviewItem, '.pvr-review__author-info', 'pvr-media-modal__author');
         if (authorInfo) {
             wrapper.appendChild(authorInfo);
@@ -2768,6 +2773,33 @@
         return clone;
     }
 
+    /**
+     * Product mini-card for the review details modal — top of the sidebar,
+     * above the author, so a review opened from the all-media gallery/strip
+     * (mixed products) always shows which product it belongs to. Cloned from
+     * the card and refreshed on every flip-through render:
+     *   .pvr-review__product-link       — review-item.php (rendered on every
+     *                                     card; list cards carry --hidden,
+     *                                     which the clone drops)
+     *   .pvr-all-reviews-card__product  — hub all-reviews card
+     *   .pvr-my-review-card__product    — My Account → My Reviews card
+     */
+    function cloneProductBlock(reviewItem) {
+        var selectors = [
+            '.pvr-review__product-link',
+            '.pvr-all-reviews-card__product',
+            '.pvr-my-review-card__product'
+        ];
+        for (var i = 0; i < selectors.length; i++) {
+            var block = cloneReviewBlock(reviewItem, selectors[i], 'pvr-media-modal__product');
+            if (block) {
+                block.classList.remove('pvr-review__product-link--hidden');
+                return block;
+            }
+        }
+        return null;
+    }
+
     function createModalOverlay(trigger) {
         var reviewItem = trigger.closest('.pvr-review-item');
         var mediaTriggers = collectMediaTriggers();
@@ -3159,6 +3191,11 @@
             if (!scrollEl) return;
             scrollEl.innerHTML = '';
             if (thumbsEl) { thumbsEl.innerHTML = ''; }
+
+            var productBlock = cloneProductBlock(currentReview);
+            if (productBlock) {
+                scrollEl.appendChild(productBlock);
+            }
 
             var authorInfo = cloneReviewBlock(currentReview, '.pvr-review__author-info', 'pvr-media-modal__author');
             if (authorInfo) {
@@ -4781,6 +4818,27 @@
             var fakeCard = document.createElement('div');
             fakeCard.className = 'pvr-review-item';
             fakeCard.dataset.commentId = commentId;
+
+            // Product mini-card — cloneProductBlock() picks it up as the top
+            // sidebar block of the details modal (parity with real cards).
+            if (reviewData.product) {
+                var sourceProductLink = reviewItem.querySelector('.pvr-review__product-link');
+                var productLink = document.createElement('a');
+                productLink.className = 'pvr-review__product-link';
+                productLink.href = sourceProductLink ? sourceProductLink.href : '#';
+                if (productImg) {
+                    var productImgEl = document.createElement('img');
+                    productImgEl.className = 'pvr-review__product-img';
+                    productImgEl.src = productImg;
+                    productImgEl.alt = reviewData.product;
+                    productLink.appendChild(productImgEl);
+                }
+                var productNameEl = document.createElement('span');
+                productNameEl.className = 'pvr-review__product-name';
+                productNameEl.textContent = reviewData.product;
+                productLink.appendChild(productNameEl);
+                fakeCard.appendChild(productLink);
+            }
 
             var header = document.createElement('div');
             header.className = 'pvr-review__header';

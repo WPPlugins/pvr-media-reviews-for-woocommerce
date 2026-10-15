@@ -966,6 +966,18 @@
   margin-bottom: 4px;
 }
 
+/* Rendered on every card so the media modal can clone it into its sidebar;
+   hidden on the page for non-widget cards (list, My Reviews) — the modal
+   clone drops this class in cloneProductBlock(). */
+.pvr-review__product-link--hidden {
+  display: none;
+}
+
+/* Modal sidebar copy (top of the aside / mobile slide, above the author). */
+.pvr-media-modal__product {
+  flex-shrink: 0;
+}
+
 .pvr-review__product-img {
   width: var(--pvr-product-img-size, 40px);
   height: var(--pvr-product-img-size, 40px);

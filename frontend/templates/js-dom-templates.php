@@ -77,3 +77,11 @@ defined( 'ABSPATH' ) || exit;
 <template id="pvr-html-wrapper-template">
 	<div></div>
 </template>
+
+<?php
+// Reply form modal — real markup (not a <template>): surfaces that render
+// review cards without review-list.php (media gallery, grid/carousel widgets,
+// hub page, My Reviews, standalone form) need it for the .pvr-reply-toggle
+// delegated handler in pvrInitReplies(). Printed once per request.
+include PVREV_PLUGIN_DIR . 'frontend/templates/reply-form-modal.php';
+?>

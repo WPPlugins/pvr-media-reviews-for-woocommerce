@@ -6,7 +6,7 @@
  * Keep functional markup intact (see CUSTOMIZATION.md): .pvr-vote-btn,
  * data-* attributes, .pvr-helpful — the front-end JS depends on them.
  *
- * @version 1.2.1
+ * @version 1.2.2
  */
 defined( 'ABSPATH' ) || exit;
 
@@ -80,7 +80,12 @@ if ( ! class_exists( 'PVREV_Media' ) ) {
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
 $media_items = PVREV_Media::get_by_comment( $comment_id );
 
-// Product info for widgets
+// Product info: computed for EVERY card — the media modal clones this block
+// into its sidebar (desktop aside + mobile slide), so a review opened from
+// the all-media gallery/strip always shows which product it belongs to.
+// $show_product_link only controls VISIBILITY on the page: widget cards show
+// it, list cards hide it via .pvr-review__product-link--hidden (the modal
+// clone is re-shown by CSS scoped to .pvr-media-modal).
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
 $show_product_link = isset( $GLOBALS['pvr_is_widget'] ) && $GLOBALS['pvr_is_widget'];
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
@@ -90,11 +95,17 @@ $product_title     = '';
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
 $product_link      = '';
 
-if ( $show_product_link ) {
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$product_id = (int) $review->comment_post_ID;
+if ( $product_id ) {
+	// Per-request memo: a product page list renders the same product N times.
 	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
-	$product_id = $review->comment_post_ID;
+	if ( ! isset( $GLOBALS['pvr_card_products'][ $product_id ] ) ) {
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+		$GLOBALS['pvr_card_products'][ $product_id ] = wc_get_product( $product_id );
+	}
 	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
-	$product    = wc_get_product( $product_id );
+	$product = $GLOBALS['pvr_card_products'][ $product_id ];
 	if ( $product ) {
 		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
 		$product_thumb = $product->get_image( 'thumbnail', [ 'class' => 'pvr-review__product-img' ] );
@@ -135,8 +146,8 @@ $review_data = apply_filters( 'pvrev_review_item_data', $review_data );
 ?>
 
 <div class="pvr-review-item" data-comment-id="<?php echo esc_attr( $comment_id ); ?>" data-product-id="<?php echo esc_attr( $review->comment_post_ID ); ?>">
-	<?php if ( $show_product_link && ! empty( $product_title ) ) : ?>
-		<a href="<?php echo esc_url( $product_link ); ?>" class="pvr-review__product-link">
+	<?php if ( ! empty( $product_title ) ) : ?>
+		<a href="<?php echo esc_url( $product_link ); ?>" class="pvr-review__product-link<?php echo $show_product_link ? '' : ' pvr-review__product-link--hidden'; ?>">
 			<?php echo wp_kses_post( $product_thumb ); ?>
 			<span class="pvr-review__product-name"><?php echo esc_html( $product_title ); ?></span>
 		</a>

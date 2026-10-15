@@ -1691,8 +1691,8 @@ class PVREV_Hooks {
      */
     public static function get_template_versions() {
         return [
-            'review-item.php'  => '1.2.1',
-            'review-list.php'  => '1.2.2',
+            'review-item.php'  => '1.2.2',
+            'review-list.php'  => '1.2.3',
             'review-form.php'  => '1.2.1',
         ];
     }
