@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.2.5
+Stable tag: 1.2.6
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -173,6 +173,11 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.2.6 =
+* New: reviews import wizard (Import / Export → Reviews): import from a Judge.me CSV export or the Judge.me Private API, and from any store CSV with automatic field mapping — products are matched by handle / Shopify ID, or by store product ID, SKU and name; review photos are downloaded into the local storage, re-runs are duplicate-safe, and the import can be stopped, resumed and rolled back
+* New: reviews export to CSV with an optional status filter — the columns match the import, so an exported file can be re-imported without mapping anything manually
+* Improvement: the Import / Export and Import Reviews tabs are merged into one tab with Settings and Reviews sub-tabs
 
 = 1.2.5 =
 * New: the review details modal now shows the product card (photo, name and link) at the top of the sidebar — reviews opened from the all-media gallery, the all-reviews hub, My Reviews or the reviews strip always show which product they belong to; the card follows the review while flipping through, on desktop and on mobile

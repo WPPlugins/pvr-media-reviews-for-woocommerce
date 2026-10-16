@@ -1128,8 +1128,8 @@ class PVREV_Media {
 					(comment_id, type, file_path, thumbnail_path, file_size, compressed, sort_order)
 					VALUES (0, %s, %s, %s, %d, %d, 0)",
 					$type,
-					$target_path,
-					$thumbnail_path,
+					self::normalize_relative_path( $target_path ),
+					self::normalize_relative_path( (string) $thumbnail_path ),
 					$file_size,
 					0
 				)
@@ -1170,6 +1170,135 @@ class PVREV_Media {
 		}
 
 		return $items;
+	}
+
+	/**
+	 * Import a remote review-media file (external review platforms) into the
+	 * local pvr-reviews storage: download → target dir → normalized
+	 * permissions → photo variants → pvr_media row with RELATIVE paths,
+	 * attached to the review comment.
+	 *
+	 * Images only: video URLs are not exposed programmatically by Judge.me,
+	 * videos are added through the admin review editor.
+	 *
+	 * @param string $url        Remote file URL.
+	 * @param int    $product_id Product the file belongs to (storage folder).
+	 * @param int    $comment_id Review comment to attach to (0 = unattached).
+	 * @return array|WP_Error { media_id, url, thumbnail_url, popup_url, file_size }
+	 */
+	public static function import_remote_file( $url, $product_id = 0, $comment_id = 0 ) {
+		global $wpdb;
+
+		$url = esc_url_raw( trim( (string) $url ) );
+		if ( '' === $url || ! wp_http_validate_url( $url ) ) {
+			return new WP_Error( 'pvr_import_bad_url', __( 'Invalid media URL', 'pvr-media-reviews-for-woocommerce' ) );
+		}
+
+		if ( ! function_exists( 'download_url' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+
+		$tmp = download_url( $url, 30 );
+		if ( is_wp_error( $tmp ) ) {
+			return $tmp;
+		}
+
+		$source_name = sanitize_file_name( (string) wp_basename( (string) parse_url( $url, PHP_URL_PATH ) ) );
+		if ( '' === $source_name ) {
+			$source_name = 'imported-image';
+		}
+
+		$ext     = strtolower( (string) pathinfo( $source_name, PATHINFO_EXTENSION ) );
+		$allowed = [ 'jpg', 'jpeg', 'jpe', 'png', 'gif', 'webp' ];
+		if ( ! in_array( $ext, $allowed, true ) ) {
+			wp_delete_file( $tmp );
+			/* translators: %s: file extension */
+			return new WP_Error( 'pvr_import_unsupported', sprintf( __( 'Unsupported file type: %s', 'pvr-media-reviews-for-woocommerce' ), $ext ) );
+		}
+
+		$upload = wp_upload_dir();
+		if ( ! empty( $upload['error'] ) || empty( $upload['basedir'] ) ) {
+			wp_delete_file( $tmp );
+			return new WP_Error( 'pvr_import_no_uploads', __( 'Uploads directory is not available', 'pvr-media-reviews-for-woocommerce' ) );
+		}
+
+		$sub_dir    = 'pvr-reviews/' . gmdate( 'Y/m' ) . '/' . self::build_product_upload_dir_name( $product_id );
+		$target_dir = trailingslashit( $upload['basedir'] ) . $sub_dir;
+		if ( ! file_exists( $target_dir ) && ! wp_mkdir_p( $target_dir ) ) {
+			wp_delete_file( $tmp );
+			return new WP_Error( 'pvr_import_dir_failed', __( 'Failed to create the media directory', 'pvr-media-reviews-for-woocommerce' ) );
+		}
+
+		$target_name = wp_unique_filename( $target_dir, $source_name );
+		$target_path = trailingslashit( $target_dir ) . $target_name;
+		if ( ! @copy( $tmp, $target_path ) ) {
+			wp_delete_file( $tmp );
+			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Genuine error tracking.
+			error_log( '[PVR] Failed to copy imported remote file: ' . $url );
+			return new WP_Error( 'pvr_import_copy_failed', __( 'Failed to save the downloaded file', 'pvr-media-reviews-for-woocommerce' ) );
+		}
+		wp_delete_file( $tmp );
+
+		// PHP download temp files are 0600 — without this the public URL 403s.
+		self::normalize_file_permissions( $target_path );
+
+		$file_size      = (int) filesize( $target_path );
+		$variants       = self::ensure_photo_variants( $target_path, '' );
+		$thumbnail_path = ! empty( $variants['thumbnail_path'] ) ? $variants['thumbnail_path'] : '';
+
+		$comment_id = absint( $comment_id );
+		$sort_order = 0;
+		if ( $comment_id > 0 ) {
+			$count_table = $wpdb->pvr_media;
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name from $wpdb->prefix is safe.
+			$sort_order = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					"SELECT COUNT(1) FROM {$count_table} WHERE comment_id = %d",
+					$comment_id
+				)
+			);
+		}
+
+		$table  = $wpdb->pvr_media;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name from $wpdb->prefix is safe.
+		$inserted = $wpdb->query(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"INSERT INTO {$table}
+					(comment_id, type, file_path, thumbnail_path, file_size, compressed, sort_order)
+					VALUES (%d, 'photo', %s, %s, %d, 0, %d)",
+					$comment_id,
+					self::normalize_relative_path( $target_path ),
+					self::normalize_relative_path( $thumbnail_path ),
+					$file_size,
+					$sort_order
+				)
+			);
+
+		if ( false === $inserted ) {
+			self::cleanup_photo_variants( $target_path );
+			self::safe_unlink( $target_path );
+			return new WP_Error( 'pvr_import_db_failed', __( 'Failed to save file', 'pvr-media-reviews-for-woocommerce' ) );
+		}
+
+		$media_id = (int) $wpdb->insert_id;
+
+		if ( $comment_id > 0 ) {
+			update_comment_meta( $comment_id, 'pvr_has_photo', 1 );
+		}
+
+		$relative = self::normalize_relative_path( $target_path );
+		$thumb_rel = self::normalize_relative_path( $thumbnail_path );
+		$popup_rel = ! empty( $variants['popup_path'] ) ? self::normalize_relative_path( $variants['popup_path'] ) : '';
+
+		return [
+			'media_id'      => $media_id,
+			'url'           => self::get_media_url( $relative ),
+			'thumbnail_url' => $thumb_rel ? self::get_media_url( $thumb_rel ) : '',
+			'popup_url'     => $popup_rel ? self::get_media_url( $popup_rel ) : '',
+			'file_size'     => $file_size,
+		];
 	}
 
 	public static function get_media_url( $path ) {

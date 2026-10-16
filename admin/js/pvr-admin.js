@@ -2216,7 +2216,563 @@
 		initCustomSelects(document);
 	}
 
+	/**
+	 * Settings → Import Reviews wizard (Judge.me).
+	 *
+	 * Server-driven steps: every state transition reloads the tab HTML from
+	 * `pvrev_get_settings_tab`, so the PHP render (data-step) stays the
+	 * single source of truth. The import itself is a client-side loop over
+	 * bounded `pvrev_judgeme_run` units.
+	 */
+	function initJudgemeImport(scope) {
+		const root = scope.querySelector('#pvr-judgeme-import');
+		if (!root || root.dataset.pvrBound) return;
+		root.dataset.pvrBound = '1';
+
+		let looping = false;
+
+		// Sub-tabs of the merged Import / Export tab. initSettingsPage keeps
+		// its own initNestedTabs closure-private and does NOT re-run it after
+		// the wizard's reloadTab() — bind an equivalent copy here (same
+		// persistence key: pvr_subtab_<main tab>). Class toggling is
+		// idempotent, so a click may fire both bindings safely.
+		const nestedNav = scope.querySelectorAll('.pvr-nested-tabs-container .pvr-nested-tab-btn');
+		if (nestedNav.length) {
+			const nestedScope = scope.querySelector('.pvr-nested-tabs-container');
+			nestedNav.forEach(function(btn) {
+				if (btn.dataset.pvrNestedBound) return;
+				btn.dataset.pvrNestedBound = '1';
+				btn.addEventListener('click', function() {
+					if (!nestedScope) return;
+					const targetId = btn.getAttribute('data-target');
+					nestedScope.querySelectorAll('.pvr-nested-tab-btn').forEach(function(b) { b.classList.remove('active'); });
+					nestedScope.querySelectorAll('.pvr-nested-tab-content').forEach(function(p) { p.classList.remove('active'); });
+					btn.classList.add('active');
+					const panel = nestedScope.querySelector('#' + targetId);
+					if (panel) panel.classList.add('active');
+					const group = document.getElementById('pvr_active_tab');
+					if (group && targetId) {
+						try { window.localStorage.setItem('pvr_subtab_' + group.value, targetId); } catch (e) {}
+					}
+				});
+			});
+		}
+
+		// Export status select → download link status param (nonce in the
+		// base URL is action-scoped and stays valid across the parameter).
+		scope.querySelectorAll('.pvr-export-status-select').forEach(function(sel) {
+			if (sel.dataset.pvrBound) return;
+			sel.dataset.pvrBound = '1';
+			const wrap = sel.parentElement ? sel.parentElement.parentElement : null;
+			const link = wrap ? wrap.querySelector('.pvr-export-link') : null;
+			if (!link) return;
+			const base = link.dataset.base || sel.dataset.base || '';
+			sel.addEventListener('change', function() {
+				const val = sel.value;
+				link.href = base + (val ? '&status=' + encodeURIComponent(val) : '');
+			});
+		});
+
+		function currentRoot() {
+			return document.getElementById('pvr-judgeme-import');
+		}
+
+		function activeTabIsImport() {
+			const tabInput = document.getElementById('pvr_active_tab');
+			return !tabInput || tabInput.value === 'import_export';
+		}
+
+		function showStep(n) {
+			const el = currentRoot();
+			if (!el) return;
+			el.dataset.step = String(n);
+			el.querySelectorAll('.pvr-jm-step').forEach(function(sec) {
+				sec.hidden = parseInt(sec.dataset.step, 10) !== n;
+			});
+			el.querySelectorAll('.pvr-jm-steps li').forEach(function(li) {
+				const i = parseInt(li.dataset.ind, 10);
+				li.classList.toggle('is-active', i === n);
+				li.classList.toggle('is-done', i < n);
+			});
+		}
+
+		async function reloadTab() {
+			try {
+				// The wizard lives in the Reviews sub-tab of Import / Export.
+				const resp = await postAction('pvrev_get_settings_tab', { tab: 'import_export' });
+				if (!resp.success || !resp.data || !resp.data.html) return null;
+				const container = document.getElementById('pvr-settings-tab-content');
+				if (!container || !activeTabIsImport()) return null;
+				container.innerHTML = resp.data.html;
+				if (typeof initCustomSelects === 'function') initCustomSelects(document);
+				if (typeof initLicenseTab === 'function') initLicenseTab();
+				if (typeof updateAllShortcodes === 'function') updateAllShortcodes();
+				initSettingsTabHandlers(container);
+				return container.querySelector('#pvr-judgeme-import');
+			} catch (err) {
+				pvrAdminNotify('error', (err && err.message) ? err.message : t('error', 'An error occurred. Please try again.'));
+				return null;
+			}
+		}
+
+		function updateProgress(data) {
+			const el = currentRoot();
+			if (!el || !data) return;
+			const stats = data.stats || {};
+			const bar = el.querySelector('#pvr-jm-bar');
+			const text = el.querySelector('#pvr-jm-progress-text');
+			const status = el.querySelector('#pvr-jm-run-status');
+			const stopBtn = el.querySelector('#pvr-jm-stop');
+			const resumeBtn = el.querySelector('#pvr-jm-resume');
+
+			let pct = 0;
+			if (Number(data.total) > 0) {
+				pct = Math.min(100, Math.round((100 * Number(data.processed)) / Number(data.total)));
+			}
+			if (bar) bar.style.width = pct + '%';
+
+			if (text) {
+				const processed = Number(data.processed) || 0;
+				const total = Number(data.total) || 0;
+				const rows = total > 0
+					? t('jm_rows', '{p} / {t} rows processed').replace('{p}', processed).replace('{t}', total)
+					: t('jm_rows_unknown', '{p} rows processed').replace('{p}', processed);
+				text.textContent = rows + ' · ' + t('jm_stat_imported', 'Imported') + ': ' + (Number(stats.imported) || 0) +
+					' · ' + t('jm_stat_errors', 'Errors') + ': ' + (Number(data.errors_count) || 0);
+			}
+
+			const paused = data.status === 'paused';
+			if (status) {
+				if (data.message) {
+					status.textContent = data.message;
+				} else {
+					status.textContent = paused ? t('jm_paused', 'Paused') : t('jm_importing', 'Importing…');
+				}
+				status.classList.toggle('is-paused', paused);
+			}
+			if (stopBtn) stopBtn.hidden = data.status !== 'running';
+			if (resumeBtn) resumeBtn.hidden = !paused;
+		}
+
+		function sleep(ms) {
+			return new Promise(function(resolve) { setTimeout(resolve, ms); });
+		}
+
+		async function runLoop() {
+			if (looping) return;
+			looping = true;
+			let autoRetries = 0;
+			let lastProcessed = -1;
+			try {
+				for (let guard = 0; guard < 100000; guard++) {
+					if (!currentRoot() || !activeTabIsImport()) break;
+					let resp;
+					try {
+						resp = await postAction('pvrev_judgeme_run', {});
+					} catch (err) {
+						pvrAdminNotify('error', (err && err.message) ? err.message : t('error', 'An error occurred. Please try again.'));
+						break;
+					}
+					if (!resp.success) {
+						pvrAdminNotify('error', (resp.data && resp.data.message) || t('error', 'An error occurred. Please try again.'));
+						updateProgress({ status: 'paused', processed: lastProcessed < 0 ? 0 : lastProcessed, message: (resp.data && resp.data.message) || '' });
+						break;
+					}
+					const data = resp.data;
+					updateProgress(data);
+
+					if (data.status === 'running') {
+						if (Number(data.processed) > lastProcessed) {
+							lastProcessed = Number(data.processed);
+							autoRetries = 0;
+						}
+						await sleep(350);
+						continue;
+					}
+
+					if (data.status === 'paused') {
+						// Transient API trouble (rate limit / network) pauses
+						// server-side with a retry delay — auto-resume with a
+						// cap; explicit Stop or auth errors wait for the user.
+						const retryable = data.paused_reason && data.paused_reason !== 'pvr_api_auth';
+						if (retryable && autoRetries < 5) {
+							autoRetries++;
+							const delay = (Number(data.retry_after) || 15) * 1000;
+							const statusEl = currentRoot() && currentRoot().querySelector('#pvr-jm-run-status');
+							if (statusEl) {
+								statusEl.textContent = t('jm_retry', 'Temporary pause — retrying in {s} s…').replace('{s}', String(Math.round(delay / 1000)));
+								statusEl.classList.add('is-paused');
+							}
+							await sleep(delay);
+							try {
+								const resumeResp = await postAction('pvrev_judgeme_start', {});
+								if (resumeResp.success) continue;
+							} catch (err) { /* fall through to the paused state */ }
+						}
+						break;
+					}
+
+					if (data.status === 'done') {
+						pvrAdminNotify('success', t('jm_done', 'Import finished.'));
+						await reloadTab();
+					}
+					break;
+				}
+			} finally {
+				looping = false;
+			}
+		}
+
+		function busy(btn, label, doneLabel) {
+			if (!btn) return function() {};
+			const original = btn.textContent;
+			btn.disabled = true;
+			btn.textContent = label;
+			return function restore() {
+				btn.disabled = false;
+				btn.textContent = doneLabel || original;
+			};
+		}
+
+		// Source selector (buttons, not radios: unnamed controls keep the
+		// settings-form dirty snapshot untouched). Two CSV variants share one
+		// file block — only the hint paragraph swaps with data-format.
+		root.querySelectorAll('[data-role="jm-source"]').forEach(function(btn) {
+			btn.addEventListener('click', function() {
+				root.querySelectorAll('[data-role="jm-source"]').forEach(function(b) { b.classList.remove('is-active'); });
+				btn.classList.add('is-active');
+				const source = btn.dataset.source;
+				const format = btn.dataset.format || '';
+				root.querySelectorAll('.pvr-jm-source-block').forEach(function(block) {
+					block.hidden = block.dataset.block !== source;
+				});
+				if (format) {
+					root.querySelectorAll('[data-format-hint]').forEach(function(hint) {
+						hint.hidden = hint.dataset.formatHint !== format;
+					});
+				}
+			});
+		});
+
+		// Approved-status option toggles.
+		root.querySelectorAll('[data-role="jm-approved"] .pvr-jm-toggle').forEach(function(btn) {
+			btn.addEventListener('click', function() {
+				root.querySelectorAll('[data-role="jm-approved"] .pvr-jm-toggle').forEach(function(b) { b.classList.remove('is-active'); });
+				btn.classList.add('is-active');
+			});
+		});
+
+		// Back / fix-mapping navigation (server validates prerequisites).
+		root.querySelectorAll('[data-jm-goto]').forEach(function(btn) {
+			btn.addEventListener('click', async function() {
+				const restore = busy(btn, t('jm_saving', 'Saving…'));
+				try {
+					const resp = await postAction('pvrev_judgeme_goto', { step: btn.dataset.jmGoto });
+					if (!resp.success) {
+						pvrAdminNotify('error', (resp.data && resp.data.message) || t('error', 'An error occurred. Please try again.'));
+						return;
+					}
+					await reloadTab();
+				} catch (err) {
+					pvrAdminNotify('error', (err && err.message) ? err.message : t('error', 'An error occurred. Please try again.'));
+				} finally {
+					restore();
+				}
+			});
+		});
+
+		// CSV upload.
+		const uploadBtn = root.querySelector('#pvr-jm-upload');
+		if (uploadBtn) {
+			uploadBtn.addEventListener('click', async function() {
+				const input = root.querySelector('#pvr-jm-csv');
+				const file = input && input.files ? input.files[0] : null;
+				if (!file) {
+					pvrAdminNotify('error', t('jm_no_file', 'Select a CSV file first.'));
+					return;
+				}
+				const fd = new FormData();
+				fd.append('csv', file);
+				const activeSource = root.querySelector('[data-role="jm-source"].is-active');
+				fd.append('format', (activeSource && activeSource.dataset.format) || 'judgeme');
+				const restore = busy(uploadBtn, t('jm_analyzing', 'Analyzing…'));
+				try {
+					const resp = await postAction('pvrev_judgeme_upload_csv', fd);
+					if (!resp.success) {
+						pvrAdminNotify('error', (resp.data && resp.data.message) || t('error', 'An error occurred. Please try again.'));
+						return;
+					}
+					await reloadTab();
+				} catch (err) {
+					pvrAdminNotify('error', (err && err.message) ? err.message : t('error', 'An error occurred. Please try again.'));
+				} finally {
+					restore();
+				}
+			});
+		}
+
+		// Judge.me API connect.
+		const connectBtn = root.querySelector('#pvr-jm-connect');
+		if (connectBtn) {
+			connectBtn.addEventListener('click', async function() {
+				const domainEl = root.querySelector('#pvr-jm-domain');
+				const tokenEl = root.querySelector('#pvr-jm-token');
+				const restore = busy(connectBtn, t('jm_connecting', 'Connecting…'));
+				try {
+					const resp = await postAction('pvrev_judgeme_connect_api', {
+						shop_domain: domainEl ? domainEl.value.trim() : '',
+						api_token: tokenEl ? tokenEl.value.trim() : ''
+					});
+					if (!resp.success) {
+						pvrAdminNotify('error', (resp.data && resp.data.message) || t('error', 'An error occurred. Please try again.'));
+						return;
+					}
+					pvrAdminNotify('success', t('jm_connected', 'Connected to Judge.me.'));
+					await reloadTab();
+				} catch (err) {
+					pvrAdminNotify('error', (err && err.message) ? err.message : t('error', 'An error occurred. Please try again.'));
+				} finally {
+					restore();
+				}
+			});
+		}
+
+		// Column mapping → continue.
+		const saveMapBtn = root.querySelector('[data-role="jm-save-map"]');
+		if (saveMapBtn) {
+			saveMapBtn.addEventListener('click', async function() {
+				const mapping = {};
+				root.querySelectorAll('[data-role="jm-map-select"]').forEach(function(sel) {
+					mapping[sel.dataset.field] = parseInt(sel.value, 10);
+				});
+				const restore = busy(saveMapBtn, t('jm_saving', 'Saving…'));
+				try {
+					const resp = await postAction('pvrev_judgeme_save_mapping', { mapping: JSON.stringify(mapping) });
+					if (!resp.success) {
+						pvrAdminNotify('error', (resp.data && resp.data.message) || t('error', 'An error occurred. Please try again.'));
+						return;
+					}
+					await reloadTab();
+				} catch (err) {
+					pvrAdminNotify('error', (err && err.message) ? err.message : t('error', 'An error occurred. Please try again.'));
+				} finally {
+					restore();
+				}
+			});
+		}
+
+		// Manual product overrides → continue.
+		const saveProductsBtn = root.querySelector('[data-role="jm-save-products"]');
+		if (saveProductsBtn) {
+			saveProductsBtn.addEventListener('click', async function() {
+				const map = {};
+				root.querySelectorAll('#pvr-jm-products tbody tr[data-key]').forEach(function(tr) {
+					const pid = tr.querySelector('.pvr-jm-pid');
+					const id = pid ? (parseInt(pid.value, 10) || 0) : 0;
+					if (id > 0) map[tr.dataset.key] = id;
+				});
+				const restore = busy(saveProductsBtn, t('jm_saving', 'Saving…'));
+				try {
+					const resp = await postAction('pvrev_judgeme_save_products', { product_map: JSON.stringify(map) });
+					if (!resp.success) {
+						pvrAdminNotify('error', (resp.data && resp.data.message) || t('error', 'An error occurred. Please try again.'));
+						return;
+					}
+					await reloadTab();
+				} catch (err) {
+					pvrAdminNotify('error', (err && err.message) ? err.message : t('error', 'An error occurred. Please try again.'));
+				} finally {
+					restore();
+				}
+			});
+		}
+
+		// Per-row product search (pvrev_admin_search_products). One shared
+		// document listener closes dropdowns — per-row listeners would pile
+		// up on big catalogs and on every tab re-render.
+		const searchCells = [];
+		root.querySelectorAll('[data-role="jm-product-search"]').forEach(function(input) {
+			let debounce = null;
+			const cell = input.closest('.pvr-jm-product-cell');
+			const dropdown = cell ? cell.querySelector('.pvr-autocomplete-dropdown') : null;
+			const pid = cell ? cell.querySelector('.pvr-jm-pid') : null;
+			const badge = cell ? cell.querySelector('.pvr-jm-product-badge') : null;
+			if (!cell || !dropdown || !pid) return;
+			searchCells.push(cell);
+
+			function close() {
+				dropdown.classList.remove('is-open');
+				dropdown.innerHTML = '';
+			}
+
+			input.addEventListener('input', function() {
+				// A typed value is not yet a selection — drop the resolved id.
+				pid.value = '0';
+				if (badge) {
+					badge.textContent = t('jm_custom_product', 'Custom selection…');
+					badge.className = 'pvr-jm-product-badge is-manual';
+				}
+				clearTimeout(debounce);
+				const q = input.value.trim();
+				if (q.length < 2) { close(); return; }
+				debounce = setTimeout(async function() {
+					try {
+						const resp = await postAction('pvrev_admin_search_products', { query: q });
+						if (!resp.success || !Array.isArray(resp.data) || !resp.data.length) { close(); return; }
+						dropdown.innerHTML = '';
+						resp.data.forEach(function(item) {
+							const row = document.createElement('div');
+							row.className = 'pvr-autocomplete-item';
+							row.innerHTML = escHtml(item.post_title || '') + ' <span class="pvr-autocomplete-item-meta">ID: ' + escHtml(String(item.ID)) + '</span>';
+							row.addEventListener('mousedown', function(e) {
+								e.preventDefault();
+								pid.value = String(item.ID);
+								input.value = item.post_title || '';
+								if (badge) {
+									badge.textContent = item.post_title || '';
+									badge.className = 'pvr-jm-product-badge is-manual';
+								}
+								close();
+							});
+							dropdown.appendChild(row);
+						});
+						dropdown.classList.add('is-open');
+					} catch (err) { close(); }
+				}, 300);
+			});
+		});
+		if (searchCells.length) {
+			document.addEventListener('click', function(e) {
+				searchCells.forEach(function(cell) {
+					if (cell.contains(e.target)) return;
+					const dd = cell.querySelector('.pvr-autocomplete-dropdown');
+					if (dd) dd.classList.remove('is-open');
+				});
+			});
+		}
+
+		// Start / resume.
+		const startBtn = root.querySelector('[data-role="jm-start"]');
+		if (startBtn) {
+			startBtn.addEventListener('click', async function() {
+				const activeOpt = root.querySelector('[data-role="jm-approved"] .pvr-jm-toggle.is-active');
+				const imagesEl = root.querySelector('#pvr-jm-images');
+				const restore = busy(startBtn, t('jm_starting', 'Starting…'));
+				try {
+					const resp = await postAction('pvrev_judgeme_start', {
+						approved: activeOpt ? activeOpt.dataset.value : 'all',
+						import_images: imagesEl && imagesEl.checked ? '1' : '0'
+					});
+					if (!resp.success) {
+						pvrAdminNotify('error', (resp.data && resp.data.message) || t('error', 'An error occurred. Please try again.'));
+						return;
+					}
+					const el = await reloadTab();
+					if (el) {
+						updateProgress(resp.data);
+						runLoop();
+					}
+				} catch (err) {
+					pvrAdminNotify('error', (err && err.message) ? err.message : t('error', 'An error occurred. Please try again.'));
+				} finally {
+					restore();
+				}
+			});
+		}
+
+		// Stop.
+		const stopBtn = root.querySelector('[data-role="jm-stop"]');
+		if (stopBtn) {
+			stopBtn.addEventListener('click', async function() {
+				if (!window.confirm(t('jm_stop_confirm', 'Stop the import? You can resume later.'))) return;
+				try {
+					const resp = await postAction('pvrev_judgeme_run', { stop: '1' });
+					if (resp.success) updateProgress(resp.data);
+				} catch (err) {
+					pvrAdminNotify('error', (err && err.message) ? err.message : t('error', 'An error occurred. Please try again.'));
+				}
+			});
+		}
+
+		// Resume (from paused — the server resumes without resetting cursors).
+		const resumeBtn = root.querySelector('[data-role="jm-resume"]');
+		if (resumeBtn) {
+			resumeBtn.addEventListener('click', async function() {
+				const restore = busy(resumeBtn, t('jm_starting', 'Starting…'));
+				try {
+					const resp = await postAction('pvrev_judgeme_start', {});
+					if (!resp.success) {
+						pvrAdminNotify('error', (resp.data && resp.data.message) || t('error', 'An error occurred. Please try again.'));
+						return;
+					}
+					updateProgress(resp.data);
+					runLoop();
+				} catch (err) {
+					pvrAdminNotify('error', (err && err.message) ? err.message : t('error', 'An error occurred. Please try again.'));
+				} finally {
+					restore();
+				}
+			});
+		}
+
+		// Rollback (batched until nothing is left).
+		const rollbackBtn = root.querySelector('[data-role="jm-rollback"]');
+		if (rollbackBtn) {
+			rollbackBtn.addEventListener('click', async function() {
+				if (!window.confirm(t('jm_rollback_confirm', 'Delete ALL reviews imported from Judge.me together with their photos? This cannot be undone.'))) return;
+				const restore = busy(rollbackBtn, t('jm_working', 'Working…'));
+				try {
+					let cursor = 0;
+					for (let guard = 0; guard < 5000; guard++) {
+						const resp = await postAction('pvrev_judgeme_rollback', { cursor: String(cursor) });
+						if (!resp.success) {
+							pvrAdminNotify('error', (resp.data && resp.data.message) || t('error', 'An error occurred. Please try again.'));
+							return;
+						}
+						cursor = Number(resp.data.cursor) || 0;
+						if (!Number(resp.data.remaining)) break;
+					}
+					pvrAdminNotify('success', t('jm_rollback_done', 'Imported reviews deleted.'));
+					await reloadTab();
+				} catch (err) {
+					pvrAdminNotify('error', (err && err.message) ? err.message : t('error', 'An error occurred. Please try again.'));
+				} finally {
+					restore();
+				}
+			});
+		}
+
+		// New import (discards file + progress).
+		const newBtn = root.querySelector('[data-role="jm-new"]');
+		if (newBtn) {
+			newBtn.addEventListener('click', async function() {
+				if (!window.confirm(t('jm_new_confirm', 'Start a new import? The current file and progress will be discarded.'))) return;
+				const restore = busy(newBtn, t('jm_working', 'Working…'));
+				try {
+					const resp = await postAction('pvrev_judgeme_reset', {});
+					if (!resp.success) {
+						pvrAdminNotify('error', (resp.data && resp.data.message) || t('error', 'An error occurred. Please try again.'));
+						return;
+					}
+					await reloadTab();
+				} catch (err) {
+					pvrAdminNotify('error', (err && err.message) ? err.message : t('error', 'An error occurred. Please try again.'));
+				} finally {
+					restore();
+				}
+			});
+		}
+
+		// Re-attach the run loop when the tab is re-rendered mid-run
+		// (running = Stop button visible).
+		if (root.dataset.step === '5' && stopBtn && !stopBtn.hidden) {
+			runLoop();
+		}
+	}
+
 	function initSettingsTabHandlers(scope) {
+		initJudgemeImport(scope);
+
 		// Remove watermark: confirm, then run the normal AJAX save flow with
 		// the removal flag set (replaces inline onclick form submit).
 		scope.querySelectorAll('.pvr-remove-watermark-btn').forEach(function(btn) {

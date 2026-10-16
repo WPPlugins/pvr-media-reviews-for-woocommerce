@@ -146,6 +146,10 @@ class PVREV_Plugin {
 
 		require_once PVREV_PLUGIN_DIR . 'admin/class-pvr-admin.php';
 		require_once PVREV_PLUGIN_DIR . 'admin/class-pvr-settings.php';
+		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-import-judgeme.php';
+		require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-export-reviews.php';
+		PVREV_Import_JudgeMe::init();
+		PVREV_Export_Reviews::init();
 		PVREV_Admin::init();
 		PVREV_Settings::init();
 	}

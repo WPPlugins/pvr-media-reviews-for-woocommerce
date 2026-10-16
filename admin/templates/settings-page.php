@@ -9,6 +9,10 @@ defined( 'ABSPATH' ) || exit;
 $tabs       = PVREV_Settings::get_tabs();
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound, WordPress.Security.NonceVerification.Recommended -- Template variable; nonce verified in save handler.
 $current_tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'general';
+// Legacy deep link: the wizard tab was merged into Import / Export.
+if ( 'judgeme_import' === $current_tab ) {
+	$current_tab = 'import_export';
+}
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
 $active_tab = isset( $tabs[ $current_tab ] ) ? $current_tab : 'general';
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.

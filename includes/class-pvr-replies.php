@@ -202,6 +202,63 @@ class PVREV_Replies {
 		}
 	}
 
+	/**
+	 * Insert a store reply coming from an external review import (Judge.me).
+	 *
+	 * Deliberately bypasses the public reply flow: no permissions, no rate
+	 * limits, no email notifications — imported content must stay silent.
+	 *
+	 * @param int    $comment_id Review comment the reply belongs to.
+	 * @param string $content    Reply text.
+	 * @param string $created_at Original reply date (any strtotime-parseable format), '' = now.
+	 * @return int|WP_Error Reply id on success.
+	 */
+	public static function insert_imported_reply( $comment_id, $content, $created_at = '' ) {
+		global $wpdb;
+
+		$comment_id = absint( $comment_id );
+		$content    = sanitize_textarea_field( (string) $content );
+
+		if ( $comment_id <= 0 || '' === trim( $content ) ) {
+			return new WP_Error( 'pvr_import_reply_invalid', __( 'Reply content is required', 'pvr-media-reviews-for-woocommerce' ) );
+		}
+
+		$author_name = sanitize_text_field( (string) get_option( 'pvr_default_admin_name', '' ) );
+		if ( '' === trim( $author_name ) ) {
+			$author_name = sanitize_text_field( get_bloginfo( 'name' ) );
+		}
+		// pvr_replies.author_name is varchar(100).
+		if ( mb_strlen( $author_name ) > 100 ) {
+			$author_name = mb_substr( $author_name, 0, 100 );
+		}
+
+		$timestamp = $created_at ? strtotime( $created_at ) : false;
+		// phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- Server-local datetime stored in the replies table (NOW() semantics).
+		$when      = $timestamp ? date( 'Y-m-d H:i:s', $timestamp ) : current_time( 'mysql' );
+
+		$table = $wpdb->pvr_replies;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table name from $wpdb->prefix is safe.
+		$inserted = $wpdb->query(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"INSERT INTO {$table}
+				(comment_id, parent_reply_id, user_id, is_store_owner, author_name, author_email, content, status, created_at)
+				VALUES (%d, 0, 0, 1, %s, %s, %s, 'approved', %s)",
+				$comment_id,
+				$author_name,
+				'',
+				$content,
+				$when
+			)
+		);
+
+		if ( false === $inserted ) {
+			return new WP_Error( 'pvr_import_reply_failed', __( 'Failed to save reply', 'pvr-media-reviews-for-woocommerce' ) );
+		}
+
+		return (int) $wpdb->insert_id;
+	}
+
 	public static function get_by_comment( $comment_id ) {
 		global $wpdb;
 

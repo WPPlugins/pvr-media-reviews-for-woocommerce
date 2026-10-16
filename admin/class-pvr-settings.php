@@ -130,6 +130,9 @@ class PVREV_Settings {
      * @return void
      */
     public static function render_tab_content( $active_tab ) {
+        if ( 'judgeme_import' === $active_tab ) {
+            $active_tab = 'import_export';
+        }
         $hook = 'pvrev_settings_tab_content_' . $active_tab;
 
         $pro_tabs       = self::get_pro_placeholder_tabs();
@@ -192,8 +195,8 @@ class PVREV_Settings {
      * @param string $tab Tab key.
      * @return bool
      */
-    public static function should_show_save( string $tab ): bool {
-		if ( in_array( $tab, [ 'license', 'import_export', 'system' ], true ) ) {
+	public static function should_show_save( string $tab ): bool {
+		if ( in_array( $tab, [ 'license', 'import_export', 'judgeme_import', 'system' ], true ) ) {
             return false;
         }
 
@@ -211,6 +214,9 @@ class PVREV_Settings {
         }
 
         $tab = isset( $_POST['tab'] ) ? sanitize_key( wp_unslash( $_POST['tab'] ) ) : 'general';
+        if ( 'judgeme_import' === $tab ) {
+            $tab = 'import_export';
+        }
         $tabs = self::get_tabs();
 
         if ( ! isset( $tabs[ $tab ] ) ) {
@@ -2665,7 +2671,14 @@ class PVREV_Settings {
      */
     public static function render_tab_import_export() {
         ?>
-        <p class="pvr-section-label"><?php esc_html_e( 'Import / Export Settings', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+        <div class="pvr-nested-tabs-container">
+            <div class="pvr-nested-tabs-nav">
+                <button type="button" class="pvr-nested-tab-btn active" data-target="pvr-subtab-import-settings"><?php esc_html_e( 'Settings', 'pvr-media-reviews-for-woocommerce' ); ?></button>
+                <button type="button" class="pvr-nested-tab-btn" data-target="pvr-subtab-import-reviews"><?php esc_html_e( 'Reviews', 'pvr-media-reviews-for-woocommerce' ); ?></button>
+            </div>
+
+            <div class="pvr-nested-tab-content active" id="pvr-subtab-import-settings">
+            <p class="pvr-section-label"><?php esc_html_e( 'Import / Export Settings', 'pvr-media-reviews-for-woocommerce' ); ?></p>
 
         <?php // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Flash message parameter set after redirect. ?>
         <?php if ( isset( $_GET['imported'] ) ) : ?>
@@ -2767,7 +2780,13 @@ class PVREV_Settings {
                 </form>
             </div>
         </div>
+            </div><!-- /pvr-subtab-import-settings -->
 
+            <div class="pvr-nested-tab-content" id="pvr-subtab-import-reviews">
+                <?php PVREV_Export_Reviews::render_card(); ?>
+                <?php PVREV_Import_JudgeMe::render_tab(); ?>
+            </div><!-- /pvr-subtab-import-reviews -->
+        </div><!-- /pvr-nested-tabs-container -->
         <?php
     }
 

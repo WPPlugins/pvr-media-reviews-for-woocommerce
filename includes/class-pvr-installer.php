@@ -556,7 +556,10 @@ class PVREV_Installer {
  			'pvr_form_picker_counts'         => 'no',
  			'pvr_form_only_available'        => 'no',
 			'pvr_form_show_title'            => 'no',
- 		];
+			// Judge.me import wizard (Settings → Import Reviews).
+			'pvr_judgeme_shop_domain'        => '',
+			'pvr_judgeme_api_token'          => '',
+		];
 
 		if ( $include_pro ) {
 			return apply_filters( 'pvrev_installer_defaults', $defaults );
