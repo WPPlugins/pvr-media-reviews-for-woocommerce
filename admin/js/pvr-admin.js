@@ -2451,6 +2451,11 @@
 						hint.hidden = hint.dataset.formatHint !== format;
 					});
 				}
+				// Presets (CusRev…) apply to the generic CSV only.
+				const presetRow = root.querySelector('.pvr-jm-preset-row');
+				if (presetRow) {
+					presetRow.hidden = !(source === 'csv' && format === 'generic');
+				}
 			});
 		});
 
@@ -2494,7 +2499,12 @@
 				const fd = new FormData();
 				fd.append('csv', file);
 				const activeSource = root.querySelector('[data-role="jm-source"].is-active');
-				fd.append('format', (activeSource && activeSource.dataset.format) || 'judgeme');
+				const activeFormat = (activeSource && activeSource.dataset.format) || 'judgeme';
+				fd.append('format', activeFormat);
+				if (activeFormat === 'generic') {
+					const presetEl = root.querySelector('#pvr-jm-preset');
+					fd.append('preset', presetEl ? presetEl.value : '');
+				}
 				const restore = busy(uploadBtn, t('jm_analyzing', 'Analyzing…'));
 				try {
 					const resp = await postAction('pvrev_judgeme_upload_csv', fd);

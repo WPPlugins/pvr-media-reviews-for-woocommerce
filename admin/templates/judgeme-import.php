@@ -24,7 +24,11 @@ $jm_mode    = (string) ( $ctx['mode'] ?? 'csv' );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
 $jm_format  = (string) ( $ctx['format'] ?? 'judgeme' );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
-$jm_fields  = PVREV_Import_JudgeMe::field_defs( $jm_format );
+$jm_preset  = (string) ( $ctx['preset'] ?? '' );
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$jm_presets = is_array( $ctx['presets'] ?? null ) ? $ctx['presets'] : [];
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
+$jm_fields  = PVREV_Import_JudgeMe::field_defs( $jm_format, $jm_preset );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
 $jm_is      = static function ( $n ) use ( $jm_step ) {
 	return (int) $n === $jm_step ? '' : ' hidden';
@@ -74,6 +78,22 @@ $jm_is      = static function ( $n ) use ( $jm_step ) {
 					echo esc_html( sprintf( _n( 'Current file: %d review row.', 'Current file: %d review rows.', (int) $ctx['total'], 'pvr-media-reviews-for-woocommerce' ), (int) $ctx['total'] ) );
 					?>
 				</p>
+			<?php endif; ?>
+
+			<?php if ( ! empty( $jm_presets ) ) : ?>
+				<div class="pvr-jm-row pvr-jm-preset-row"<?php echo ( 'csv' === $jm_mode && 'generic' === $jm_format ) ? '' : ' hidden'; ?>>
+					<label class="pvr-jm-field">
+						<span><?php esc_html_e( 'File format', 'pvr-media-reviews-for-woocommerce' ); ?></span>
+						<select id="pvr-jm-preset">
+							<option value=""><?php esc_html_e( 'Generic (auto-detect)', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+							<?php foreach ( $jm_presets as $jm_preset_id => $jm_preset_def ) : ?>
+								<option value="<?php echo esc_attr( $jm_preset_id ); ?>" <?php selected( $jm_preset, $jm_preset_id ); ?>>
+									<?php echo esc_html( $jm_preset_def['label'] ); ?>
+								</option>
+							<?php endforeach; ?>
+						</select>
+					</label>
+				</div>
 			<?php endif; ?>
 
 			<div class="pvr-jm-row">
@@ -149,6 +169,12 @@ $jm_is      = static function ( $n ) use ( $jm_step ) {
 		<p class="pvr-jm-hint pvr-jm-hint--muted">
 			<?php esc_html_e( 'Photos: direct image URLs (jpg, png, gif, webp) — separate several links with commas, semicolons, spaces or new lines. No more than the "Photos per review" limit is downloaded.', 'pvr-media-reviews-for-woocommerce' ); ?>
 		</p>
+
+		<?php if ( 'cusrev' === $jm_preset ) : ?>
+			<p class="pvr-jm-hint pvr-jm-hint--muted">
+				<?php esc_html_e( 'CusRev exports contain reply rows: rows with Parent ID greater than 0 are imported as store replies to the matching review.', 'pvr-media-reviews-for-woocommerce' ); ?>
+			</p>
+		<?php endif; ?>
 
 		<?php if ( ! empty( $ctx['preview'] ) ) : ?>
 			<details class="pvr-jm-preview">
@@ -349,6 +375,13 @@ $jm_is      = static function ( $n ) use ( $jm_step ) {
 			[ __( 'Downloaded photos', 'pvr-media-reviews-for-woocommerce' ), $jm_stats['media_ok'] ?? 0 ],
 			[ __( 'Failed photo downloads', 'pvr-media-reviews-for-woocommerce' ), $jm_stats['media_failed'] ?? 0 ],
 		];
+		// Shown only for presets that produce reply rows (or when it happened).
+		if ( 'cusrev' === ( $jm_state['preset'] ?? '' ) || (int) ( $jm_stats['orphan_replies'] ?? 0 ) > 0 ) {
+			$jm_pairs[] = [
+				__( 'Replies skipped (parent review missing)', 'pvr-media-reviews-for-woocommerce' ),
+				$jm_stats['orphan_replies'] ?? 0,
+			];
+		}
 		?>
 		<div class="pvr-jm-stats">
 			<?php foreach ( $jm_pairs as $jm_pair ) : ?>

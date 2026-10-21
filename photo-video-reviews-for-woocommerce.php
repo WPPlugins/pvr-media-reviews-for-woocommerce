@@ -3,7 +3,7 @@
  * Plugin Name: Photo & Video Reviews for WooCommerce — PVR Media Reviews
  * Plugin URI: https://wordpress.org/plugins/pvr-media-reviews-for-woocommerce/
  * Description: Photo and video reviews for WooCommerce with client-side compression.
- * Version: 1.2.6
+ * Version: 1.2.7
  * Author: Lebedgor
  * Author URI: https://demo.pv-reviews.site/
  * License: GPLv2 or later
@@ -17,7 +17,7 @@
  */
 defined( 'ABSPATH' ) || exit;
 
-define( 'PVREV_VERSION', '1.2.6' );
+define( 'PVREV_VERSION', '1.2.7' );
 define( 'PVREV_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PVREV_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'PVREV_PLUGIN_FILE', __FILE__ );

@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.2.6
+Stable tag: 1.2.7
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -173,6 +173,10 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.2.7 =
+* New: import preset for CusRev (Customer Reviews for WooCommerce) — a file format selector in the import wizard recognizes their export columns automatically (review_title, review_content, review_score, display_name, media), so a CusRev CSV maps without any manual column setup
+* Improvement: reply rows from CusRev exports (Parent ID greater than 0) are attached to their reviews as store replies instead of being imported as separate reviews; reviews keep their source IDs so re-imports stay duplicate-safe, and replies without a matching review are listed in the report
 
 = 1.2.6 =
 * New: reviews import wizard (Import / Export → Reviews): import from a Judge.me CSV export or the Judge.me Private API, and from any store CSV with automatic field mapping — products are matched by handle / Shopify ID, or by store product ID, SKU and name; review photos are downloaded into the local storage, re-runs are duplicate-safe, and the import can be stopped, resumed and rolled back

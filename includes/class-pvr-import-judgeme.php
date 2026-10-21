@@ -37,17 +37,59 @@ class PVREV_Import_JudgeMe {
 	const RUN_MAX_FILES   = 4;  // downloads per AJAX unit.
 	const RUN_MAX_ROWS    = 60; // CSV rows per AJAX unit.
 	const ROLLBACK_BATCH  = 50;
+	const PENDING_REPLIES_MAX = 2000; // Queued preset reply rows.
+
+	/**
+	 * Registry of source-CSV presets for the generic importer.
+	 *
+	 * A preset = extra header aliases for standard fields + extra mapping
+	 * fields (pseudo-columns of the source format) + row rules applied at
+	 * run time (see consume_csv_row()). Only formats verified against the
+	 * source plugin's export code belong here — see
+	 * RESEARCH-review-plugins-import.md for the evidence per plugin.
+	 *
+	 * @return array<string, array{label: string, fields: array, aliases: array<string, string[]>}>
+	 */
+	public static function import_presets(): array {
+		return [
+			'cusrev' => [
+				'label'   => __( 'CusRev (Customer Reviews)', 'pvr-media-reviews-for-woocommerce' ),
+				// Verified against customer-reviews-woocommerce 5.124.0,
+				// includes/import-export/class-cr-import-reviews.php L16-30.
+				'fields'  => [
+					'preset_id'     => [
+						'label'   => __( 'Review ID (source file)', 'pvr-media-reviews-for-woocommerce' ),
+						'aliases' => [ 'id' ],
+						'required' => false,
+					],
+					'preset_parent' => [
+						'label'   => __( 'Parent ID (0 = review)', 'pvr-media-reviews-for-woocommerce' ),
+						'aliases' => [ 'parent' ],
+						'required' => true,
+					],
+				],
+				'aliases' => [
+					'body'          => [ 'review_content' ],
+					'rating'        => [ 'review_score' ],
+					'reviewer_name' => [ 'display_name' ],
+					'picture_urls'  => [ 'media' ],
+				],
+			],
+		];
+	}
 
 	/**
 	 * Registered mapping fields (CSV column → record field), in UI order.
 	 *
 	 * `judgeme` — a Judge.me export (Shopify handle / Shopify ID / source);
 	 * `generic` — any store CSV (store post ID / SKU / product name).
+	 * When a preset is active, its pseudo-fields are appended.
 	 *
 	 * @param string $format judgeme | generic.
+	 * @param string $preset Preset id ('' = none).
 	 * @return array<string, array{label: string, required: bool}>
 	 */
-	public static function field_defs( $format = 'judgeme' ): array {
+	public static function field_defs( $format = 'judgeme', $preset = '' ): array {
 		$defs = [
 			'body'           => [ 'label' => __( 'Review body', 'pvr-media-reviews-for-woocommerce' ), 'required' => 'generic' !== $format ],
 			'rating'         => [ 'label' => __( 'Rating', 'pvr-media-reviews-for-woocommerce' ), 'required' => true ],
@@ -82,6 +124,17 @@ class PVREV_Import_JudgeMe {
 			'required' => false,
 		];
 		$defs['ip_address'] = [ 'label' => __( 'Reviewer IP', 'pvr-media-reviews-for-woocommerce' ), 'required' => false ];
+
+		// Preset pseudo-fields (e.g. CusRev id / parent) come last.
+		$registry = self::import_presets();
+		if ( '' !== $preset && isset( $registry[ $preset ] ) ) {
+			foreach ( $registry[ $preset ]['fields'] as $preset_field => $preset_def ) {
+				$defs[ $preset_field ] = [
+					'label'    => $preset_def['label'],
+					'required' => ! empty( $preset_def['required'] ),
+				];
+			}
+		}
 
 		return $defs;
 	}
@@ -190,6 +243,7 @@ class PVREV_Import_JudgeMe {
 			'step'        => 1,
 			'mode'        => 'csv', // csv | api.
 			'format'      => 'judgeme', // judgeme | generic (CSV only).
+			'preset'      => '', // Source-CSV preset id (generic CSV only).
 			'csv'         => null,
 			'api'         => null,
 			'analysis'    => null,
@@ -199,8 +253,9 @@ class PVREV_Import_JudgeMe {
 				'approved'      => 'all',
 				'import_images' => 1,
 			],
-			'queue'        => [],
-			'pending_media' => [],
+			'queue'          => [],
+			'pending_media'  => [],
+			'pending_replies' => [], // Preset reply rows awaiting their parent review.
 			'stats'        => [
 				'imported'      => 0,
 				'duplicates'    => 0,
@@ -208,6 +263,7 @@ class PVREV_Import_JudgeMe {
 				'spam'          => 0,
 				'failed'        => 0,
 				'replies'       => 0,
+				'orphan_replies' => 0,
 				'media_ok'      => 0,
 				'media_failed'  => 0,
 				'videos'        => 0,
@@ -313,19 +369,41 @@ class PVREV_Import_JudgeMe {
 	/**
 	 * Guess field → column mapping from header names.
 	 *
+	 * Preset aliases are checked BEFORE the format candidates so source-
+	 * specific header names (review_content, review_score, …) win.
+	 *
 	 * @param string[] $columns Raw header cells.
 	 * @param string   $format  judgeme | generic.
+	 * @param string   $preset  Preset id ('' = none).
 	 * @return array<string, int> field => column index (-1 = unmapped).
 	 */
-	public static function suggest_mapping( array $columns, $format = 'judgeme' ): array {
+	public static function suggest_mapping( array $columns, $format = 'judgeme', $preset = '' ): array {
 		$normalized = [];
 		foreach ( $columns as $i => $column ) {
 			$normalized[ self::normalize_header( $column ) ] = (int) $i;
 		}
 
+		$registry = self::import_presets();
+		$active   = ( '' !== $preset && isset( $registry[ $preset ] ) ) ? $registry[ $preset ] : null;
+
 		$mapping = [];
-		foreach ( self::mapping_candidates( $format ) as $field => $candidates ) {
+		foreach ( self::field_defs( $format, $preset ) as $field => $def ) {
 			$mapping[ $field ] = -1;
+
+			$candidates = [];
+			if ( $active ) {
+				if ( isset( $active['fields'][ $field ]['aliases'] ) ) {
+					$candidates = array_merge( $candidates, (array) $active['fields'][ $field ]['aliases'] );
+				}
+				if ( isset( $active['aliases'][ $field ] ) ) {
+					$candidates = array_merge( $candidates, (array) $active['aliases'][ $field ] );
+				}
+			}
+			$format_candidates = self::mapping_candidates( $format );
+			if ( isset( $format_candidates[ $field ] ) ) {
+				$candidates = array_merge( $candidates, $format_candidates[ $field ] );
+			}
+
 			foreach ( $candidates as $candidate ) {
 				if ( isset( $normalized[ $candidate ] ) ) {
 					$mapping[ $field ] = $normalized[ $candidate ];
@@ -1328,6 +1406,15 @@ class PVREV_Import_JudgeMe {
 				continue;
 			}
 
+			// Preset reply rows drain only after EOF: their parent review may
+			// be a later row of the same file.
+			if ( ! empty( $state['pending_replies'] ) && ! empty( $state['csv']['eof'] ) ) {
+				if ( ! self::drain_pending_replies( $state, $started ) ) {
+					break; // Budget spent mid-queue.
+				}
+				continue;
+			}
+
 			// 2. Nothing pending → produce the next record.
 			if ( 'csv' === $state['mode'] && empty( $state['csv']['eof'] ) && is_resource( $csv_fh ) ) {
 				if ( $rows >= self::RUN_MAX_ROWS ) {
@@ -1400,12 +1487,13 @@ class PVREV_Import_JudgeMe {
 		}
 
 		// Completion check.
-		$media_empty = empty( $state['pending_media'] );
-		$done        = false;
+		$media_empty   = empty( $state['pending_media'] );
+		$replies_empty = empty( $state['pending_replies'] );
+		$done          = false;
 		if ( 'csv' === $state['mode'] ) {
-			$done = ! empty( $state['csv']['eof'] ) && $media_empty;
+			$done = ! empty( $state['csv']['eof'] ) && $media_empty && $replies_empty;
 		} else {
-			$done = ! empty( $state['api']['done'] ) && empty( $state['queue'] ) && $media_empty;
+			$done = ! empty( $state['api']['done'] ) && empty( $state['queue'] ) && $media_empty && $replies_empty;
 		}
 
 		if ( $done ) {
@@ -1459,7 +1547,37 @@ class PVREV_Import_JudgeMe {
 	}
 
 	private static function consume_csv_row( array $row, array &$state ) {
-		$record = self::row_to_record( $row, $state['mapping'] ?? [], $state['format'] ?? 'judgeme' );
+		$mapping = $state['mapping'] ?? [];
+		$record  = self::row_to_record( $row, $mapping, $state['format'] ?? 'judgeme' );
+
+		// Preset row rules. CusRev exports mix reviews and store replies in
+		// one file: rows with parent > 0 are replies and are queued until the
+		// whole file is read (their parent review may be a LATER row).
+		if ( 'cusrev' === ( $state['preset'] ?? '' ) ) {
+			$parent_idx = isset( $mapping['preset_parent'] ) ? (int) $mapping['preset_parent'] : -1;
+			$parent     = ( $parent_idx >= 0 && isset( $row[ $parent_idx ] ) ) ? (int) $row[ $parent_idx ] : 0;
+
+			if ( $parent > 0 ) {
+				++$state['processed'];
+				if ( count( $state['pending_replies'] ) >= self::PENDING_REPLIES_MAX ) {
+					self::push_error( $state, $parent, __( 'Reply queue limit reached — reply row skipped.', 'pvr-media-reviews-for-woocommerce' ) );
+					return;
+				}
+				$state['pending_replies'][] = [
+					'parent'  => $parent,
+					'content' => (string) ( $record['body'] ?? '' ),
+					'date_ts' => (int) ( $record['date_ts'] ?? 0 ),
+				];
+				return;
+			}
+
+			// Stable source id → dedup across re-imports + reply linking key.
+			$id_idx = isset( $mapping['preset_id'] ) ? (int) $mapping['preset_id'] : -1;
+			if ( $id_idx >= 0 && isset( $row[ $id_idx ] ) && is_numeric( $row[ $id_idx ] ) ) {
+				$record['external_id'] = 'cr_' . (int) $row[ $id_idx ];
+			}
+		}
+
 		self::consume_record( $record, $state );
 	}
 
@@ -1562,6 +1680,68 @@ class PVREV_Import_JudgeMe {
 		}
 	}
 
+	/**
+	 * Attach queued preset reply rows to their imported parent reviews.
+	 *
+	 * Runs only after the CSV is fully read, so a parent review is either
+	 * already imported (reply attached, duplicate-safe via content check) or
+	 * genuinely missing (counted as an orphan + reported).
+	 *
+	 * @param array $state   Import state (mutated in place).
+	 * @param float $started Unit start time (microtime).
+	 * @return bool True when the queue is fully drained within budget.
+	 */
+	private static function drain_pending_replies( array &$state, $started ) {
+		if ( ! class_exists( 'PVREV_Replies' ) ) {
+			require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-replies.php';
+		}
+
+		while ( ! empty( $state['pending_replies'] ) ) {
+			if ( microtime( true ) - $started >= self::RUN_TIME_BUDGET - 1 ) {
+				return false;
+			}
+
+			$item = $state['pending_replies'][0];
+			array_shift( $state['pending_replies'] );
+
+			$content = trim( (string) ( $item['content'] ?? '' ) );
+			$parent  = (int) ( $item['parent'] ?? 0 );
+
+			if ( '' === $content ) {
+				++$state['stats']['orphan_replies'];
+				self::push_error( $state, $parent, __( 'Empty reply row skipped.', 'pvr-media-reviews-for-woocommerce' ) );
+				continue;
+			}
+
+			$parent_comment_id = self::find_by_external_key( 'cr_' . $parent );
+			if ( $parent_comment_id <= 0 ) {
+				++$state['stats']['orphan_replies'];
+				/* translators: %d: source-file id of the missing parent review */
+				self::push_error( $state, $parent, sprintf( __( 'Parent review %d not found in this file — reply skipped.', 'pvr-media-reviews-for-woocommerce' ), $parent ) );
+				continue;
+			}
+
+			if ( PVREV_Replies::reply_exists( $parent_comment_id, $content ) ) {
+				++$state['stats']['duplicates'];
+				continue;
+			}
+
+			$when = ! empty( $item['date_ts'] )
+				// phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- Server-local datetime stored in the replies table (NOW() semantics).
+				? date( 'Y-m-d H:i:s', (int) $item['date_ts'] )
+				: '';
+			$reply_id = PVREV_Replies::insert_imported_reply( $parent_comment_id, $content, $when );
+			if ( is_wp_error( $reply_id ) ) {
+				++$state['stats']['failed'];
+				self::push_error( $state, $parent, $reply_id->get_error_message() );
+			} else {
+				++$state['stats']['replies'];
+			}
+		}
+
+		return true;
+	}
+
 	private static function push_error( array &$state, $where, $message ) {
 		if ( count( $state['errors'] ) >= self::ERRORS_MAX ) {
 			return;
@@ -1603,7 +1783,7 @@ class PVREV_Import_JudgeMe {
 			'total'        => (int) $state['total'],
 			'stats'        => $state['stats'],
 			'errors_count' => count( $state['errors'] ),
-			'pending_left' => count( $state['pending_media'] ) + count( $state['queue'] ),
+			'pending_left' => count( $state['pending_media'] ) + count( $state['queue'] ) + count( $state['pending_replies'] ),
 			'message'      => $message ? (string) $message : '',
 		];
 	}
@@ -1723,6 +1903,13 @@ class PVREV_Import_JudgeMe {
 			$format = 'judgeme';
 		}
 
+		$preset = isset( $_POST['preset'] ) ? sanitize_key( wp_unslash( $_POST['preset'] ) ) : '';
+		$registry = self::import_presets();
+		// Presets are a generic-CSV feature only.
+		if ( 'generic' !== $format || ! isset( $registry[ $preset ] ) ) {
+			$preset = '';
+		}
+
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated via wp_check_filetype() and handled by store_uploaded_csv().
 		$file = isset( $_FILES['csv'] ) ? $_FILES['csv'] : null;
 		$analysis = self::store_uploaded_csv( $file, $format );
@@ -1730,10 +1917,13 @@ class PVREV_Import_JudgeMe {
 			wp_send_json_error( [ 'message' => $analysis->get_error_message() ], 400 );
 		}
 
+		$suggested = self::suggest_mapping( $analysis['columns'], $format, $preset );
+
 		$state             = self::get_state();
 		$state             = array_merge( self::default_state(), [ 'product_map' => $state['product_map'] ?? [] ] );
 		$state['mode']     = 'csv';
 		$state['format']   = $format;
+		$state['preset']   = $preset;
 		$state['csv']      = [
 			'path'         => $analysis['path'],
 			'delimiter'    => $analysis['delimiter'],
@@ -1745,9 +1935,9 @@ class PVREV_Import_JudgeMe {
 			'columns'   => $analysis['columns'],
 			'preview'   => $analysis['preview'],
 			'handles'   => $analysis['handles'],
-			'suggested' => $analysis['suggested'],
+			'suggested' => $suggested,
 		];
-		$state['mapping'] = $analysis['suggested'];
+		$state['mapping'] = $suggested;
 		$state['total']   = (int) $analysis['total'];
 		$state['status']  = 'idle';
 		$state['step']    = 2;
@@ -1757,10 +1947,11 @@ class PVREV_Import_JudgeMe {
 			[
 				'step'      => 2,
 				'format'    => $format,
+				'preset'    => $preset,
 				'columns'   => $analysis['columns'],
 				'preview'   => $analysis['preview'],
 				'total'     => (int) $analysis['total'],
-				'mapping'   => $analysis['suggested'],
+				'mapping'   => $suggested,
 				'handles'   => count( $analysis['handles'] ),
 			]
 		);
@@ -1804,38 +1995,68 @@ class PVREV_Import_JudgeMe {
 		);
 	}
 
+	/**
+	 * Validate a column mapping before it is stored (pure — unit tested).
+	 *
+	 * @param array<string,int> $mapping field => column index.
+	 * @param string            $format  judgeme | generic.
+	 * @param string            $preset  Preset id ('' = none).
+	 * @return string|null Error message, null = valid.
+	 */
+	public static function validate_mapping( array $mapping, $format, $preset = '' ) {
+		$is_generic = 'generic' === $format;
+
+		$rating_mapped  = ( $mapping['rating'] ?? -1 ) >= 0;
+		$content_mapped = $is_generic
+			? ( ( $mapping['body'] ?? -1 ) >= 0 || ( $mapping['title'] ?? -1 ) >= 0 )
+			: ( ( $mapping['body'] ?? -1 ) >= 0 );
+		$product_mapped = $is_generic
+			? ( ( $mapping['product_id'] ?? -1 ) >= 0 || ( $mapping['product_sku'] ?? -1 ) >= 0 || ( $mapping['product_name'] ?? -1 ) >= 0 )
+			: ( ( $mapping['product_handle'] ?? -1 ) >= 0 || ( $mapping['product_id'] ?? -1 ) >= 0 || ( $mapping['product_url'] ?? -1 ) >= 0 );
+
+		if ( ! $product_mapped ) {
+			return $is_generic
+				? __( 'Map a product column (store ID, SKU or name) to continue.', 'pvr-media-reviews-for-woocommerce' )
+				: __( 'Map a product column (handle, ID or URL) to continue.', 'pvr-media-reviews-for-woocommerce' );
+		}
+		if ( ! $rating_mapped || ! $content_mapped ) {
+			return $is_generic
+				? __( 'Map the review body (or title) and rating columns to continue.', 'pvr-media-reviews-for-woocommerce' )
+				: __( 'Map the review body and rating columns to continue.', 'pvr-media-reviews-for-woocommerce' );
+		}
+
+		// The CusRev preset relies on the parent column to tell reviews from
+		// reply rows — without it reply rows would be imported as reviews.
+		$registry = self::import_presets();
+		if ( '' !== $preset && isset( $registry[ $preset ] ) ) {
+			foreach ( $registry[ $preset ]['fields'] as $preset_field => $preset_def ) {
+				if ( ! empty( $preset_def['required'] ) && ( $mapping[ $preset_field ] ?? -1 ) < 0 ) {
+					/* translators: %s: preset label, e.g. CusRev (Customer Reviews) */
+					return sprintf( __( 'Map the parent ID column (0 = review, greater than 0 = reply) to continue for %s.', 'pvr-media-reviews-for-woocommerce' ), $registry[ $preset ]['label'] );
+				}
+			}
+		}
+
+		return null;
+	}
+
 	public static function ajax_save_mapping() {
 		self::guard();
 
 		$state   = self::get_state();
 		$format  = 'generic' === ( $state['format'] ?? 'judgeme' ) ? 'generic' : 'judgeme';
+		$preset  = (string) ( $state['preset'] ?? '' );
 
 		$raw_mapping = self::post_map( 'mapping' );
 		$mapping     = [];
-		foreach ( self::field_defs( $format ) as $field => $def ) {
+		foreach ( self::field_defs( $format, $preset ) as $field => $def ) {
 			$idx               = isset( $raw_mapping[ $field ] ) ? (int) $raw_mapping[ $field ] : -1;
 			$mapping[ $field ] = $idx;
 		}
 
-		$rating_mapped  = ( $mapping['rating'] ?? -1 ) >= 0;
-		$content_mapped = 'generic' === $format
-			? ( ( $mapping['body'] ?? -1 ) >= 0 || ( $mapping['title'] ?? -1 ) >= 0 )
-			: ( ( $mapping['body'] ?? -1 ) >= 0 );
-		$product_mapped = 'generic' === $format
-			? ( ( $mapping['product_id'] ?? -1 ) >= 0 || ( $mapping['product_sku'] ?? -1 ) >= 0 || ( $mapping['product_name'] ?? -1 ) >= 0 )
-			: ( ( $mapping['product_handle'] ?? -1 ) >= 0 || ( $mapping['product_id'] ?? -1 ) >= 0 || ( $mapping['product_url'] ?? -1 ) >= 0 );
-
-		if ( ! $rating_mapped || ! $content_mapped || ! $product_mapped ) {
-			if ( ! $product_mapped ) {
-				$message = 'generic' === $format
-					? __( 'Map a product column (store ID, SKU or name) to continue.', 'pvr-media-reviews-for-woocommerce' )
-					: __( 'Map a product column (handle, ID or URL) to continue.', 'pvr-media-reviews-for-woocommerce' );
-			} else {
-				$message = 'generic' === $format
-					? __( 'Map the review body (or title) and rating columns to continue.', 'pvr-media-reviews-for-woocommerce' )
-					: __( 'Map the review body and rating columns to continue.', 'pvr-media-reviews-for-woocommerce' );
-			}
-			wp_send_json_error( [ 'message' => $message ], 400 );
+		$validation_error = self::validate_mapping( $mapping, $format, $preset );
+		if ( null !== $validation_error ) {
+			wp_send_json_error( [ 'message' => $validation_error ], 400 );
 		}
 
 		$state['mapping'] = $mapping;
@@ -1943,9 +2164,10 @@ class PVREV_Import_JudgeMe {
 		} else {
 			$state['api'] = [ 'page' => 1, 'done' => false ];
 		}
-		$state['queue']         = [];
-		$state['pending_media'] = [];
-		$state['stats']         = self::default_state()['stats'];
+		$state['queue']          = [];
+		$state['pending_media']  = [];
+		$state['pending_replies'] = [];
+		$state['stats']          = self::default_state()['stats'];
 		$state['errors']        = [];
 		$state['unmatched']     = [];
 		$state['products']      = [];
@@ -2143,6 +2365,8 @@ class PVREV_Import_JudgeMe {
 			'state'             => $state,
 			'mode'              => (string) ( $state['mode'] ?: 'csv' ),
 			'format'            => (string) ( $state['format'] ?: 'judgeme' ),
+			'preset'            => (string) ( $state['preset'] ?: '' ),
+			'presets'           => self::import_presets(),
 			'api_domain'        => (string) get_option( self::DOMAIN_OPTION, '' ),
 			'api_connected'     => '' !== (string) get_option( self::DOMAIN_OPTION, '' ) && '' !== (string) get_option( self::TOKEN_OPTION, '' ),
 			'columns'           => $state['analysis']['columns'] ?? [],

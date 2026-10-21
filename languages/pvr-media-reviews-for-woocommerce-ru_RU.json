@@ -1378,5 +1378,16 @@
   "Export Reviews": "Экспорт отзывов",
   "Export Reviews (CSV)": "Экспорт отзывов (CSV)",
   "Failed to open the output stream.": "Не удалось открыть поток вывода.",
-  "Spam": "Спам"
+  "Spam": "Спам",
+  "CusRev (Customer Reviews)": "CusRev (Customer Reviews)",
+  "CusRev exports contain reply rows: rows with Parent ID greater than 0 are imported as store replies to the matching review.": "Экспорт CusRev содержит строки ответов: строки с Parent ID больше 0 импортируются как ответы магазина к соответствующему отзыву.",
+  "Empty reply row skipped.": "Строка с пустым ответом пропущена.",
+  "File format": "Формат файла",
+  "Generic (auto-detect)": "Обычный (автоопределение)",
+  "Map the parent ID column (0 = review, greater than 0 = reply) to continue for %s.": "Сопоставьте колонку Parent ID (0 — отзыв, больше 0 — ответ), чтобы продолжить: %s.",
+  "Parent ID (0 = review)": "Parent ID (0 = отзыв)",
+  "Parent review %d not found in this file — reply skipped.": "Родительский отзыв %d не найден в этом файле — ответ пропущен.",
+  "Replies skipped (parent review missing)": "Пропущено ответов (нет родительского отзыва)",
+  "Reply queue limit reached — reply row skipped.": "Достигнут лимит очереди ответов — строка ответа пропущена.",
+  "Review ID (source file)": "ID отзыва (в файле-источнике)"
 }

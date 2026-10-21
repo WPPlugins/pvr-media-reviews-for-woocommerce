@@ -279,6 +279,39 @@ class PVREV_Replies {
 		return (array) $wpdb->get_results( $sql );
 	}
 
+	/**
+	 * Is there already an identical reply under this comment?
+	 *
+	 * Used by the CSV import presets to keep reply rows duplicate-safe
+	 * across re-runs (replies carry no comment-meta marker of their own).
+	 *
+	 * @param int    $comment_id Review comment id.
+	 * @param string $content    Reply text to look for.
+	 * @return bool
+	 */
+	public static function reply_exists( $comment_id, $content ): bool {
+		global $wpdb;
+
+		$comment_id = absint( $comment_id );
+		$content    = (string) $content;
+		if ( $comment_id <= 0 || '' === $content ) {
+			return false;
+		}
+
+		$table = $wpdb->pvr_replies;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Dedup lookup, one row.
+		$exists = $wpdb->get_var(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from $wpdb->prefix is safe.
+				"SELECT id FROM {$table} WHERE comment_id = %d AND content = %s LIMIT 1",
+				$comment_id,
+				$content
+			)
+		);
+
+		return (int) $exists > 0;
+	}
+
 	public static function get_by_comment_for_admin( $comment_id ) {
 		global $wpdb;
 

@@ -1364,5 +1364,16 @@
   "Export Reviews": "Exportar reseñas",
   "Export Reviews (CSV)": "Exportar reseñas (CSV)",
   "Failed to open the output stream.": "No se pudo abrir el flujo de salida.",
-  "Spam": "Spam"
+  "Spam": "Spam",
+  "CusRev (Customer Reviews)": "CusRev (Customer Reviews)",
+  "CusRev exports contain reply rows: rows with Parent ID greater than 0 are imported as store replies to the matching review.": "La exportación de CusRev contiene filas de respuesta: las filas con Parent ID mayor que 0 se importan como respuestas de la tienda a la reseña correspondiente.",
+  "Empty reply row skipped.": "Fila de respuesta vacía omitida.",
+  "File format": "Formato del archivo",
+  "Generic (auto-detect)": "Genérico (detección automática)",
+  "Map the parent ID column (0 = review, greater than 0 = reply) to continue for %s.": "Relaciona la columna Parent ID (0 = reseña, mayor que 0 = respuesta) para continuar: %s.",
+  "Parent ID (0 = review)": "Parent ID (0 = reseña)",
+  "Parent review %d not found in this file — reply skipped.": "Reseña principal %d no encontrada en este archivo — respuesta omitida.",
+  "Replies skipped (parent review missing)": "Respuestas omitidas (falta la reseña principal)",
+  "Reply queue limit reached — reply row skipped.": "Se alcanzó el límite de la cola de respuestas — fila de respuesta omitida.",
+  "Review ID (source file)": "ID de reseña (archivo de origen)"
 }
