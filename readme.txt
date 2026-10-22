@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.2.7
+Stable tag: 1.2.8
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -174,219 +174,216 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 
 == Changelog ==
 
+= 1.2.8 =
+* Fix: photo and video uploads not attaching to reviews
+* Improvement: failed media uploads now show a Retry upload button instead of a silent success screen
+* Fix: broken photo thumbnail URLs in the upload response
+* Fix: Reply button did nothing in the details modal on pages without the reviews list
+* New: product mini-card at the top of the details modal sidebar
+* Fix: review form stretching past the mobile viewport
+* Fix: text inputs losing the form styling on some themes
+* Updated plugin banners
+
 = 1.2.7 =
-* New: import preset for CusRev (Customer Reviews for WooCommerce) — a file format selector in the import wizard recognizes their export columns automatically (review_title, review_content, review_score, display_name, media), so a CusRev CSV maps without any manual column setup
-* Improvement: reply rows from CusRev exports (Parent ID greater than 0) are attached to their reviews as store replies instead of being imported as separate reviews; reviews keep their source IDs so re-imports stay duplicate-safe, and replies without a matching review are listed in the report
+* New: import preset for CusRev (Customer Reviews for WooCommerce)
+* Improvement: CusRev reply rows attach to their reviews as store replies
 
 = 1.2.6 =
-* New: reviews import wizard (Import / Export → Reviews): import from a Judge.me CSV export or the Judge.me Private API, and from any store CSV with automatic field mapping — products are matched by handle / Shopify ID, or by store product ID, SKU and name; review photos are downloaded into the local storage, re-runs are duplicate-safe, and the import can be stopped, resumed and rolled back
-* New: reviews export to CSV with an optional status filter — the columns match the import, so an exported file can be re-imported without mapping anything manually
-* Improvement: the Import / Export and Import Reviews tabs are merged into one tab with Settings and Reviews sub-tabs
+* New: reviews import wizard (Judge.me CSV/API and any store CSV with field mapping)
+* New: reviews export to CSV with status filter
+* Improvement: Import/Export tabs merged into one tab
 
 = 1.2.5 =
-* New: the review details modal now shows the product card (photo, name and link) at the top of the sidebar — reviews opened from the all-media gallery, the all-reviews hub, My Reviews or the reviews strip always show which product they belong to; the card follows the review while flipping through, on desktop and on mobile
-* Fix: the Reply button in the review details modal works on every surface that renders review cards — the reply form modal is now a shared template printed once per request (media gallery, all-reviews hub, My Reviews, standalone review form), where it used to exist only inside the reviews list
-* Improvement: review cards resolve product data once per product per request instead of one product lookup per card
+* New: product card at the top of the review details modal sidebar
+* Fix: Reply button in the details modal works on every surface
+* Improvement: product data resolved once per request instead of per card
 
 = 1.2.4 =
-* New (Pro): `[pvr_media_gallery]` media gallery block — customer photos and videos on any page with All/Photos/Videos chips, category and manufacturer dropdowns, infinite scroll and a native Elementor widget; defaults and a live shortcode builder in Settings → Widgets → Media Gallery
-* New (Pro): thumbnail format for the gallery — 2:3 (default), 1:1, 3:4, 4:3, 3:2, 9:16, 16:9, 5:4, 4:5, 21:9 — set globally in the gallery settings or per shortcode via the `ratio` attribute
-* Fix: the Elementor widget registers reliably on Elementor 3.5+ and 4 — on Elementor 4 the widget silently disappeared because the old load hook fires before Widget_Base exists
-* Fix: saving a page in the block editor no longer fails with "Updating failed. The response is not a valid JSON response." when a plugin shortcode is on the page — shared frontend templates are buffered and are never echoed into REST/AJAX JSON responses
-* Improvement: clicking a media thumbnail opens the review details modal instantly — a skeleton is shown while the review loads instead of a click that appears to do nothing
-* Improvement: the details modal shows the full "Lightbox Image Max" image — the small tile preview is no longer stretched into the popup
-* Improvement: the review sequence in the details modal (prev/next) follows the gallery block's own sort and filters; product pages and the all-reviews hub keep their own order
-* Improvement: new strings added to the English, Russian and Spanish translation catalogs
+* New (Pro): [pvr_media_gallery] block with filter chips and an Elementor widget
+* New (Pro): gallery thumbnail format option (10 ratios)
+* Fix: Elementor widget registration on Elementor 3.5+ and 4
+* Fix: block editor "not a valid JSON response" error with shortcodes on the page
+* Improvement: media thumbnails open the details modal instantly with a skeleton
+* Improvement: details modal shows the full "Lightbox Image Max" image
+* Improvement: modal flip-through follows the gallery block's sort and filters
+* Updated translations (EN, RU, ES)
 
 = 1.2.3 =
-* New (Pro): SEO landing pages for individual products — the WordPress page with the reviews block is created automatically, with its own H1, title and meta description built from templates (%product%, %count%, %rating%, %category%, %manufacturer%, %site_name%) and ready-made media phrases like "with 5 photos and 3 videos" that disappear when the counts are zero; optional noindex per page
-* New (Pro): Mass generation and cleanup of landing pages — bulk-create pages for products matching category and minimum-review criteria in progress-tracked batches (confirmation above 200 pages, 500 per run), and bulk-delete landings that stop matching; manually edited pages are never deleted
-* Fix: uploaded videos, thumbnails and avatars are no longer stored with 0600 permissions — every file the plugin moves is normalized to public read permissions, so media URLs no longer answer 403
-* Improvement: numbered pagination links in the reviews block stay on the current page — a [pvr_reviews] block on a landing page no longer navigates to the product page
-* Improvement: the AJAX "Show more" rebuild keeps the block's own Show more and pagination settings instead of resetting them to the General tab values
-* Improvement: readme description refreshed with the reviews block toggle, the [pvr_reviews] shortcode, the Elementor widget and page-builder support
+* New (Pro): SEO landing pages for individual products
+* New (Pro): mass generation and cleanup of landing pages in batches
+* Fix: uploaded media no longer stored with 0600 permissions (403 on URLs)
+* Improvement: reviews block pagination stays on the current page
+* Improvement: AJAX rebuild keeps the block's own Show more/pagination settings
+* Updated readme description
 
 = 1.2.2 =
-* New: "Replace the theme reviews block" toggle in Settings → General (on by default). When off, the theme keeps its own reviews block and plugin scripts and styles are no longer loaded on product pages
-* New: `[pvr_reviews]` shortcode renders the full reviews block — rating summary, review list, write-review modal and media gallery — on any page, for page builders that never render the WooCommerce reviews tab (Elementor, Divi, Bricks, Breakdance). Attributes: `product`, `per_page`, `show_more`, `pagination`
-* New: Settings → "Reviews Block Widget" tab with the shortcode defaults (default product, reviews per page, Show more, page numbers) and a live shortcode builder
-* New: native Elementor widget "PVR Reviews" (panel category PVR Reviews, current or manual product) — works with free Elementor
-* Improvement: page-builder content is detected in post meta (Elementor, Breakdance, Bricks), so front-end assets load on builder pages even when the page has no classic content — this also fixes asset loading for the existing `[pvr_review_form]` shortcode on such pages
-* Improvement: on a product page the shortcode resolves the current product automatically, and duplicate protection keeps only one reviews block per page — the shortcode and the product-page replacement yield to each other in either order
-* Fix: the write-review button on a builder page now follows the target product's comment status instead of the surrounding page's
-* Fix: escaped quotes inside builder JSON no longer break product resolution for embedded shortcodes
+* New: "Replace the theme reviews block" toggle in Settings → General
+* New: [pvr_reviews] shortcode renders the full reviews block on any page
+* New: Reviews Block Widget settings tab with a live shortcode builder
+* New: native Elementor widget "PVR Reviews" (works with free Elementor)
+* Improvement: builder content detected in post meta for asset loading
+* Improvement: one reviews block per page (shortcode and replacement dedup)
+* Fix: write-review button follows the target product's comment status
+* Fix: escaped quotes in builder JSON breaking product resolution
 
 = 1.2.1 =
-* New: optional review title (headline) — the "Show review title" toggle in Settings → General → Display fields with Title Min/Max in Settings → Limits & Anti-spam. Min = 0 (default) keeps the field optional; any Min > 0 marks it required with the standard asterisk and validation on both ends. The headline renders at the top of the review text on product pages, in My Reviews, in the all-reviews hub and inside the review details modal, survives a product switch mid-form, and can be edited in the admin review editor
-* Fix: the admin review editor can no longer wipe a title supplied by an external integration — the headline meta is written only when the request actually contains one, and the editor sends the field only when its input exists
-* Fix: admin review and reply saves no longer apply the old hardcoded 2,000/5,000-character trims — a trusted editor can curate any stored content; saves are bounded only by WordPress column limits (250/100 characters for names, a 16,000-character body ceiling), each reported with a visible error instead of a silent database trim
-* Fix: review and reply bodies stop at the same physical 16,000-character ceiling on every save path including the front end, so a permissive MySQL can never silently truncate the 64KB text columns when limits are set to 0
-* Fix: the guest name limit is clamped to the WordPress column size everywhere — min(Name Max, 250) in validation and on the form input — instead of trusting a setting that could exceed the database
-* Fix: status-only reply updates from the Comments list (approve without re-sending content) no longer fail the required-fields check and no longer risk clearing the reply's author, content or store-owner flag
-* Fix: the admin review editor shows the server's validation message on a failed save instead of a generic error
-* Improvement: the moderation notice under the Submit Review button was removed, the review details modal now shows the headline for My Reviews cards too, and the form section-title spacing is hardened against theme CSS overrides
+* New: optional review title (headline) with length limits
+* Fix: integration-supplied titles no longer wiped by the admin editor
+* Fix: admin saves without hardcoded 2,000/5,000-character trims
+* Fix: 16,000-character ceiling on every save path
+* Fix: guest name limit clamped to the database column size
+* Fix: status-only reply updates from the Comments list
+* Fix: admin editor shows the server's validation message
+* Improvement: moderation notice removed; My Reviews cards show the headline
 
 = 1.2.0 =
-* New: daily reply rate limits — "Replies from IP / Day" and "Replies from User / Day" in Settings → Limits & Anti-spam (0 disables them), mirroring the review limits
-* Security: one shared client-IP resolver now backs votes, review/media rate limits, upload tokens and reCAPTCHA — Cloudflare's CF-Connecting-IP is trusted only when the direct peer is a Cloudflare address, and X-Forwarded-For only behind a private proxy, so spoofable headers can no longer mint fresh voter identities; behind Cloudflare the daily review limit counts per visitor instead of per shared edge IP
-* Security: votes are rejected for non-review comments, and unapproved reviews can no longer be fetched by comment ID through pvrev_get_review_html (moderators keep access)
-* Security: guest avatar uploads now require the same time-limited page upload token as review media; the media upload endpoint enforces the per-review photo/video counts on the server; guest uploads can only attach media to reviews submitted from the same IP address
-* Fix: the second and every following logged-in vote on the same review returned a 500 error (an empty ip_hash collided with the unique index on the votes table)
-* Fix: Review Max = 0 no longer silently truncates review text to 5,000 characters on save; Reply Min/Max are validated on the server with a visible message instead of a hardcoded 2,000-character trim; the review form name input is capped at the WordPress 250-character column limit (documented in the Limits tab)
-* Fix: the media IDs posted with a review are now included in the pvrev_review_normalize_rating filter payload (they were missing)
-* Fix: in the review details modal the first prev/next click at the edge could be swallowed while a batch request was in flight — queued edge clicks are now dispatched when the response lands; jumping from the media gallery to a review no longer clears the cards accumulated by the infinite flip-through
-* Improvement: rate-limit labels and error messages for reviews and replies are now translated in all 7 bundled languages (previously always English)
+* New: daily reply rate limits (per IP / per user)
+* Security: shared client-IP resolver for votes, limits, tokens and reCAPTCHA
+* Security: votes rejected for non-review comments; unapproved reviews protected
+* Security: guest avatar uploads require the page upload token
+* Fix: 500 error on repeated logged-in votes
+* Fix: Review Max = 0 no longer truncates text; Reply Min/Max validated
+* Fix: media IDs added to the pvrev_review_normalize_rating filter payload
+* Fix: edge prev/next clicks in the details modal no longer swallowed
+* Improvement: rate-limit messages translated in all 7 bundled languages
 
 = 1.1.9 =
-* Fix: "You do not have permission to leave a review." when "Who can review" is set to "Only customers (bought product)" — the submit-side permission check ran without the product ID, and an admin-ajax.php request has no product-page context, so the purchase check never started (and the mode-specific error message was unreachable). Registered buyers can submit reviews again
-* Fix: the same missing product ID for replies — "Who can reply = Only customers (bought product)" rejected every reply. Reply visibility and reply submission now pass the review's product explicitly; pvr_can_reply remains the only setting that gates replies
-* New: "Show only available products" in Settings → Review Form Widget — the product selector lists only products the current visitor may review (only their purchased products in "Only customers" mode), and product pages hide the "Write a review" button for products they cannot review; visitors who may review nothing get an empty selector instead of a missing form
+* Fix: review permission error in "Only customers (bought product)" mode
+* Fix: reply permission in "Only customers" mode
+* New: "Show only available products" option in the Review Form Widget
 
 = 1.1.8 =
-* New: the product picker on the standalone form opens the full product list as soon as the field is focused — customers can recognise their product without recalling its exact name, while typing still filters exactly as before; add list="no" to [pvr_review_form] to keep the previous search-first behaviour
-* Improvement: picker placeholder is now "Search or select a product…"
-* Improvement: the shortcode's limit and sort attributes are respected by the picker's AJAX results (the list size was previously hardcoded to 100 and search results were always relevance-ordered)
-* Improvement: picker requests are sequenced, so a slow earlier response can no longer overwrite a newer one
-* Improvement: picker results announce aria-expanded correctly to screen readers when they contain a "no results" message
-* Fix: the "Please fill in all required criteria." error was shown once per product change on the standalone form — the form's submit listener was re-bound every time the picker re-rendered the form
-* Fix: the avatar crop dialog no longer accumulates a window resize listener on every product change
-* Fix: pressing Enter while the open product list had no highlighted row submitted the form
-* Fix: on the standalone form the success screen is sticky — the "Thank you for your review!" message stays until another product is picked or the page is reloaded (the product-page modal keeps its Close button and 5-second auto-close), and picking a new product clears the leftover upload state
+* New: product picker opens the full product list on focus
+* Improvement: picker placeholder text updated
+* Improvement: picker respects the shortcode's limit and sort attributes
+* Improvement: picker requests sequenced (no stale overwrites)
+* Improvement: picker aria-expanded announcements
+* Fix: duplicated submit listener on the standalone form
+* Fix: avatar crop dialog accumulating a resize listener
+* Fix: Enter submitting the form while the product list is open
+* Fix: sticky success screen on the standalone form
 
 = 1.1.7 =
-* Fix: standalone review form ([pvr_review_form]) with the product selector — media upload now works after changing the selected product (the uploader re-binds its event handlers when the form is re-rendered)
-* New: the product picker starts in a neutral state — no product is preselected, the form header shows no product card, and submitting without a selection shows a "Please select a product first" message (explicit selection via the product attribute, URL parameter or saved default still preselects)
-* Improvement: switching the selected product no longer wipes what the customer has already typed — review text, title, pros/cons, name/email, rating and criteria selections are preserved across the product change
-* Fix: the Reviews Page ([pvr_all_reviews]) now loads its styles and scripts correctly on WordPress 6.9+ — enqueues with unregistered dependencies are rejected since 6.9, and the shared frontend assets are now registered explicitly before the page-specific ones
-* Improvement: Submit Review / Submit Reply buttons are right-aligned in the review and reply forms
-* Improvement: products without a featured image show a neutral image placeholder instead of an empty box in the product picker and the selected-product row
-* Improvement: product picker list is cached for 10 minutes to reduce database load on high-traffic pages
-* Improvement: media limits are clamped consistently to 0–10 on both the front-end and the server
-* Cleanup: removed the redundant "You can remove files or rotate photos" hint below the media uploader
+* Fix: media upload after changing the product on the standalone form
+* New: product picker starts in a neutral state
+* Improvement: product switch preserves everything already typed
+* Fix: Reviews Page assets on WordPress 6.9+
+* Improvement: Submit buttons right-aligned in forms
+* Improvement: neutral image placeholder for products without a featured image
+* Improvement: product picker list cached for 10 minutes
+* Improvement: media limits clamped to 0–10 on client and server
+* Cleanup: removed the redundant hint below the media uploader
 
 = 1.1.6 =
-* New: form field toggles in Settings → General → Display fields — separately disable the reviewer avatar, photo upload, video upload, and the product photo/name shown in the review form; all toggles are enforced server-side (upload requests are rejected, limits drop to zero), not just hidden in the UI
-* New: "Disabled" option for "Who can reply" and "Who can vote" — fully turn off review replies or helpfulness voting (the Reply button and the "Was this review helpful?" block are hidden and the AJAX endpoints reject direct requests)
-* Improvement: Submit Review / Submit Reply buttons are now aligned to the right of the form
-* Improvement: product picker accessibility — proper combobox/listbox/option roles, aria-expanded and keyboard navigation announcements for screen readers
-* Improvement: products without a featured image show a neutral image placeholder instead of an empty box (picker results and the selected-product row)
-* Improvement: product picker list is cached for 10 minutes to reduce database load on high-traffic pages
-* Fix: media limits are now clamped consistently to 0–10 on both the front-end and the server, so entering a higher number in the admin no longer causes client/server validation to disagree
-* Fix: schema auto-repair now backs off for an hour after a failed attempt instead of re-running the repair on every request
-* Fix: product picker dropdown could silently fail to render results due to a JavaScript indexing error
+* New: form field toggles in Settings → Display fields
+* New: "Disabled" option for "Who can reply" and "Who can vote"
+* Improvement: Submit buttons aligned to the right of the form
+* Improvement: product picker accessibility (combobox roles, aria-expanded)
+* Improvement: neutral placeholder for products without a featured image
+* Improvement: product picker list cached for 10 minutes
+* Fix: media limits clamped consistently to 0–10
+* Fix: schema auto-repair backs off after a failed attempt
+* Fix: picker dropdown failing to render results
 
 = 1.1.5 =
-* Fix: runtime database schema guard — if PVR's custom tables are missing (e.g. the site was deployed by copying files/DB without running plugin activation, or the database user lacks CREATE privileges), the plugin now detects this automatically, creates the missing tables non-destructively, restores review submissions, and shows an admin notice describing what was repaired or what blocked the repair. Previously this situation caused "Failed to save review" errors on submission while the WooCommerce review itself was still created
+* Fix: runtime schema guard restores missing plugin tables automatically
 
 = 1.1.4 =
-* New: Review Form widget — the complete PVR review form (rating, title, text, pros/cons, photo/video upload, moderation flow) can now be rendered on any page or post with the [pvr_review_form] shortcode and assigned to a specific WooCommerce product. Perfect for a standalone "Share Your Experience" page during early-stage launches
-* New: product selector with name autocomplete — search products by title with photo thumbnails, optional approved-review counts per option, keyboard navigation (arrows/Enter/Escape); changing the product re-renders the form in place so rating criteria always match the selected product
-* New: "Review Form Widget" settings tab — configure defaults (default product, picker mode, custom picker label, list size, category filter, product ordering, review counts) and build the shortcode with a live preview builder
-* New: shortcode attributes — product, picker, limit, category_id, sort (title / newest / rating), counts, picker_label, exclude, ids; attributes override the saved defaults
-* New: per-link product preselect — append ?pvr_product=123 (alias ?product_id=123) to the page URL to point the form at a product without editing the shortcode
-* Design: unified review form — product photo and name shown in the form header on product pages and the standalone widget, clear section labels (Your profile), compact 56px reviewer avatar with stacked name/Change photo layout, rating criteria without nested cards, lighter upload zone, reduced review textarea height
-* Fix: the pvrev_frontend_data filter is now actually applied to the localized front-end config (previously registered but never invoked, so third-party modifications and permission flags were silently ignored)
-* Fix: product and category autocomplete in the admin (Widgets tab and review editor) sent requests to unprefixed action names and always failed with a 400 error; response keys also normalized so selecting a product fills the hidden field correctly
+* New: Review Form widget with the [pvr_review_form] shortcode
+* New: product selector with autocomplete and thumbnails
+* New: Review Form Widget settings tab with a shortcode builder
+* New: shortcode attributes (product, picker, limit, sort, counts, exclude, ids)
+* New: per-link product preselect via ?pvr_product= URL parameter
+* Design: unified review form layout
+* Fix: pvrev_frontend_data filter now actually applied
+* Fix: admin product/category autocomplete failing with 400
 
 = 1.1.3 =
-* New Design tab — full color scheme customization for the review section: Light / Dark / Auto scheme, custom accent, star, card, surface, text, muted text, border and link colors (applied site-wide as CSS variables) and corner radius; no CSS knowledge required
-* Color scheme Auto mode now detects the site theme itself instead of the visitor's operating system — dark review cards no longer appear on light sites when the visitor uses OS dark mode; genuinely dark sites still get the dark palette automatically
-* Template overrides: review-item.php, review-list.php and review-form.php can now be copied into the theme's "pvr-media-reviews-for-woocommerce/" folder and customized (child theme → parent theme → pvrev_template_path filter → plugin); an admin notice warns when a copied template becomes outdated after a plugin update
-* New developer filters: pvrev_review_item_html (single review card HTML, everywhere it renders), pvrev_review_list_html (the whole rendered reviews section), pvrev_frontend_css_vars (programmatic CSS variable overrides) — completing the front-end branding toolkit alongside the existing hooks
-* Admin: the Design tab moved next to System Info at the end of the settings tabs
-* Translations updated (EN, RU, ES)
+* New: Design tab — light/dark/auto schemes and full color customization
+* Improvement: Auto mode detects the site theme instead of the OS setting
+* New: theme-overridable templates with an outdated-copy admin notice
+* New: developer filters pvrev_review_item_html, pvrev_review_list_html, pvrev_frontend_css_vars
+* Admin: Design tab moved next to System Info
+* Updated translations (EN, RU, ES)
 
 = 1.1.2 =
-* All-media grid: fixed "Show all media" on the reviews hub opening without filters; new photo/video filter, media is now grouped by review in page order, skeleton loading placeholders replace the "Show more" button with seamless infinite scrolling, and thumbnails load lazily
-* Details modal: flipping through media reviews now continues infinitely in both directions — additional reviews are loaded in the background (previously limited to the reviews rendered on the page); neighboring full-size photos are preloaded so navigation feels instant
-* Media: new default image quality presets (thumbnails 90%, modal preview 80%, lightbox 70%) for lighter pages; generated images are never upscaled beyond the original size; fixed a WebP quality bug where the per-format quality was silently discarded during format conversion
-* Review Widgets (Pro): block titles are now configurable per widget — custom text, HTML tag (h2–h5/div) and additional CSS classes for matching your theme styles ("Title Selector" field); the live shortcode preview includes the title attributes
-* Review Widgets (Pro): fixed the settings page jumping back to the carousel sub-tab after saving on the grid sub-tab, and the shortcode preview losing its values after save
-* Admin: the License tab no longer shows a stray Renew link for lifetime licenses (a CSS rule was overriding the hidden attribute); after a failed renewal the Renew link is now a prominent colored button matching the license state (orange during the grace period, red when Pro is disabled)
-* Translations updated (EN, RU, ES)
+* Fix: all-media grid on the reviews hub (filters, grouping, infinite scroll)
+* Improvement: infinite flip-through in the details modal in both directions
+* Improvement: new default image quality presets
+* New (Pro): configurable block titles for review widgets
+* Fix (Pro): settings sub-tab jump and shortcode preview reset after save
+* Fix: stray Renew link for lifetime licenses
+* Updated translations (EN, RU, ES)
 
 = 1.1.1 =
-* Emails & Notifications: admin notification, customer confirmation and reply emails are rebuilt with a shared branded template; new accent color settings (gradient + text color) style the email header, buttons and coupon badge; store logo, name, phone and email are shared across all emails
-* Emails & Notifications: the admin now receives a media follow-up email when photos/videos finish uploading to an already-approved review; duplicate admin/author notifications are fixed; the customer confirmation is sent when a review is approved manually, including bulk approve
-* Emails & Notifications: the plugin From name/address is now applied only to plugin emails instead of overriding all site emails
-* Reviewer avatars: avatar URLs are now versioned by file modification time, so updated avatars appear immediately instead of staying cached in the browser
-* Admin: the License tab shows the license type ("Lifetime" or "Expires: date"), adds a Renew row after a failed renewal attempt and a "Re-install" button on the Plugin Updates card; new confirmation dialogs for deleting an issued coupon and restoring reminder templates
-* Review Widgets (Pro): new per-breakpoint display settings for the carousel and grid (slides, columns, navigation, pagination, autoplay, inertia, avatar and thumbnail sizes) with a live shortcode builder, previewable in the free version
-* Review editor: the bottom of the admin review editor is now extensible via the pvrev_admin_review_edit_bottom hook
-* Reviews: approving reviews via bulk actions now sends the customer confirmation email (numeric status was not recognized)
-* Landing Pages (Pro): fixed landing pages silently failing to save after a plugin update — the database table is now created automatically on save and any database error is reported in the admin instead of being swallowed
-* Translations updated (ES, FR, DE, PL, PT-BR)
+* Improvement: all emails rebuilt with a shared branded template and accent colors
+* New: media follow-up email for approved reviews
+* Improvement: plugin From name/address applies to plugin emails only
+* Improvement: avatar URLs versioned by file mtime
+* New: License tab license type display, Renew row, Re-install button
+* New (Pro): per-breakpoint display settings for carousel and grid
+* New: pvrev_admin_review_edit_bottom hook in the review editor
+* Fix: bulk-approve now sends the customer confirmation email
+* Fix (Pro): landing pages silently failing to save
+* Updated translations (ES, FR, DE, PL, PT-BR)
 
 = 1.1.0 =
-* License server migrated to a new domain (admin.pv-reviews.site) — license validation, Pro upgrades and automatic updates now point to the new address; installs must update to 1.1.0 to keep checking licenses after the old domain shutdown
-* Coupons (Pro): default texts for the customer email message and the review-form notice are now prefilled in settings as editable examples
-* Coupons (Pro): usage restrictions moved to a dedicated sub-tab with searchable multi-select pickers for products and categories (no more manual ID lists) and detailed field descriptions
-* Coupons (Pro): the tab is now organized into sub-tabs (General / Usage Restrictions / Email Template / Frontend Display)
-* Pros/Cons: new "Min" length limit setting; when set, Pros/Cons fields become required and are validated on the client and server ("Pros/Cons too short (min %d chars)")
-* Review form: media section title and limits are now dynamic ("Photos", "Videos" or "Photos & Videos" with correct per-type limits); the section is hidden when both limits are 0
-* Upload previews now display the file size of each prepared (compressed) file
-* Admin: fixed settings assets not loading when the screen hook differs from the menu slug
-* Admin: reply auto-approve setting clarified ("Auto-approve comments" with description) and moved up in the Replies tab
-* Admin: third-party Sortable.js library updated to 1.15.7; update-check AJAX errors now return a readable message instead of a fatal
+* Change: license server migrated to admin.pv-reviews.site
+* New (Pro): editable default coupon email/notice texts
+* New (Pro): coupon restrictions with searchable multi-select pickers
+* Improvement (Pro): Coupons tab split into sub-tabs
+* New: Pros/Cons minimum length limit
+* Improvement: dynamic media section title in the review form
+* Improvement: upload previews show the compressed file size
+* Fix: settings assets not loading on some screens
+* Improvement: reply auto-approve setting clarified
+* Updated Sortable.js to 1.15.7
 
 = 1.0.9 =
-* Landing Pages (Pro): the list moved below the form with live search (category/manufacturer/H1), status filter, pagination and inline status toggles; editing highlights the row, and the form stays on the Landing Pages sub-tab after saving
-* Landing Pages (Pro): fixed "The link you followed has expired" error when saving or deleting landing pages
-* Analytics (Pro): new date-range filter (7/30/90 days / all time), cached aggregates with manual refresh, reviews trend chart, monthly dynamics, "Needs Attention" low-rated products table, and new KPIs: pending moderation, verified buyers, reply rate, helpful ratio
-* Widgets (Pro): new "Review scope" option — show reviews of products from the current product category (optionally including child categories) when the shortcode is placed on a category page; shortcode attribute scope="" added
-* Widgets (Pro): [pvr_reviews_carousel] and [pvr_reviews_grid] shortcodes are now built from current settings immediately, not only after changes
-* Landing Pages / SEO: fixed %category% and similar placeholders being corrupted on save (WordPress sanitize_text_field strips %XX sequences); templates are now sanitized with a placeholder-safe helper
-* Admin: fixed %placeholders% being corrupted when saving SEO template sets and landing page fields
-* Pro tab previews (free version) updated to reflect the actual Pro features
-* Performance: widget review queries and category product lists are now cached (1 hour, auto-invalidated on review changes)
-* Landing Pages (Pro): fixed a stale-nonce "link expired" error caused by the criteria admin handler intercepting landing POST actions
+* Improvement (Pro): Landing Pages list with live search, filters and pagination
+* Fix (Pro): "The link you followed has expired" on landing saves
+* New (Pro): Analytics date-range filter, trend chart, low-rated products table
+* New (Pro): "Review scope" option for category pages
+* Fix: %placeholders% corrupted on save in SEO templates
+* Improvement: widget queries cached (1 hour)
+* Updated Pro tab previews
 
 = 1.0.8 =
-* Reviews Page (Pro): customer media strip between filters and sorting — all media from loaded reviews with a "Show all media" grid; new thumbnails append after "Show more"
-* Reviews Page (Pro): filter sections now have headers (Categories / Manufacturers), smaller filter buttons
-* Reviews Page (Pro): sorting restyled as text links with direction arrow (like the demo page)
-* Reviews Page (Pro): "Show more" is a text block with a refresh icon and remaining-count ("Show 12 more reviews out of 37"); pagination now follows the loaded pages
-* Reviews Page (Pro): fixed an invalid wpdb::prepare call notice when no filter was selected
-* Reviews Page (Pro): removed a stray closing script tag on the System Info tab; fixed .htaccess block preview detection
-* Emails & Notifications: plugin From name/address is now applied only to plugin emails (no longer overrides all site emails)
-* Emails & Notifications: fixed duplicate admin/author notifications when reviews have media
-* Emails & Notifications: author confirmation is now sent when a review is manually approved
-* Coupons (Pro): coupons are now actually issued (hook name mismatch fixed); correct reward type for reviews with media; no coupons for reviews pending moderation
-* Reminders (Pro): fixed broken unsubscribe link, unsubscribed customers are skipped
-* Reminders (Pro): fixed broken UTF-8 encoding in multipart emails
-* System Info: fixed "Change PHP Limits" never working on Apache (invalid IfModule wildcard), added CGI/FastCGI and LiteSpeed support; manual instructions updated
-* System Info: added clear notice that .user.ini changes take ~5 minutes (PHP-FPM/CGI cache) so users do not re-click "Apply Changes"
+* New (Pro): customer media strip with a "Show all media" grid on the reviews page
+* Improvement (Pro): restyled filters and sorting on the reviews page
+* Fix (Pro): invalid wpdb::prepare notice with no filter selected
+* Improvement: plugin From name/address applies to plugin emails only
+* Fix: duplicate admin/author notifications for reviews with media
+* Fix: author confirmation on manual approval
+* Fix (Pro): coupons not being issued (hook mismatch)
+* Fix (Pro): broken unsubscribe link and UTF-8 encoding in reminders
+* Fix: PHP limits on Apache; added CGI/FastCGI and LiteSpeed support
+* Improvement: notice that .user.ini changes take ~5 minutes
 
 = 1.0.7 =
-* Reviews Page (Pro): new manufacturer filter based on native WooCommerce Brands
-* Reviews Page (Pro): category and manufacturer filter lists are interdependent — only filters with reviews in the current scope are shown
-* Reviews Page (Pro): SEO template sets for Category, Manufacturer and combined filtering; HTML <title> and meta description now honor the active filters
-* Reviews Page: overlay spinner moved closer to the top of the loading overlay for better visibility
-* Review widgets (Pro): Category filter now actually filters reviews in Grid and Carousel
-* Review widgets (Pro): media modal shows the full review text instead of a truncated excerpt
-* Review widgets (Pro): "Read more" button is available even when voting is restricted; voting permission is now checked against the reviewed product
-* Review Criteria (Pro): fixed criteria not being created/edited/deleted in admin (form field name mismatch), fixed status toggle failing due to nonce mismatch
-* Review Criteria (Pro): criteria summary on the product page is now license-gated and rendered via a hook
-* Assets are now cache-busted by file modification time so browser caches stay fresh between updates
+* New (Pro): manufacturer filter (WooCommerce Brands) on the reviews page
+* Improvement (Pro): interdependent category/manufacturer filter lists
+* New (Pro): SEO template sets for filters; title/description honor filters
+* Fix (Pro): category filter in Grid and Carousel widgets
+* Fix (Pro): criteria admin CRUD and status toggle
+* Improvement: assets cache-busted by file modification time
 
 = 1.0.6 =
-* Reviews Page: filtering, sorting and pagination now work without page reload (AJAX + pushState URL updates)
-* Reviews Page: loading overlay with spinner during AJAX filtering; per-request HTTP isolation improvements
-* Reviews Page: fixed pagination broken by canonical redirect (custom rpage param) and Show more AJAX action
-* Reviews Page: fixed Date sort direction and category SEO settings not persisting
-* License module: network requests are now fully isolated from frontend and admin page rendering (offline key validation only; server calls limited to daily cron and explicit License tab actions)
-* License module: fixed invalid regex when license domain uses wildcard notation (*.example.com)
-* License module: automatic reactivation attempts are now rate-limited (once per 10 minutes)
-* Admin: file size is displayed under each media thumbnail in the review editor
+* Improvement: AJAX filtering/sorting/pagination on the reviews page
+* Fix: pagination broken by canonical redirect
+* Fix: Date sort direction and category SEO persistence
+* Change: license network requests isolated from page rendering
+* Fix: invalid regex for wildcard license domains
+* Improvement: reactivation attempts rate-limited
+* Improvement: file size shown in the admin review editor
 
 = 1.0.3 =
-* Added configurable default admin name setting (General Settings tab)
-* Fixed auto-approve mode setting not saving (missing from schema and save flow)
-* Fixed Pros & Cons toggle not saving (form field name mismatch with option key)
-* Fixed video/photo max size display in review form (trailing zeros were stripped incorrectly)
+* Added: default admin name setting
+* Fixed: auto-approve mode and Pros & Cons toggles not saving
+* Fixed: video/photo max size display in the review form
 
 = 1.0.2 =
-* Added translation support for Spanish, French, German, Polish, and Brazilian Portuguese
+* Added: Spanish, French, German, Polish and Brazilian Portuguese translations
 * Updated plugin banners and icons
 
 = 1.0.1 =
@@ -395,20 +392,17 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 = 1.0.0 =
 * Initial release
 * Photo and video uploads for WooCommerce reviews
-* Client-side video compression using MediaRecorder API
-* Automatic video thumbnail generation
-* Helpful/unhelpful voting system
+* Client-side video compression
+* Automatic video thumbnails
+* Helpful voting
 * Store reply threads
 * Reviewer avatars with crop modal
 * Schema markup for rich snippets
-* Configurable email notifications
-* Custom rating criteria system (Pro)
-* Email review reminders (Pro)
-* Review coupons (Pro)
-* Analytics dashboard (Pro)
-* Carousel and grid review layouts (Pro)
-* All Reviews page with category/rating/helpfulness filters and SEO templating (Pro)
-* Full i18n support (English, Spanish, French, Russian, German, Polish, Brazilian Portuguese)
+* Email notifications
+* Custom rating criteria, reminders, coupons, analytics (Pro)
+* All Reviews page with filters and SEO templating (Pro)
+* Carousel and grid layouts (Pro)
+* Full i18n support (7 languages)
 
 == Upgrade Notice ==
 

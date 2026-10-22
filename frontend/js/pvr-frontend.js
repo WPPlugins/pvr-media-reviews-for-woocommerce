@@ -3981,13 +3981,23 @@
             clearReviewTextAndRating(form);
 
             // 2. If review saved successfully, start uploading media
+            var mediaIds = [];
+            var failedUploads = 0;
             if (commentId && window.PVREVUpload && typeof window.PVREVUpload.uploadPending === 'function' && window.PVREVUpload.hasPendingItems()) {
                 if (submitButton) {
                     submitButton.textContent = getText('review_uploading_media', 'Uploading media...');
                 }
 
                 // Associate with commentId
-                var mediaIds = await window.PVREVUpload.uploadPending(commentId);
+                var uploadResult = await window.PVREVUpload.uploadPending(commentId);
+                // New contract: { mediaIds, failed, total }. Tolerate the
+                // legacy plain array for safety.
+                if (uploadResult && typeof uploadResult === 'object' && !Array.isArray(uploadResult)) {
+                    mediaIds = Array.isArray(uploadResult.mediaIds) ? uploadResult.mediaIds : [];
+                    failedUploads = parseInt(uploadResult.failed, 10) || 0;
+                } else if (Array.isArray(uploadResult)) {
+                    mediaIds = uploadResult;
+                }
 
                 // 3. Notify server that uploads are finished (so it can send emails)
                 await pvrAjax('pvrev_finish_uploads', {
@@ -4000,7 +4010,10 @@
             appendReviewFromResponse(data);
 
             if (window.PVREVUpload && typeof window.PVREVUpload.showThankYou === 'function') {
-                window.PVREVUpload.showThankYou();
+                // The review itself IS submitted — never turn this into an
+                // error screen. Partial upload failures are surfaced inside
+                // the thank-you screen with a retry.
+                window.PVREVUpload.showThankYou({ failed: failedUploads });
             }
 
             var reviewModal = document.getElementById('pvr-review-form-modal');
@@ -4037,7 +4050,11 @@
                     thankyouClose.addEventListener('click', closeThankYouModal);
                 }
 
-                window.setTimeout(closeThankYouModal, 5000);
+                // The review itself IS submitted — never auto-close the modal
+                // while some media failed: the user needs the retry.
+                if (failedUploads === 0) {
+                    window.setTimeout(closeThankYouModal, 5000);
+                }
             }
         } catch (error) {
             var errMsg = error && error.message ? error.message : getText('review_submit_failed', 'Failed to submit review');

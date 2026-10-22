@@ -1389,5 +1389,8 @@
   "Parent review %d not found in this file — reply skipped.": "Родительский отзыв %d не найден в этом файле — ответ пропущен.",
   "Replies skipped (parent review missing)": "Пропущено ответов (нет родительского отзыва)",
   "Reply queue limit reached — reply row skipped.": "Достигнут лимит очереди ответов — строка ответа пропущена.",
-  "Review ID (source file)": "ID отзыва (в файле-источнике)"
+  "Review ID (source file)": "ID отзыва (в файле-источнике)",
+  "Your review has been submitted, but some media files failed to upload. You can retry.": "Ваш отзыв отправлен, но часть медиафайлов не удалось загрузить. Можно повторить попытку.",
+  "Retry upload": "Повторить загрузку",
+  "All media uploaded successfully.": "Все медиафайлы успешно загружены."
 }

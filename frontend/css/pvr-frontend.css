@@ -316,7 +316,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 5px;
   z-index: 100001;
 }
 
@@ -1668,7 +1668,9 @@
   color: var(--pvr-text-color);
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  /* nowrap stretched the identity row past the viewport on mobile —
+     long product names must wrap instead of forcing min-content width. */
+  overflow-wrap: anywhere;
 }
 
 .pvr-form__meta {
@@ -2159,6 +2161,29 @@
 
 .pvr-form input{
   outline: 0 !important;
+}
+
+/* Class-scoped text inputs: themes (Astra et al.) style input[type=...]
+   with the same specificity as the shared .pvr-form input rule above and
+   win by loading later — that is how sharp corners and theme borders
+   replaced the form look on client sites. Same declarations as the
+   textarea so the fields match. */
+.pvr-form .pvr-form__input,
+.pvr-reply-form .pvr-form__input {
+  border: 1px solid rgba(203, 213, 225, 0.9);
+  border-radius: 16px;
+  background: #ffffff;
+  color: var(--pvr-text-color);
+  padding: 12px 14px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+  box-shadow: none;
+}
+
+.pvr-form .pvr-form__input:focus,
+.pvr-reply-form .pvr-form__input:focus {
+  border-color: var(--pvr-accent-color);
 }
 
 .pvr-rating-input {
@@ -2771,6 +2796,54 @@
   color: var(--pvr-muted-color, #6b7280);
   margin: 0;
   line-height: 1.5;
+}
+
+/* Partial upload failure notice: the review IS submitted, so this stays
+   inside the thank-you screen (never an error screen) and offers a retry. */
+.pvr-thankyou__warning {
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.08);
+  border-radius: 12px;
+  box-sizing: border-box;
+}
+
+.pvr-thankyou__warning-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--pvr-text-color, #1f2937);
+}
+
+.pvr-thankyou__warning-actions {
+  display: flex;
+  justify-content: center;
+}
+
+.pvr-thankyou__retry {
+  padding: 8px 22px;
+  border-radius: 999px;
+  border: none;
+  background: var(--pvr-accent-color, #2563eb);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.pvr-thankyou__retry:hover {
+  opacity: 0.88;
+}
+
+.pvr-thankyou__retry:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .pvr-thankyou__close {

@@ -23,6 +23,10 @@
     var currentXhr = null;
     var isCancelled = false;
     var watermarkImagePromise = null;
+    // Comment the current upload round belongs to (retry after partial
+    // failures re-runs the round against the same review).
+    var lastCommentId = 0;
+    var retryBusy = false;
 
     function getText(key, fallback) {
         if (window.PVREV && window.PVREV.i18n && window.PVREV.i18n[key]) {
@@ -478,11 +482,122 @@
         form.classList.add('pvr-form--uploading');
     }
 
-    function showThankYou() {
+    function showThankYou(result) {
         var form = getForm();
         if (!form) return;
         form.classList.remove('pvr-form--uploading');
         form.classList.add('pvr-form--thankyou');
+        var failed = 0;
+        if (result && typeof result === 'object') {
+            failed = parseInt(result.failed, 10) || 0;
+        }
+        renderThankYouNotice(failed);
+    }
+
+    function getThankYouRoot() {
+        return document.getElementById('pvr-thankyou');
+    }
+
+    function removeThankYouNotice() {
+        var root = getThankYouRoot();
+        var warn = root ? root.querySelector('.pvr-thankyou__warning') : null;
+        if (warn) {
+            warn.parentNode.removeChild(warn);
+        }
+    }
+
+    function hasUnuploadedItems() {
+        return state.items.some(function(item) {
+            return !item.uploaded;
+        });
+    }
+
+    /**
+     * Partial-upload notice inside the thank-you screen: the review IS
+     * submitted, so this must never become an error screen — it only
+     * reports the failed files and offers a retry.
+     */
+    function renderThankYouNotice(failed) {
+        var root = getThankYouRoot();
+        if (!root) return;
+        removeThankYouNotice();
+        if (!failed || failed <= 0) {
+            return;
+        }
+
+        var warning = document.createElement('div');
+        warning.className = 'pvr-thankyou__warning';
+
+        var text = document.createElement('p');
+        text.className = 'pvr-thankyou__warning-text';
+        text.textContent = getText(
+            'thankyou_media_failed',
+            'Your review has been submitted, but some media files failed to upload.'
+        ) + ' (' + failed + ')';
+        warning.appendChild(text);
+
+        if (lastCommentId > 0 && hasUnuploadedItems()) {
+            var actions = document.createElement('div');
+            actions.className = 'pvr-thankyou__warning-actions';
+
+            var retry = document.createElement('button');
+            retry.type = 'button';
+            retry.className = 'pvr-btn pvr-thankyou__retry';
+            retry.id = 'pvr-thankyou-retry';
+            retry.textContent = getText('thankyou_retry_upload', 'Retry upload');
+            retry.addEventListener('click', retryFailedUploads);
+            actions.appendChild(retry);
+
+            warning.appendChild(actions);
+        }
+
+        var closeBtn = document.getElementById('pvr-thankyou-close');
+        if (closeBtn && closeBtn.parentNode === root) {
+            root.insertBefore(warning, closeBtn);
+        } else {
+            root.appendChild(warning);
+        }
+    }
+
+    function retryFailedUploads() {
+        if (retryBusy || !lastCommentId || !hasUnuploadedItems()) {
+            return;
+        }
+        retryBusy = true;
+        var retryBtn = document.getElementById('pvr-thankyou-retry');
+        if (retryBtn) {
+            retryBtn.disabled = true;
+            retryBtn.classList.add('pvr-is-loading');
+        }
+
+        uploadPendingItems(lastCommentId).then(function (result) {
+            var failed = (result && typeof result === 'object') ? (parseInt(result.failed, 10) || 0) : 0;
+            if (typeof window.pvrAjax === 'function') {
+                window.pvrAjax('pvrev_finish_uploads', {
+                    comment_id: lastCommentId,
+                    media_ids: state.mediaIds.join(','),
+                    nonce: (window.PVREV && window.PVREV.nonces ? window.PVREV.nonces.submit_review : (window.PVREV.nonce || ''))
+                }).catch(function () {});
+            }
+            if (failed === 0) {
+                removeThankYouNotice();
+                if (window.pvrShowSuccess) {
+                    window.pvrShowSuccess(getText('thankyou_media_complete', 'All media uploaded successfully.'));
+                }
+            } else {
+                renderThankYouNotice(failed);
+            }
+        }).catch(function () {
+            if (window.pvrShowError) {
+                window.pvrShowError(getText('upload_failed', 'Upload failed'));
+            }
+        }).then(function () {
+            retryBusy = false;
+            if (retryBtn) {
+                retryBtn.disabled = false;
+                retryBtn.classList.remove('pvr-is-loading');
+            }
+        });
     }
 
     function resetFormMode() {
@@ -1034,8 +1149,10 @@
         var videos;
         var total;
         var completed = 0;
+        var failed = 0;
 
         isCancelled = false;
+        lastCommentId = parseInt(commentId, 10) || 0;
 
         photos = state.items.filter(function(item) {
             return !item.uploaded && item.type === 'photo';
@@ -1050,7 +1167,7 @@
 
         if (!total) {
             syncMediaIdsInput();
-            return state.mediaIds.slice();
+            return { mediaIds: state.mediaIds.slice(), failed: 0, total: 0 };
         }
 
         showUploadMode();
@@ -1090,9 +1207,17 @@
                     elements.progressBar = savedBar;
                     elements.progressText = savedText;
                     resetFormMode();
-                    return state.mediaIds.slice();
+                    return { mediaIds: state.mediaIds.slice(), failed: 0, total: 0 };
                 }
+                // Previously this failure was swallowed silently: the file
+                // was skipped without any visible error and the flow still
+                // ended on the success screen.
+                failed += 1;
                 payloads.push(null);
+                var badItem = queue[q];
+                var badLabel = (badItem && badItem.name) || getText('upload_file', 'file');
+                var badErr = (err && err.message) ? err.message : getText('upload_failed', 'Upload failed');
+                showError(badLabel + ': ' + badErr);
             }
         }
 
@@ -1101,7 +1226,7 @@
             elements.progressBar = savedBar;
             elements.progressText = savedText;
             resetFormMode();
-            return state.mediaIds.slice();
+            return { mediaIds: state.mediaIds.slice(), failed: 0, total: 0 };
         }
 
         var actualTotalBytes = 0;
@@ -1169,12 +1294,13 @@
                         elements.progressBar = savedBar;
                         elements.progressText = savedText;
                         resetFormMode();
-                        return state.mediaIds.slice();
+                        return { mediaIds: state.mediaIds.slice(), failed: 0, total: 0 };
                     }
                     if (!item.uploaded) {
                         setItemStatus(item, 'ready');
                     }
                     setItemProgress(item, 0);
+                    failed += 1;
                     var fileLabel = item.name || getText('upload_file', 'file');
                     var errMsg = (error && error.message) ? error.message : getText('upload_failed', 'Upload failed');
                     showError(fileLabel + ': ' + errMsg);
@@ -1185,7 +1311,7 @@
 
             if (isCancelled) {
                 resetFormMode();
-                return state.mediaIds.slice();
+                return { mediaIds: state.mediaIds.slice(), failed: 0, total: 0 };
             }
 
             updateProgress(100);
@@ -1197,7 +1323,7 @@
             elements.progressText = savedText;
             hideProgress();
         }
-        return state.mediaIds.slice();
+        return { mediaIds: state.mediaIds.slice(), failed: failed, total: total };
     }
 
     function getVideoDuration(file) {
@@ -1446,6 +1572,8 @@
 
         reset: function() {
             resetState();
+            removeThankYouNotice();
+            lastCommentId = 0;
             if (elements.preview) {
                 elements.preview.innerHTML = '';
             }
@@ -1468,8 +1596,8 @@
             cancelUpload();
         },
 
-        showThankYou: function() {
-            showThankYou();
+        showThankYou: function(result) {
+            showThankYou(result);
         },
 
         resetFormMode: function() {

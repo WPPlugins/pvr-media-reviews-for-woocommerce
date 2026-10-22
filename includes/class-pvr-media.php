@@ -458,10 +458,11 @@ class PVREV_Media {
 				// Guests have no identity beyond their upload token's IP
 				// binding: a guest comment may receive media only from the
 				// address that submitted it, so sequential comment IDs from
-				// other visitors cannot be targeted.
+				// other visitors cannot be targeted. Same resolver as the
+				// submit side — REMOTE_ADDR alone breaks behind a reverse
+				// proxy / Cloudflare, where it is the proxy's address.
 				$comment_ip = (string) $comment->comment_author_IP;
-				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Same normalization wp_new_comment applies to REMOTE_ADDR.
-				$current_ip = preg_replace( '/[^0-9a-fA-F:., ]/', '', (string) wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
+				$current_ip = PVREV_Hooks::get_client_ip();
 				if ( '' === $comment_ip || ! hash_equals( $comment_ip, $current_ip ) ) {
 					$comment_id = 0;
 				}
@@ -512,17 +513,22 @@ class PVREV_Media {
 				$thumbnail_path = self::save_uploaded_video_thumbnail( $target_dir, $filename );
 			}
 
+			// Variant paths come back from ensure_photo_variants() as paths
+			// relative to uploads; str_replace( basedir, baseurl, ... ) here
+			// was a no-op on them and esc_url() turned the bare relative path
+			// into "http://pvr-reviews/...". get_media_url() resolves both
+			// relative and absolute paths correctly.
 			$thumbnail_url = null;
 			if ( ! empty( $thumbnail_path ) ) {
-				$thumbnail_url = str_replace( trailingslashit( $upload['basedir'] ), trailingslashit( $upload['baseurl'] ), $thumbnail_path );
+				$thumbnail_url = self::get_media_url( $thumbnail_path );
 			}
 			$large_url = null;
 			if ( ! empty( $large_path ) ) {
-				$large_url = str_replace( trailingslashit( $upload['basedir'] ), trailingslashit( $upload['baseurl'] ), $large_path );
+				$large_url = self::get_media_url( $large_path );
 			}
 			$popup_url = null;
 			if ( ! empty( $popup_path ) ) {
-				$popup_url = str_replace( trailingslashit( $upload['basedir'] ), trailingslashit( $upload['baseurl'] ), $popup_path );
+				$popup_url = self::get_media_url( $popup_path );
 			}
 
 		$table = $wpdb->pvr_media;

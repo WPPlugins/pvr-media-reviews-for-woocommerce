@@ -1375,5 +1375,8 @@
   "Parent review %d not found in this file — reply skipped.": "Reseña principal %d no encontrada en este archivo — respuesta omitida.",
   "Replies skipped (parent review missing)": "Respuestas omitidas (falta la reseña principal)",
   "Reply queue limit reached — reply row skipped.": "Se alcanzó el límite de la cola de respuestas — fila de respuesta omitida.",
-  "Review ID (source file)": "ID de reseña (archivo de origen)"
+  "Review ID (source file)": "ID de reseña (archivo de origen)",
+  "Your review has been submitted, but some media files failed to upload. You can retry.": "Tu reseña se ha enviado, pero algunos archivos multimedia no se pudieron cargar. Puedes reintentarlo.",
+  "Retry upload": "Reintentar subida",
+  "All media uploaded successfully.": "Todos los archivos multimedia se subieron correctamente."
 }

@@ -1471,6 +1471,9 @@ class PVREV_Hooks {
 				'permission_denied_vote'   => __( 'You do not have permission to vote.', 'pvr-media-reviews-for-woocommerce' ),
 				'picker_no_results'        => __( 'No products found', 'pvr-media-reviews-for-woocommerce' ),
 				'picker_select_product'    => __( 'Please select a product first', 'pvr-media-reviews-for-woocommerce' ),
+				'thankyou_media_failed'    => __( 'Your review has been submitted, but some media files failed to upload. You can retry.', 'pvr-media-reviews-for-woocommerce' ),
+				'thankyou_retry_upload'    => __( 'Retry upload', 'pvr-media-reviews-for-woocommerce' ),
+				'thankyou_media_complete'  => __( 'All media uploaded successfully.', 'pvr-media-reviews-for-woocommerce' ),
             ],
         ];
 

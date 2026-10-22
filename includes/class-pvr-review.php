@@ -326,6 +326,10 @@ class PVREV_Review {
 				'comment_author'       => $author_name,
 				'comment_author_email' => $author_email,
 				'comment_author_url'   => '',
+				// wp_insert_comment() does not fill the IP (unlike
+				// wp_new_comment()); guest media attach in PVREV_Media
+				// compares this value with the upload request's IP.
+				'comment_author_IP'    => PVREV_Hooks::get_client_ip(),
 				'comment_content'      => $content,
 				'comment_type'         => 'review',
 				'comment_parent'       => 0,

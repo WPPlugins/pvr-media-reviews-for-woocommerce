@@ -1393,5 +1393,8 @@
   "Parent review %d not found in this file — reply skipped.": "Parent review %d not found in this file — reply skipped.",
   "Replies skipped (parent review missing)": "Replies skipped (parent review missing)",
   "Reply queue limit reached — reply row skipped.": "Reply queue limit reached — reply row skipped.",
-  "Review ID (source file)": "Review ID (source file)"
+  "Review ID (source file)": "Review ID (source file)",
+  "Your review has been submitted, but some media files failed to upload. You can retry.": "Your review has been submitted, but some media files failed to upload. You can retry.",
+  "Retry upload": "Retry upload",
+  "All media uploaded successfully.": "All media uploaded successfully."
 }
