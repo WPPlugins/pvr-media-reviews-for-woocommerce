@@ -334,6 +334,7 @@
   width: 100%;
   max-height: min(90vh, 900px);
   overflow: hidden;
+  overscroll-behavior: contain;
   border-radius: 24px;
   display: flex;
   flex-direction: column;
@@ -386,6 +387,7 @@
   width: min(560px, 100%);
   max-height: min(90vh, 700px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 24px;
 }
 
@@ -579,15 +581,23 @@
 
 .pvr-media-grid-modal__dialog {
   width: 100vw;
+  /* dvh follows the dynamic browser UI on mobile: 100vh is measured against
+     the toolbar-HIDDEN viewport, so showing/hiding the URL bar resized the
+     visible area and shifted the dialog. vh stays as the legacy fallback. */
   height: 100vh;
+  height: 100dvh;
   max-height: none;
   background: #fff;
   border-radius: 0;
   padding: 20px;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  /* The dialog is the scroll container: the ribbon grows downward without
+     limit instead of being squeezed into one screen. */
+  overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .pvr-media-grid-modal__title {
@@ -619,19 +629,34 @@
 }
 
 .pvr-media-grid-modal__grid {
-  overflow-y: auto;
-  overflow-x: hidden;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
   align-content: start;
+  align-items: start;
+  grid-auto-rows: max-content;
   padding: 4px;
   width: 97vw;
   margin: 0 auto;
-  flex: 1 1 0;
-  min-height: 0;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
+  /* Natural height: the grid is never squeezed into the viewport — it
+     simply grows and the dialog scrolls (see __dialog). */
+  flex: 1 0 auto;
+}
+
+/* WebKit/Safari does not feed aspect-ratio transferred sizes into grid
+   track intrinsic sizing — rows stayed short and tiles overlapped. An
+   in-flow ::before spacer makes the 3:4 tile height part of normal flow,
+   so every engine sizes the row track from the real tile box. */
+.pvr-media-grid-modal__grid .pvr-grid-media-item::before {
+  content: "";
+  display: block;
+  padding-top: 133.333%;
+}
+
+.pvr-media-grid-modal__grid .pvr-grid-skeleton::before {
+  content: "";
+  display: block;
+  padding-top: 133.333%;
 }
 
 .pvr-grid-media-item {
@@ -2892,9 +2917,12 @@ body.pvr-modal-open {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   width: 100vw;
+  /* Same dvh rationale as .pvr-media-grid-modal__dialog. */
   height: 100vh;
+  height: 100dvh;
   max-height: none;
   overflow: hidden;
+  overscroll-behavior: contain;
   box-shadow: none;
 }
 
@@ -3234,6 +3262,7 @@ body.pvr-modal-open {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  overscroll-behavior: contain;
   padding: 12px;
   padding-bottom: 40px;
   overflow-y: auto;
@@ -3252,6 +3281,7 @@ body.pvr-modal-open {
   display: flex;
   gap: 5px;
   padding: 4px 4px 10px;
+  overscroll-behavior-x: contain;
   overflow-x: auto;
   scrollbar-width: thin;
   min-height: fit-content;
@@ -3568,20 +3598,22 @@ body.pvr-modal-open {
     grid-template-columns: 1fr;
     width: 100vw;
     height: 100vh;
+    height: 100dvh;
     max-height: none;
     border-radius: 0;
   }
 
   .pvr-media-modal__media {
     height: 100vh;
+    height: 100dvh;
   }
 
   .pvr-media-modal__image,
   .pvr-media-modal__video {
-    max-width: none !important;
     width: 100%;
     height: auto;
     min-height: 60vh;
+    min-height: 60dvh;
     object-fit: cover;
     object-position: center center;
   }
@@ -3741,6 +3773,8 @@ body.pvr-modal-open {
     right: 0;
     z-index: 15;
     height: 80vh;
+    height: 80dvh;
+    overscroll-behavior: contain;
     background: #fff;
     border-radius: 16px 16px 0 0;
     transform: translateY(100%);
@@ -3800,6 +3834,7 @@ body.pvr-modal-open {
     flex: 1;
     overflow-y: auto;
     overflow-x: hidden;
+    overscroll-behavior: contain;
     padding: 0 12px 16px;
     display: flex;
     flex-direction: column;
@@ -4248,6 +4283,53 @@ body.pvr-modal-open {
     }
 }
 
+/* Mobile: the review form opens full-screen without insets. The floating
+   close button (absolutely positioned over the dialog edge) has no room
+   there, so it moves INSIDE the form header area. */
+@media (max-width: 640px) {
+    .pvr-review-form-modal {
+        padding: 0;
+        align-items: stretch;
+    }
+
+    .pvr-review-form-modal__wrapper {
+        width: 100%;
+    }
+
+    .pvr-review-form-modal__dialog {
+        width: 100%;
+        max-height: none;
+        height: 100%;
+        border-radius: 0;
+    }
+
+    .pvr-review-form-modal .pvr-form-section {
+        flex: 1;
+        min-height: 0;
+        border: none;
+        border-radius: 0;
+    }
+
+    .pvr-review-form-modal__close {
+        top: 10px;
+        right: 10px;
+        background: var(--pvr-surface-color, #f8fafc);
+    }
+
+    /* The subtitle pushes the header button out of the row on phones. */
+    .pvr-list-subtitle {
+        display: none;
+    }
+
+    /* Stack title above the button on phones: flex-start keeps the button
+       at its natural width instead of squeezing it beside the title. */
+    .pvr-list-header {
+        align-items: flex-start;
+        justify-content: space-between;
+        flex-direction: column;
+    }
+}
+
 .pvr-compress-overlay {
     position: fixed;
     top: 0;
@@ -4432,6 +4514,17 @@ body.pvr-modal-open {
     background: var(--pvr-surface-color, #f8fafc);
     color: var(--pvr-text-color, #111827);
     border: 1px solid var(--pvr-border-color, #e5e7eb);
+}
+
+/* Icon libraries loaded from CDN (Font Awesome et al.) reset svg width to 0
+   !important — which also hits our inline button icons. Inline width cannot
+   win that fight, but min-width can: the box grows back to the icon size. */
+.pvr-compress-btn svg {
+    min-width: 16px;
+    min-height: 16px;
+    width: 16px;
+    height: 16px;
+    display: block;
 }
 
 .pvr-compress-btn--icon:hover {

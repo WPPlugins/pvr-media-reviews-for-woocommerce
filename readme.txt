@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.2.8
+Stable tag: 1.2.9
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -173,6 +173,12 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.2.9 =
+* Fix: review details modal no longer shifts on mobile when the browser address bar shows or hides
+* Fix: all-media grid tiles overlapping — the grid modal now scrolls its window instead of squeezing everything onto one screen
+* Improvement: product mini-card in the details modal looks identical on every page (all-reviews hub, My Reviews)
+* Improvement: reviews list header stacks vertically on phones so the "Write a review" button is not squeezed
 
 = 1.2.8 =
 * Fix: photo and video uploads not attaching to reviews

@@ -95,6 +95,38 @@
             document.body.classList.remove('pvr-modal-open');
         }
     }
+
+    // Mobile browsers move their URL bar when the root scroller pans — even
+    // with overflow:hidden on body (an iOS quirk) — and that resize shifts
+    // the fixed modal layout (details modal slides under the browser chrome
+    // mid-swipe). While any plugin modal is open, block touch pan gestures
+    // unless they start inside a scrollable element of the modal itself, so
+    // swipes never reach the root scroller.
+    function pvrTouchCanScroll(el) {
+        while (el && el !== document.documentElement && el !== document.body) {
+            if (el.nodeType === Node.ELEMENT_NODE) {
+                var style = window.getComputedStyle(el);
+                var scrollY = (style.overflowY === 'auto' || style.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1;
+                var scrollX = (style.overflowX === 'auto' || style.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 1;
+                if (scrollY || scrollX) {
+                    return true;
+                }
+            }
+            el = el.parentNode;
+        }
+        return false;
+    }
+
+    document.addEventListener('touchmove', function(event) {
+        if (!document.body.classList.contains('pvr-modal-open')) {
+            return;
+        }
+        if (pvrTouchCanScroll(event.target)) {
+            return;
+        }
+        event.preventDefault();
+    }, { passive: false });
+
     var DragScrollManager = {
         instances: new WeakMap(),
         CLICK_PREVENTION_THRESHOLD: 10,
@@ -2497,13 +2529,13 @@
                         schedulePrefetch();
                     }
 
-                    // Keep filling until the grid can scroll, otherwise the
+                    // Keep filling until the dialog can scroll, otherwise the
                     // scroll trigger would never fire and the ribbon dead-ends.
                     // Hidden warm-built grids must not auto-fill (no layout).
                     if (
                         overlay.style.display !== 'none' &&
                         renderedCount < totalItems &&
-                        grid.scrollHeight <= grid.clientHeight
+                        dialog.scrollHeight <= dialog.clientHeight
                     ) {
                         loadBatch();
                     }
@@ -2530,12 +2562,14 @@
                 });
         }
 
-        grid.addEventListener('scroll', function() {
+        // The dialog is the scroll container (the grid grows naturally inside
+        // it), so the infinite ribbon listens there.
+        dialog.addEventListener('scroll', function() {
             if (renderedCount >= totalItems || isRenderingBatch) return;
             // Start loading ~1.5 viewport-heights before the end so the next
             // batch (and its thumbnails) has time to arrive on slow links.
-            var lookahead = Math.max(grid.clientHeight * 1.5, 400);
-            if (grid.scrollTop + grid.clientHeight >= grid.scrollHeight - lookahead) loadBatch();
+            var lookahead = Math.max(dialog.clientHeight * 1.5, 400);
+            if (dialog.scrollTop + dialog.clientHeight >= dialog.scrollHeight - lookahead) loadBatch();
         });
 
         closeButton.addEventListener('click', closeProductMediaGridModal);
@@ -2546,12 +2580,12 @@
         dialog.addEventListener('click', function(event) { event.stopPropagation(); });
 
         overlay.addEventListener('wheel', function(event) {
-            if (grid.contains(event.target) && grid.scrollHeight > grid.clientHeight) return;
+            if (dialog.contains(event.target) && dialog.scrollHeight > dialog.clientHeight) return;
             event.preventDefault();
         }, { passive: false });
 
         overlay.addEventListener('touchmove', function(event) {
-            if (grid.contains(event.target) && grid.scrollHeight > grid.clientHeight) return;
+            if (dialog.contains(event.target) && dialog.scrollHeight > dialog.clientHeight) return;
             event.preventDefault();
         }, { passive: false });
 
@@ -2783,20 +2817,65 @@
      *                                     which the clone drops)
      *   .pvr-all-reviews-card__product  — hub all-reviews card
      *   .pvr-my-review-card__product    — My Account → My Reviews card
+     *
+     * Hub/My Reviews cards carry their own product markup and card-specific
+     * styles (fixed-width centered column etc.). The modal must show the
+     * SAME canonical product row as every other page, so the CLONE is
+     * reclassed to the canonical .pvr-review__product-link set. Only the
+     * clone is touched — the page card keeps its own classes and styling.
      */
-    function cloneProductBlock(reviewItem) {
-        var selectors = [
-            '.pvr-review__product-link',
-            '.pvr-all-reviews-card__product',
-            '.pvr-my-review-card__product'
-        ];
-        for (var i = 0; i < selectors.length; i++) {
-            var block = cloneReviewBlock(reviewItem, selectors[i], 'pvr-media-modal__product');
-            if (block) {
-                block.classList.remove('pvr-review__product-link--hidden');
-                return block;
+    function normalizeProductBlockClone(clone, prefix, nameSource) {
+        var link = clone.querySelector('a');
+        var img = clone.querySelector('img');
+        var name = null;
+
+        if (nameSource) {
+            // My Reviews keeps the name outside the product block, and as a
+            // nested link — a link inside a link is invalid, so rebuild it
+            // as a plain span.
+            name = document.createElement('span');
+            name.className = 'pvr-review__product-name';
+            name.textContent = nameSource.textContent || '';
+        } else if (prefix) {
+            name = clone.querySelector('.' + prefix + '-name');
+        }
+
+        var target = link || clone;
+        target.className = 'pvr-review__product-link pvr-media-modal__product';
+
+        if (img) {
+            img.classList.remove(prefix + '-img');
+            img.classList.add('pvr-review__product-img');
+        }
+
+        if (name) {
+            name.className = 'pvr-review__product-name';
+            if (name.parentNode !== target) {
+                target.appendChild(name);
             }
         }
+
+        return target;
+    }
+
+    function cloneProductBlock(reviewItem) {
+        var block = cloneReviewBlock(reviewItem, '.pvr-review__product-link', 'pvr-media-modal__product');
+        if (block) {
+            block.classList.remove('pvr-review__product-link--hidden');
+            return block;
+        }
+
+        block = cloneReviewBlock(reviewItem, '.pvr-all-reviews-card__product', 'pvr-media-modal__product');
+        if (block) {
+            return normalizeProductBlockClone(block, 'pvr-all-reviews-card__product', null);
+        }
+
+        block = cloneReviewBlock(reviewItem, '.pvr-my-review-card__product', 'pvr-media-modal__product');
+        if (block) {
+            var name = reviewItem ? reviewItem.querySelector('.pvr-my-review-card__product-name') : null;
+            return normalizeProductBlockClone(block, 'pvr-my-review-card__product', name);
+        }
+
         return null;
     }
 
