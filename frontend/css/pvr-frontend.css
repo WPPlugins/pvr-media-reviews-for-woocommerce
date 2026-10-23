@@ -3155,54 +3155,68 @@ body.pvr-modal-open {
   pointer-events: none;
 }
 
-.pvr-video-control__seek {
+/* Theme-proof seek bar: themes style input[type="range"] with their own
+   background/height (attribute selectors outweight the bare class) — the
+   input then paints a second bar over the custom track ("doubled" seek
+   bar) and recolors the thumb. Pin every visual layer explicitly; the
+   doubled-bar sources (input background/border) get !important. */
+.pvr-media-modal__video-controls .pvr-video-control__seek {
   position: relative;
   z-index: 2;
   width: 100%;
+  height: 18px;
   margin: 0;
-  background: transparent;
-  -webkit-appearance: none;
-  appearance: none;
+  padding: 0;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none;
+  -webkit-appearance: none !important;
+  appearance: none !important;
   cursor: pointer;
 }
 
-.pvr-video-control__seek::-webkit-slider-runnable-track {
+.pvr-media-modal__video-controls .pvr-video-control__seek::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 999px;
+  border: none;
+  box-shadow: none;
   background: linear-gradient(to right, #ff2f52 0 var(--pvr-played-pct), rgba(255, 255, 255, 0) var(--pvr-played-pct) 100%);
 }
 
-.pvr-video-control__seek::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  margin-top: -4px;
-  background: #ffffff;
-  border: none;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15);
+.pvr-media-modal__video-controls .pvr-video-control__seek::-webkit-slider-thumb {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  width: 12px !important;
+  height: 12px !important;
+  border-radius: 50% !important;
+  margin-top: -4px !important;
+  background: #ffffff !important;
+  border: none !important;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15) !important;
 }
 
-.pvr-video-control__seek::-moz-range-track {
+.pvr-media-modal__video-controls .pvr-video-control__seek::-moz-range-track {
   height: 4px;
   border-radius: 999px;
+  border: none;
+  box-shadow: none;
   background: rgba(255, 255, 255, 0.12);
 }
 
-.pvr-video-control__seek::-moz-range-progress {
+.pvr-media-modal__video-controls .pvr-video-control__seek::-moz-range-progress {
   height: 4px;
   border-radius: 999px;
   background: #ff2f52;
 }
 
-.pvr-video-control__seek::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #ffffff;
-  border: none;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15);
+.pvr-media-modal__video-controls .pvr-video-control__seek::-moz-range-thumb {
+  width: 12px !important;
+  height: 12px !important;
+  border-radius: 50% !important;
+  background: #ffffff !important;
+  border: none !important;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15) !important;
 }
 
 .pvr-media-modal__nav {

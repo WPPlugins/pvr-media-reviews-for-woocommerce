@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.2.9
+Stable tag: 1.2.10
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -173,6 +173,9 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.2.10 =
+* Fix: video seek bar rendering as a doubled bar with a recolored thumb on themes that style input[type=range]
 
 = 1.2.9 =
 * Fix: review details modal no longer shifts on mobile when the browser address bar shows or hides
