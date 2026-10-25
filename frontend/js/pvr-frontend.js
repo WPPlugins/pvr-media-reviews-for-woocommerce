@@ -2259,10 +2259,28 @@
                 }
 
                 var loads = collectPlaceholders();
-                var parent = loads.length ? loads[0].parentNode : getReviewContainer();
-                var ref = loads.length ? loads[0] : null;
-                while (incoming.firstChild) {
-                    parent.insertBefore(incoming.firstChild, ref);
+                // Reuse a real card of this comment that is already in the
+                // DOM (earlier landing / batch loader) instead of inserting a
+                // duplicate copy — the duplicate would inflate the
+                // flip-through and drift the counter.
+                var existingReal = null;
+                var allCards = document.querySelectorAll('.pvr-review-item');
+                for (var c = 0; c < allCards.length; c++) {
+                    if (allCards[c].getAttribute('data-comment-id') === commentId
+                        && !allCards[c].classList.contains('pvr-review-item--loading')
+                    ) {
+                        existingReal = allCards[c];
+                        break;
+                    }
+                }
+                if (existingReal) {
+                    newReview = existingReal;
+                } else {
+                    var parent = loads.length ? loads[0].parentNode : getReviewContainer();
+                    var ref = loads.length ? loads[0] : null;
+                    while (incoming.firstChild) {
+                        parent.insertBefore(incoming.firstChild, ref);
+                    }
                 }
 
                 var modal = activeLightbox;
@@ -3082,8 +3100,13 @@
                                 renderCurrentMedia();
                             }
                         }
-                        if (!added && !loaderHasPrev) {
-                            // Canonical start reached — wrap to the last media.
+                        if (!added && !loaderHasPrev && loaderPendingBackward) {
+                            // Click-driven Prev reached the canonical start —
+                            // honour the click with the canonical wrap. A
+                            // background prefetch (ensureMoreTriggers) must
+                            // never navigate: it only marks the edge and
+                            // leaves the viewer's position alone.
+                            loaderPendingBackward = false;
                             currentIndex = mediaTriggers.length - 1;
                             renderCurrentMedia();
                         }
@@ -3174,6 +3197,7 @@
         }
 
         function updateNavigationState() {
+            pruneDetachedTriggers();
             var hasMultiple = mediaTriggers.length > 1;
 
             prevButton.disabled = !hasMultiple;
@@ -3366,7 +3390,38 @@
             }
         }
 
+        // Drop detached triggers (their cards were removed from the DOM in
+        // the background) keeping the user's position: rendering a detached
+        // trigger is a silent no-op, so navigation would appear to skip items.
+        function pruneDetachedTriggers() {
+            var attached = [];
+            var i;
+            for (i = 0; i < mediaTriggers.length; i++) {
+                if (mediaTriggers[i].closest('.pvr-review-item')) {
+                    attached.push(mediaTriggers[i]);
+                }
+            }
+            if (attached.length === mediaTriggers.length) {
+                return;
+            }
+            var wasCurrent = mediaTriggers[currentIndex];
+            var stillHere = -1;
+            for (i = 0; i < attached.length; i++) {
+                if (attached[i] === wasCurrent) {
+                    stillHere = i;
+                    break;
+                }
+            }
+            mediaTriggers = attached;
+            if (stillHere >= 0) {
+                currentIndex = stillHere;
+            } else if (currentIndex > mediaTriggers.length - 1) {
+                currentIndex = Math.max(mediaTriggers.length - 1, 0);
+            }
+        }
+
         function renderCurrentMedia() {
+            pruneDetachedTriggers();
             var currentTrigger = mediaTriggers[currentIndex];
             var currentReview = currentTrigger ? currentTrigger.closest('.pvr-review-item') : null;
             var commentId = currentReview ? (currentReview.dataset.commentId || '') : '';
@@ -3620,8 +3675,9 @@
 
             var newTriggers = collectReviewMedia(newCard);
             var target = null;
+            var currentMediaId = null;
             if (currentWasPlaceholder && oldCurrent) {
-                var currentMediaId = oldCurrent.getAttribute('data-media-id');
+                currentMediaId = oldCurrent.getAttribute('data-media-id');
                 for (var j = 0; j < newTriggers.length; j++) {
                     if (newTriggers[j].getAttribute('data-media-id') === currentMediaId) {
                         target = newTriggers[j];
@@ -3629,15 +3685,44 @@
                     }
                 }
             }
-            if (!target && newTriggers.length) {
-                target = newTriggers[0];
+
+            // Never insert a media-id that is already in the list: the real
+            // card of the swapped comment can already live in the flip-through
+            // (batch loader / earlier landing) — duplicates stretch the
+            // counter and make the viewer skip positions.
+            var existing = {};
+            for (var k = 0; k < kept.length; k++) {
+                var eid = kept[k].getAttribute('data-media-id');
+                if (eid && existing[eid] === undefined) {
+                    existing[eid] = kept[k];
+                }
+            }
+            var fresh = [];
+            for (var m = 0; m < newTriggers.length; m++) {
+                var mid = newTriggers[m].getAttribute('data-media-id');
+                if (mid && existing[mid] !== undefined) {
+                    if (currentWasPlaceholder && currentMediaId === mid) {
+                        // The media the user is viewing is already live —
+                        // point the cursor at the existing trigger instead.
+                        target = existing[mid];
+                    }
+                    continue;
+                }
+                if (mid) {
+                    existing[mid] = newTriggers[m];
+                }
+                fresh.push(newTriggers[m]);
+            }
+            if (!target && fresh.length) {
+                target = fresh[0];
             }
 
-            Array.prototype.splice.apply(kept, [insertAt, 0].concat(newTriggers));
+            Array.prototype.splice.apply(kept, [insertAt, 0].concat(fresh));
             mediaTriggers = kept;
 
             if (currentWasPlaceholder && target) {
-                currentIndex = insertAt + newTriggers.indexOf(target);
+                var landedAt = mediaTriggers.indexOf(target);
+                currentIndex = landedAt >= 0 ? landedAt : insertAt;
             } else {
                 var sameIdx = mediaTriggers.indexOf(oldCurrent);
                 currentIndex = sameIdx >= 0 ? sameIdx : Math.min(currentIndex, mediaTriggers.length - 1);

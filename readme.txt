@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.2.10
+Stable tag: 1.3.0
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -173,6 +173,12 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.3.0 =
+* Fix: media viewer no longer jumps to the last item when background preloading reaches the start of the media list
+* Fix: media counter no longer drifts while skeleton placeholders are swapped for loaded reviews in the background
+* Fix: Next/Prev navigation no longer skips items when a media card is removed from the page in the background
+* Improvement: media already present in the viewer is never duplicated in the navigation when newly loaded reviews arrive
 
 = 1.2.10 =
 * Fix: video seek bar rendering as a doubled bar with a recolored thumb on themes that style input[type=range]
