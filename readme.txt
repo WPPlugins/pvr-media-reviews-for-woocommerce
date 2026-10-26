@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -173,6 +173,11 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.3.1 =
+* New: media viewer templates are theme-overridable — media-review-modal.php, media-grid-modal.php and the reviews list wrapper join the override system
+* New: Pro widget templates (review-carousel, review-grid, media-gallery, all-reviews-card) support theme overrides the same way
+* New: every overridable template documents its override contract in the file header, and the admin warns when a theme copy is outdated
 
 = 1.3.0 =
 * Fix: media viewer no longer jumps to the last item when background preloading reaches the start of the media list

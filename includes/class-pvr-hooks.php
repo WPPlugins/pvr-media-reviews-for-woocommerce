@@ -858,8 +858,8 @@ class PVREV_Hooks {
         include PVREV_PLUGIN_DIR . 'frontend/templates/js-dom-templates.php';
 
         // Render media modal templates
-        include PVREV_PLUGIN_DIR . 'frontend/templates/media-review-modal.php';
-        include PVREV_PLUGIN_DIR . 'frontend/templates/media-grid-modal.php';
+        include pvrev_get_template_path( 'media-review-modal.php' );
+        include pvrev_get_template_path( 'media-grid-modal.php' );
 
         $user_id = get_current_user_id();
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Pagination parameter, no security impact.
@@ -1504,7 +1504,7 @@ class PVREV_Hooks {
         // outputting a second one with duplicate IDs.
         if ( self::$list_block_rendered ) return $template;
 
-        $pvr_template = PVREV_PLUGIN_DIR . 'frontend/templates/review-list-wrapper.php';
+        $pvr_template = pvrev_get_template_path( 'review-list-wrapper.php' );
 
         if ( file_exists( $pvr_template ) ) {
             self::$list_block_rendered = true;
@@ -1610,7 +1610,7 @@ class PVREV_Hooks {
         self::$list_block_rendered = true;
 
         ob_start();
-        include PVREV_PLUGIN_DIR . 'frontend/templates/review-list-wrapper.php';
+        include pvrev_get_template_path( 'review-list-wrapper.php' );
         $html = (string) ob_get_clean();
 
         $product = $pvr_previous_product; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- WooCommerce global product.
@@ -1693,11 +1693,17 @@ class PVREV_Hooks {
      * @return array<string, string>
      */
     public static function get_template_versions() {
-        return [
-            'review-item.php'  => '1.2.2',
-            'review-list.php'  => '1.2.3',
-            'review-form.php'  => '1.2.1',
-        ];
+        return apply_filters(
+            'pvrev_template_versions',
+            [
+                'review-item.php'        => '1.2.2',
+                'review-list.php'        => '1.2.3',
+                'review-form.php'        => '1.2.1',
+                'media-review-modal.php' => '1.3.1',
+                'media-grid-modal.php'   => '1.3.1',
+                'review-list-wrapper.php' => '1.3.1',
+            ]
+        );
     }
 
     /**

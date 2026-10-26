@@ -3,7 +3,7 @@
  * Plugin Name: Photo & Video Reviews for WooCommerce — PVR Media Reviews
  * Plugin URI: https://wordpress.org/plugins/pvr-media-reviews-for-woocommerce/
  * Description: Photo and video reviews for WooCommerce with client-side compression.
- * Version: 1.3.0
+ * Version: 1.3.1
  * Author: Lebedgor
  * Author URI: https://demo.pv-reviews.site/
  * License: GPLv2 or later
@@ -17,7 +17,7 @@
  */
 defined( 'ABSPATH' ) || exit;
 
-define( 'PVREV_VERSION', '1.3.0' );
+define( 'PVREV_VERSION', '1.3.1' );
 define( 'PVREV_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'PVREV_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'PVREV_PLUGIN_FILE', __FILE__ );
@@ -61,13 +61,26 @@ function pvrev_ids_list( string $raw ): array {
  *
  * Only basenames are supported: the argument is reduced with basename(),
  * so path traversal is not possible and callers never pass untrusted paths.
+ * Non-overridable templates (DOM/JS hosts, system markup) keep plain
+ * include PVREV_PLUGIN_DIR calls instead.
  *
- * @param string $name Template file name, e.g. 'review-item.php'.
+ * @param string $name         Template file name, e.g. 'review-item.php'.
+ * @param string $fallback_dir Plugin-relative directory of the fallback
+ *                             template, e.g. 'frontend/templates/' (default)
+ *                             or 'pro/templates/' (Pro modules). Always
+ *                             resolved inside PVREV_PLUGIN_DIR.
  * @return string Absolute file path.
  */
-function pvrev_get_template_path( string $name ): string {
-	$name     = basename( $name );
-	$fallback = PVREV_PLUGIN_DIR . 'frontend/templates/' . $name;
+function pvrev_get_template_path( string $name, string $fallback_dir = 'frontend/templates/' ): string {
+	$name = basename( $name );
+
+	// Fallback dir is a caller-provided constant, never request data: strip
+	// slashes and verify the characters so it cannot escape the plugin dir.
+	$dir = trim( str_replace( '\\', '/', $fallback_dir ), '/' );
+	if ( '' === $dir || ! preg_match( '/^[a-zA-Z0-9_\-\/]+$/', $dir ) ) {
+		$dir = 'frontend/templates';
+	}
+	$fallback = PVREV_PLUGIN_DIR . $dir . '/' . $name;
 
 	foreach ( [ get_stylesheet_directory(), get_template_directory() ] as $dir ) {
 		if ( ! is_string( $dir ) || '' === $dir ) {
@@ -79,7 +92,7 @@ function pvrev_get_template_path( string $name ): string {
 		}
 	}
 
-	$custom = apply_filters( 'pvrev_template_path', '', $name );
+	$custom = apply_filters( 'pvrev_template_path', '', $name, $fallback_dir );
 	if ( is_string( $custom ) && '' !== $custom && is_readable( $custom ) ) {
 		return $custom;
 	}

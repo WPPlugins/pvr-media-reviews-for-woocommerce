@@ -247,7 +247,7 @@ $review_count = $rating_count;
     ?>
 
     <?php include PVREV_PLUGIN_DIR . 'frontend/templates/js-dom-templates.php'; ?>
-	<?php include PVREV_PLUGIN_DIR . 'frontend/templates/media-review-modal.php'; ?>
-	<?php include PVREV_PLUGIN_DIR . 'frontend/templates/media-grid-modal.php'; ?>
+	<?php include pvrev_get_template_path( 'media-review-modal.php' ); ?>
+	<?php include pvrev_get_template_path( 'media-grid-modal.php' ); ?>
 
 </div>

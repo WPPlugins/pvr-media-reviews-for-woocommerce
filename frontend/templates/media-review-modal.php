@@ -1,4 +1,17 @@
 <?php
+/**
+ * Media Review Viewer modal — the details modal with prev/next flip-through.
+ *
+ * Theme override: copy to {child theme}/pvr-media-reviews-for-woocommerce/media-review-modal.php.
+ * Front-end JS CLONES this markup by the <template id> and binds to inner
+ * nodes — the override MUST keep intact: the <template> id, every
+ * .pvr-media-modal__* class, the nav arrows (.pvr-media-modal__nav--prev /
+ * --next), the counter element, the expand and back buttons, the media pane
+ * and aside structure, and all data-* attributes (contracts in
+ * CUSTOMIZATION.md). Removing or renaming any of them breaks the viewer.
+ *
+ * @version 1.3.1
+ */
 defined( 'ABSPATH' ) || exit;
 ?>
 <template id="pvr-media-review-modal-template">

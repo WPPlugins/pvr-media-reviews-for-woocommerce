@@ -1,4 +1,16 @@
 <?php
+/**
+ * All-media grid modal — opened from "Show all media" (hub) and product pages.
+ *
+ * Theme override: copy to {child theme}/pvr-media-reviews-for-woocommerce/media-grid-modal.php.
+ * Front-end JS CLONES this markup by the <template id> and binds to inner
+ * nodes — the override MUST keep intact: the <template> id, every
+ * .pvr-media-grid-modal__* class, the close button (.pvr-media-grid-modal__close),
+ * the grid container with the title inside it, and all data-* attributes
+ * (contracts in CUSTOMIZATION.md).
+ *
+ * @version 1.3.1
+ */
 defined( 'ABSPATH' ) || exit;
 ?>
 <template id="pvr-media-grid-modal-template">
