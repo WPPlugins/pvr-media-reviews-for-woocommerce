@@ -1187,6 +1187,7 @@
         // Bound here and removed in the finally block below — the handler is
         // a fresh closure per upload round, so the pairing is exact.
         if (cancelBtn) {
+            cancelBtn.disabled = false;
             cancelBtn.addEventListener('click', handleCancelClick);
         }
 

@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.3.1
+Stable tag: 1.3.2
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -173,6 +173,9 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.3.2 =
+* Fix: Cancel upload button was visible but did not respond to clicks — the bulk form disable at submit start locked it while the handler stayed wired
 
 = 1.3.1 =
 * New: media viewer templates are theme-overridable — media-review-modal.php, media-grid-modal.php and the reviews list wrapper join the override system

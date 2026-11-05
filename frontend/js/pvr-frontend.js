@@ -3900,6 +3900,12 @@
         form.classList.toggle('pvr-form--inactive', !active);
         var inputs = form.querySelectorAll('input, textarea, select, button');
         inputs.forEach(function(input) {
+            // The upload view's Cancel stays live while everything else is
+            // locked: uploads run with the form inactive by design, and a
+            // disabled button would swallow the cancel click entirely.
+            if (input.id === 'pvr-upload-cancel-btn') {
+                return;
+            }
             input.disabled = !active;
         });
 
