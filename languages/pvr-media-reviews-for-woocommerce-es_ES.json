@@ -1378,5 +1378,6 @@
   "Review ID (source file)": "ID de reseña (archivo de origen)",
   "Your review has been submitted, but some media files failed to upload. You can retry.": "Tu reseña se ha enviado, pero algunos archivos multimedia no se pudieron cargar. Puedes reintentarlo.",
   "Retry upload": "Reintentar subida",
+  "Media upload in progress — use the Cancel upload button to stop it.": "La carga de medios está en curso: usa el botón Cancel para detenerla.",
   "All media uploaded successfully.": "Todos los archivos multimedia se subieron correctamente."
 }

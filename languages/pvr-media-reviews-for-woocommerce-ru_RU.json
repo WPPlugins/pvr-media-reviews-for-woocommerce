@@ -1392,5 +1392,6 @@
   "Review ID (source file)": "ID отзыва (в файле-источнике)",
   "Your review has been submitted, but some media files failed to upload. You can retry.": "Ваш отзыв отправлен, но часть медиафайлов не удалось загрузить. Можно повторить попытку.",
   "Retry upload": "Повторить загрузку",
+  "Media upload in progress — use the Cancel upload button to stop it.": "Идёт загрузка медиа — используйте кнопку «Отмена загрузки», чтобы остановить её.",
   "All media uploaded successfully.": "Все медиафайлы успешно загружены."
 }

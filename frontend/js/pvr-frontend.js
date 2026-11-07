@@ -4186,45 +4186,25 @@
                 window.PVREVUpload.showThankYou({ failed: failedUploads });
             }
 
-            var reviewModal = document.getElementById('pvr-review-form-modal');
             var thankyouClose = document.getElementById('pvr-thankyou-close');
             // Standalone [pvr_review_form] keeps the thank-you screen: the
             // fields come back only when another product is picked or the
             // page is reloaded. The product-page form (rendered inside
-            // #pvr-review-form-modal) keeps its Close button + auto-close.
+            // #pvr-review-form-modal) dismisses via the dialog's top-right ×
+            // and the optional auto-close — one dismissal control, one
+            // shared lifecycle (dismissReviewModal).
             var isStandaloneForm = !!form.closest('.pvr-form-standalone');
 
-            function closeThankYouModal() {
-                if (reviewModal) {
-                    reviewModal.hidden = true;
-                    reviewModal.setAttribute('aria-hidden', 'true');
-                }
-                if (window.PVREVUpload && typeof window.PVREVUpload.resetFormMode === 'function') {
-                    window.PVREVUpload.resetFormMode();
-                }
-                if (window.PVREVUpload && typeof window.PVREVUpload.reset === 'function') {
-                    window.PVREVUpload.reset();
-                }
-                if (thankyouClose) {
-                    thankyouClose.removeEventListener('click', closeThankYouModal);
-                }
-                syncBodyModalClass();
+            if (thankyouClose) {
+                thankyouClose.hidden = true;
             }
 
-            if (isStandaloneForm) {
-                if (thankyouClose) {
-                    thankyouClose.hidden = true;
-                }
-            } else {
-                if (thankyouClose) {
-                    thankyouClose.addEventListener('click', closeThankYouModal);
-                }
-
-                // The review itself IS submitted — never auto-close the modal
-                // while some media failed: the user needs the retry.
-                if (failedUploads === 0) {
-                    window.setTimeout(closeThankYouModal, 5000);
-                }
+            reviewSubmitClean = failedUploads === 0;
+            if (!isStandaloneForm) {
+                // Auto-close delay is filterable (pvrev_thankyou_auto_close,
+                // seconds; 0 disables) and is cancelled by any manual
+                // dismissal — a stale timer can never hide a reopened modal.
+                scheduleReviewThankYouClose();
             }
         } catch (error) {
             var errMsg = error && error.message ? error.message : getText('review_submit_failed', 'Failed to submit review');
@@ -4257,6 +4237,79 @@
         pvrSubmitReview(e.target);
     });
 
+    // ---- One close lifecycle for the product-page review modal ----
+    //
+    // Every dismissal path (top-right ×, Escape, overlay click, the
+    // Thank-you screen, the auto-close timer) routes through
+    // dismissReviewModal(): it enforces the submission-state rules, clears
+    // the auto-close timer so an old callback can never hide a reopened
+    // modal, and performs one consistent cleanup.
+    var reviewThankYouTimer = null;
+    var reviewSubmitClean = false; // last submission finished with 0 failed uploads
+
+    function clearReviewThankYouTimer() {
+        if (reviewThankYouTimer !== null) {
+            window.clearTimeout(reviewThankYouTimer);
+            reviewThankYouTimer = null;
+        }
+    }
+
+    function scheduleReviewThankYouClose() {
+        clearReviewThankYouTimer();
+        var ms = parseInt(window.PVREV && window.PVREV.thankyou_close_ms, 10) || 0;
+        if (ms > 0) {
+            reviewThankYouTimer = window.setTimeout(function() {
+                reviewThankYouTimer = null;
+                dismissReviewModal({ silent: true });
+            }, ms);
+        }
+    }
+
+    function isReviewSubmissionBusy() {
+        var busyModal = document.getElementById('pvr-review-form-modal');
+        var busyForm = busyModal ? busyModal.querySelector('form') : null;
+        if (busyForm && busyForm.classList.contains('pvr-form--uploading')) {
+            return true;
+        }
+        return !!(window.PVREVUpload
+            && typeof window.PVREVUpload.isUploading === 'function'
+            && window.PVREVUpload.isUploading());
+    }
+
+    function dismissReviewModal(options) {
+        var modal = document.getElementById('pvr-review-form-modal');
+        if (!modal) {
+            return;
+        }
+        clearReviewThankYouTimer();
+        if (modal.hidden) {
+            return;
+        }
+        // Active submission/upload/retry must never be hidden silently —
+        // Cancel upload is the intentional way to stop the flow.
+        if (isReviewSubmissionBusy()) {
+            if (!(options && options.silent) && window.pvrShowInfo) {
+                window.pvrShowInfo(getText('dismiss_blocked_uploading', 'Media upload in progress — use the Cancel upload button to stop it.'));
+            }
+            return;
+        }
+        var form = modal.querySelector('form');
+        var wasThankYou = !!(form && form.classList.contains('pvr-form--thankyou'));
+        modal.hidden = true;
+        modal.setAttribute('aria-hidden', 'true');
+        if (window.PVREVUpload && typeof window.PVREVUpload.resetFormMode === 'function') {
+            window.PVREVUpload.resetFormMode();
+        }
+        // A fully successful submission consumed its queue — clear it.
+        // With failed files keep the pending items: they ARE the Retry
+        // context, and closing must not discard it.
+        if (wasThankYou && reviewSubmitClean && window.PVREVUpload && typeof window.PVREVUpload.reset === 'function') {
+            window.PVREVUpload.reset();
+        }
+        reviewSubmitClean = false;
+        syncBodyModalClass();
+    }
+
     function initReviewFormModal() {
         var modal = document.getElementById('pvr-review-form-modal');
         var openButton = document.getElementById('pvr-open-review-form') || document.querySelector('.pvr-trigger-review-form');
@@ -4267,17 +4320,10 @@
         }
 
         function openModal() {
+            clearReviewThankYouTimer();
+            reviewSubmitClean = false;
             modal.hidden = false;
             modal.setAttribute('aria-hidden', 'false');
-            syncBodyModalClass();
-        }
-
-        function closeModal() {
-            modal.hidden = true;
-            modal.setAttribute('aria-hidden', 'true');
-            if (window.PVREVUpload && typeof window.PVREVUpload.resetFormMode === 'function') {
-                window.PVREVUpload.resetFormMode();
-            }
             syncBodyModalClass();
         }
 
@@ -4289,18 +4335,18 @@
         });
 
         closeButton.addEventListener('click', function() {
-            closeModal();
+            dismissReviewModal();
         });
 
         modal.addEventListener('click', function(event) {
             if (event.target === modal) {
-                closeModal();
+                dismissReviewModal();
             }
         });
 
         document.addEventListener('keydown', function(event) {
             if (event.key === 'Escape' && !modal.hidden) {
-                closeModal();
+                dismissReviewModal();
             }
         });
 

@@ -1474,6 +1474,7 @@ class PVREV_Hooks {
 				'thankyou_media_failed'    => __( 'Your review has been submitted, but some media files failed to upload. You can retry.', 'pvr-media-reviews-for-woocommerce' ),
 				'thankyou_retry_upload'    => __( 'Retry upload', 'pvr-media-reviews-for-woocommerce' ),
 				'thankyou_media_complete'  => __( 'All media uploaded successfully.', 'pvr-media-reviews-for-woocommerce' ),
+				'dismiss_blocked_uploading' => __( 'Media upload in progress — use the Cancel upload button to stop it.', 'pvr-media-reviews-for-woocommerce' ),
             ],
         ];
 
@@ -1483,6 +1484,15 @@ class PVREV_Hooks {
         if ( $shortcode_product_id > 0 ) {
             $frontend_data['product_id'] = $shortcode_product_id;
         }
+
+        /**
+         * Filter the Thank-you screen auto-close delay (seconds) for the
+         * product-page review modal. Default 5; 0 disables auto-close.
+         *
+         * @param int $seconds Auto-close delay in seconds.
+         */
+        $auto_close_seconds = (int) apply_filters( 'pvrev_thankyou_auto_close', 5 );
+        $frontend_data['thankyou_close_ms'] = $auto_close_seconds > 0 ? $auto_close_seconds * 1000 : 0;
 
         /**
          * Filter the localized front-end config (PVREV object).

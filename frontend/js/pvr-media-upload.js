@@ -1138,7 +1138,11 @@
 
             syncMediaIdsInput();
             setItemStatus(item, 'uploaded');
-            showSuccess(getText('upload_success', 'Upload completed successfully'));
+            // No per-file success toast: uploadPendingItems is the review
+            // submission's batch flow — the progress screen and the
+            // Thank-you screen already report the outcome, and one toast
+            // per file just stacks noise. Errors and the partial-failure
+            // warning are unaffected (retryFailedUploads still reports).
         } finally {
             endUpload();
         }

@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.1
-Stable tag: 1.3.2
+Stable tag: 1.3.3
 WC requires at least: 7.0
 WC tested up to: 9.0
 License: GPLv2 or later
@@ -173,6 +173,12 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.3.3 =
+* New: one shared close lifecycle for the product-page review modal — an active upload or retry can no longer be hidden by the ×, Escape or an overlay click, and manual dismissal cancels the pending auto-close timer
+* New: Thank-you auto-close is filterable — pvrev_thankyou_auto_close (seconds, default 5, 0 disables)
+* Improvement: a single dismissal control on the Thank-you screen, and closing after a partial upload failure keeps the pending files for Retry
+* Improvement: no more individual success toasts per file during the submission upload — the progress screen and Thank-you report the outcome (errors and retry feedback unchanged)
 
 = 1.3.2 =
 * Fix: Cancel upload button was visible but did not respond to clicks — the bulk form disable at submit start locked it while the handler stayed wired
