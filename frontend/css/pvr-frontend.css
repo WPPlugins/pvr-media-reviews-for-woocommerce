@@ -176,6 +176,9 @@
   width: 1em;
   height: 1em;
   display: block;
+  /* The sprite symbols mostly carry no fill of their own — the colour has
+     to reach them through `fill`, otherwise they render black. */
+  fill: currentColor;
 }
 
 .pvr-notice-stack {
@@ -1098,6 +1101,23 @@
   color: var(--pvr-star-color);
 }
 
+/* Rating stars (sprite #ex-star).
+   Two markup variants are used:
+   <svg class="pvr-star pvr-star--full">…</svg>
+   <span class="pvr-star pvr-star--full"><svg>…</svg></span>
+   The symbol has no fill of its own, so the colour must reach the SVG
+   through `fill` — `color` alone would leave the shape filled with the
+   default black. */
+.pvr-star {
+  display: block;
+  fill: currentColor;
+}
+
+svg.pvr-star {
+  width: var(--pvr-star-size, 14px);
+  height: var(--pvr-star-size, 14px);
+}
+
 .pvr-star--full,
 .pvr-star--half,
 .pvr-star--empty {
@@ -1111,14 +1131,24 @@
 
 .pvr-star--full {
   color: var(--pvr-star-color);
+  fill: var(--pvr-star-color);
 }
 
 .pvr-star--half {
   color: #e5b769;
+  fill: #e5b769;
 }
 
 .pvr-star--empty {
   color: #d1d5db;
+  fill: #d1d5db;
+}
+
+.pvr-star svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+  display: block;
 }
 
 .pvr-stars--sm {
@@ -1410,20 +1440,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--pvr-space-1);
-}
-
-.pvr-star {
-  width: var(--pvr-star-size, 14px);
-  height: var(--pvr-star-size, 14px);
-  display: block;
-}
-
-.pvr-star--full {
-  color: var(--pvr-star-color);
-}
-
-.pvr-star--empty {
-  color: #d1d5db;
 }
 
 .pvr-review__content {
@@ -2301,13 +2317,6 @@
 .pvr-rating-star svg {
   width: 28px;
   height: 28px;
-  fill: currentColor;
-  display: block;
-}
-
-.pvr-star svg {
-  width: 20px;
-  height: 20px;
   fill: currentColor;
   display: block;
 }

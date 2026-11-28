@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.1
-Stable tag: 1.3.4
+Stable tag: 1.3.5
 WC requires at least: 7.0
 WC tested up to: 11.3
 License: GPLv2 or later
@@ -174,6 +174,11 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.3.5 =
+* Fix: the rating stars in the review cards were filled with the default black — the sprite symbols carry no fill of their own, so the colour now reaches them through fill (review card, rating summary, Pro card and social proof popup)
+* Fix: the media viewer icons (expand) inherited the default fill instead of the button colour
+* Improvement: the star size slider now applies to every star variant — the Pro card and the social proof popup no longer hardcode their own size
 
 = 1.3.4 =
 * New: front-end style presets — Branded, Theme-adaptive, Flat and Minimal. The Theme-adaptive and Flat presets drop the plugin backgrounds, fonts and paddings, so the review block inherits the active theme instead of fighting it
