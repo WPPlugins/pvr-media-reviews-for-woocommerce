@@ -201,18 +201,18 @@ return [
 ];
 }
 
-// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Schema rating aggregation query.
-$results = $wpdb->get_results( $wpdb->prepare(
-"SELECT meta_value as rating, COUNT(*) as cnt
-FROM {$wpdb->comments}
-JOIN {$wpdb->commentmeta} ON comment_ID = comment_id
-WHERE comment_post_ID = %d
-  AND comment_approved = \"1\"
-  AND comment_type = \"review\"
-  AND meta_key = \"rating\"
-GROUP BY meta_value",
-$product_id
-) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Schema rating aggregation query.
+		$results = $wpdb->get_results( $wpdb->prepare(
+			"SELECT meta_value as rating, COUNT(*) as cnt
+			FROM {$wpdb->comments}
+			JOIN {$wpdb->commentmeta} ON {$wpdb->comments}.comment_ID = {$wpdb->commentmeta}.comment_id
+			WHERE {$wpdb->comments}.comment_post_ID = %d
+			  AND {$wpdb->comments}.comment_approved = \"1\"
+			  AND {$wpdb->comments}.comment_type = \"review\"
+			  AND {$wpdb->commentmeta}.meta_key = \"rating\"
+			GROUP BY {$wpdb->commentmeta}.meta_value",
+			$product_id
+		) );
 
 $distribution = [ 5 => 0, 4 => 0, 3 => 0, 2 => 0, 1 => 0 ];
 foreach ( $results as $row ) {

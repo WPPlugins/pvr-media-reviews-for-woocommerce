@@ -106,7 +106,7 @@ $GLOBALS['pvr_reply_modal_printed'] = true;
 				<?php endif; ?>
 
 				<div class="pvr-form__submit">
-					<button type="submit" class="pvr-btn pvr-submit-btn pvr-reply-submit" id="pvr-reply-submit-btn">
+					<button type="submit" class="pvr-btn pvr-submit-btn pvr-reply-submit<?php echo ( 'yes' === get_option( 'pvr_front_theme_buttons', 'no' ) ) ? ' button wp-block-button__link' : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed class list. ?>" id="pvr-reply-submit-btn">
 						<?php esc_html_e( 'Submit Reply', 'pvr-media-reviews-for-woocommerce' ); ?>
 					</button>
 				</div>

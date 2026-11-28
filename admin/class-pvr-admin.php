@@ -194,6 +194,10 @@ class PVREV_Admin {
 				'edit_page_url' => admin_url( 'admin.php?page=pvr-reviews&action=edit' ),
 				'default_status' => $default_status,
 				'default_admin_name' => get_option( 'pvr_default_admin_name', 'Manager' ),
+				'design'       => [
+					'options'    => class_exists( 'PVREV_Settings' ) ? PVREV_Settings::get_design_options() : [],
+					'export_url' => wp_nonce_url( admin_url( 'admin-post.php?action=pvr_export_design' ), 'pvr_export_design' ),
+				],
 				'i18n'     => [
 					'jm_no_file'         => __( 'Select a CSV file first.', 'pvr-media-reviews-for-woocommerce' ),
 					'jm_analyzing'       => __( 'Analyzing…', 'pvr-media-reviews-for-woocommerce' ),

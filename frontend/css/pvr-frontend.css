@@ -9,6 +9,7 @@
   --pvr-border-color: #e5e7eb;
   --pvr-muted-color: #6b7280;
   --pvr-error-color: #dc2626;
+  --pvr-error-bg: #fef2f2;
   --pvr-success-bg: #ecfdf5;
   --pvr-success-text: #047857;
   --pvr-surface-color: #f8fafc;
@@ -33,6 +34,66 @@
   --pvr-criteria-bg: #f2f2f7;
   --pvr-criteria-star-inactive: #d1d1d6;
   --pvr-criteria-star-active: #ff9500;
+
+  /* Typography. Sizes are theme-relative in the Theme-adaptive / Flat
+     presets (see the preset blocks at the end of this file), so the module
+     scales with the active theme instead of forcing its own type scale. */
+  --pvr-font-family: inherit;
+  --pvr-font-size: 14px;
+  --pvr-line-height: 1.5;
+  --pvr-content-line-height: 1.75;
+  --pvr-content-font-size: 14px;
+  --pvr-heading-font-size: 22px;
+  --pvr-title-font-size: 15px;
+  --pvr-meta-font-size: 13px;
+  --pvr-small-font-size: 12px;
+  --pvr-tiny-font-size: 11px;
+  --pvr-lead-font-size: 16px;
+  --pvr-subheading-font-size: 18px;
+  --pvr-display-font-size: 20px;
+
+  /* Spacing scale. The scale multiplies every step (Design tab slider). */
+  --pvr-space-scale: 1;
+  --pvr-space-1: calc(4px * var(--pvr-space-scale));
+  --pvr-space-2: calc(8px * var(--pvr-space-scale));
+  --pvr-space-3: calc(12px * var(--pvr-space-scale));
+  --pvr-space-4: calc(16px * var(--pvr-space-scale));
+  --pvr-space-5: calc(20px * var(--pvr-space-scale));
+  --pvr-space-6: calc(24px * var(--pvr-space-scale));
+
+  /* Surfaces. */
+  --pvr-card-radius: var(--pvr-radius);
+  --pvr-card-padding: 5px;
+  --pvr-card-border: 1px solid var(--pvr-border-color);
+  --pvr-card-separator: 1px solid var(--pvr-border-color);
+  --pvr-card-accent-line: linear-gradient(90deg, rgba(37, 99, 235, 0), rgba(37, 99, 235, 0.55), rgba(14, 165, 233, 0));
+  --pvr-surface-border: 1px solid rgba(226, 232, 240, 0.9);
+  --pvr-surface-padding: 10px 6px;
+  --pvr-surface-radius: var(--pvr-radius);
+  --pvr-chip-bg: rgba(0, 0, 0, 0.05);
+  --pvr-track-bg: #eef2f7;
+  --pvr-info-bg: #eff6ff;
+  --pvr-info-border: #93c5fd;
+
+  /* Overlays (modals, lightboxes) stay opaque — they float above the page
+     and must not inherit the page background. */
+  --pvr-modal-bg: #ffffff;
+  --pvr-modal-text: var(--pvr-text-color);
+
+  /* Buttons. */
+  --pvr-btn-font-size: 13px;
+  --pvr-btn-font-weight: 600;
+  --pvr-btn-padding-y: 9px;
+  --pvr-btn-padding-x: 14px;
+  --pvr-btn-cta-padding-y: 12px;
+  --pvr-btn-cta-padding-x: 24px;
+  --pvr-btn-radius: 999px;
+  --pvr-btn-bg: transparent;
+  --pvr-btn-color: var(--pvr-text-color);
+  --pvr-btn-border-color: var(--pvr-border-color);
+  --pvr-btn-accent-bg: var(--pvr-gradient-accent);
+  --pvr-btn-accent-color: #ffffff;
+  --pvr-btn-accent-border: transparent;
 }
 
 /* Criteria Voting & Display */
@@ -51,13 +112,13 @@
 }
 
 .pvr-criteria-label {
-    font-size: 13px;
-    color: #3a3a3c;
+    font-size: var(--pvr-meta-font-size);
+    color: var(--pvr-text-color);
 }
 
 .pvr-criteria-stars {
     display: flex;
-    gap: 4px;
+    gap: var(--pvr-space-1);
 }
 
 .pvr-criteria-stars label {
@@ -72,13 +133,13 @@
     margin-bottom: 15px;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 8px;
+    gap: var(--pvr-space-2);
 }
 
 .pvr-criterion-display-item {
-    font-size: 11px;
+    font-size: var(--pvr-tiny-font-size);
     color: var(--pvr-muted-color);
-    background: #ededed;
+    background: var(--pvr-surface-color);
     padding: 6px 10px;
     border-radius: 8px;
     display: flex;
@@ -124,7 +185,7 @@
   width: min(380px, calc(100vw - 48px));
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--pvr-space-3);
   z-index: 999999;
   pointer-events: none;
 }
@@ -132,7 +193,7 @@
 .pvr-notice {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--pvr-space-3);
   border-radius: 12px;
   padding: 14px 18px;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.08);
@@ -189,7 +250,7 @@
 
 .pvr-notice__text {
   flex: 1;
-  font-size: 14px;
+  font-size: var(--pvr-content-font-size);
   font-weight: 500;
   line-height: 1.45;
 }
@@ -204,7 +265,7 @@
   background: transparent;
   color: currentColor;
   opacity: 0.5;
-  font-size: 18px;
+  font-size: var(--pvr-subheading-font-size);
   line-height: 1;
   display: inline-flex;
   align-items: center;
@@ -221,12 +282,12 @@
 .pvr-reviews-wrapper {
   color: var(--pvr-text-color);
   width: 100%;
-  max-width: 100%;
+  max-width: var(--pvr-content-width, 100%);
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  font-size: 14px;
-  line-height: 1.5;
+  gap: var(--pvr-space-5);
+  line-height: var(--pvr-line-height);
   img{
     -webkit-user-drag: none;
     user-select: none;
@@ -240,7 +301,7 @@
 
 .pvr-overview {
   display: grid;
-  gap: 20px;
+  gap: var(--pvr-space-5);
 }
 
 .pvr-form-section,
@@ -249,9 +310,9 @@
   border: 1px solid var(--pvr-border-color);
   border-radius: 24px;
   box-shadow: var(--pvr-card-shadow);
-  padding: 20px;
+  padding: var(--pvr-space-5);
   display: grid;
-  gap: 16px;
+  gap: var(--pvr-space-4);
   position: relative;
   overflow: hidden;
 }
@@ -264,18 +325,19 @@
   position: absolute;
   inset: 0 0 auto 0;
   height: 1px;
-  background: linear-gradient(90deg, rgba(37, 99, 235, 0), rgba(37, 99, 235, 0.55), rgba(14, 165, 233, 0));
+  background: var(--pvr-card-accent-line);
 }
 
 .pvr-form-section {
-  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+  background: var(--pvr-card-bg);
   overflow-y: auto;
   flex: 1;
   min-height: 0;
+  padding: var(--pvr-space-5);
 }
 
 .pvr-title {
-  font-size: 22px;
+  font-size: var(--pvr-heading-font-size);
   font-weight: 700;
   margin: 0;
   letter-spacing: -0.02em;
@@ -286,17 +348,17 @@
   display: flex;
   align-items: end;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--pvr-space-4);
 }
 
 .pvr-write-review-btn {
   appearance: none;
-  border: none;
-  background: var(--pvr-gradient-accent);
-  color: #ffffff;
-  border-radius: 999px;
-  padding: 12px 24px;
-  font-size: 13px;
+  border: 1px solid var(--pvr-btn-accent-border);
+  background: var(--pvr-btn-accent-bg);
+  color: var(--pvr-btn-accent-color);
+  border-radius: var(--pvr-btn-radius);
+  padding: var(--pvr-btn-cta-padding-y) var(--pvr-btn-cta-padding-x);
+  font-size: var(--pvr-btn-font-size);
   font-weight: 700;
   cursor: pointer;
   box-shadow: none;
@@ -304,7 +366,7 @@
 }
 
 .pvr-write-review-btn:hover {
-  background: var(--pvr-gradient-accent);
+  background: var(--pvr-btn-accent-bg);
   filter: brightness(1.03);
   transform: translateY(-1px);
 }
@@ -318,6 +380,7 @@
   justify-content: center;
   padding: 5px;
   z-index: 100001;
+  color: var(--pvr-modal-text);
 }
 
 .pvr-review-form-modal[hidden] {
@@ -338,6 +401,7 @@
   border-radius: 24px;
   display: flex;
   flex-direction: column;
+  background: var(--pvr-modal-bg);
 }
 
 .pvr-review-form-modal__close {
@@ -374,8 +438,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: var(--pvr-space-5);
   z-index: 100001;
+  color: var(--pvr-modal-text);
 }
 
 .pvr-reply-form-modal[hidden] {
@@ -389,6 +454,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   border-radius: 24px;
+  background: var(--pvr-modal-bg);
 }
 
 .pvr-reply-form-modal__close {
@@ -419,12 +485,12 @@
 }
 
 .pvr-reply-form-section {
-  padding: 24px;
+  padding: var(--pvr-space-6);
 }
 
 .pvr-reply-form-section .pvr-reply-form {
   background: transparent;
-  border: none;
+  border: var(--pvr-surface-border);
   padding: 0;
   margin-top: 0;
   border-radius: 0;
@@ -433,12 +499,12 @@
 .pvr-list-subtitle {
   margin: 6px 0 0;
   color: var(--pvr-muted-color);
-  font-size: 14px;
+  font-size: var(--pvr-content-font-size);
 }
 
 .pvr-product-media-strip {
   border-radius: 24px;
-  padding: 20px 0;
+  padding: var(--pvr-space-5) 0;
   display: grid;
   gap: 14px;
 }
@@ -452,13 +518,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--pvr-space-3);
   flex-wrap: wrap;
 }
 
 .pvr-product-media-strip__title {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--pvr-subheading-font-size);
   font-weight: 700;
 }
 
@@ -474,7 +540,7 @@
 .pvr-product-media-strip__grid {
   display: flex;
   gap: 5px;
-  padding: 4px 4px 10px;
+  padding: var(--pvr-space-1) var(--pvr-space-1) 10px;
   overflow-x: auto;
   scrollbar-width: thin;
   min-height: fit-content;
@@ -535,6 +601,7 @@
   height: 100%;
   object-fit: cover;
   display: block;
+  border: 1px solid var(--pvr-border-color);
 }
 
 .pvr-review-media-play {
@@ -577,6 +644,7 @@
   align-items: center;
   justify-content: center;
   padding: 0;
+  color: var(--pvr-modal-text);
 }
 
 .pvr-media-grid-modal__dialog {
@@ -587,9 +655,9 @@
   height: 100vh;
   height: 100dvh;
   max-height: none;
-  background: #fff;
+  background: var(--pvr-modal-bg);
   border-radius: 0;
-  padding: 20px;
+  padding: var(--pvr-space-5);
   display: flex;
   flex-direction: column;
   /* The dialog is the scroll container: the ribbon grows downward without
@@ -604,7 +672,7 @@
   grid-column: 1 / -1;
   margin: 4px 4px 6px;
   padding-right: 44px;
-  font-size: 20px;
+  font-size: var(--pvr-display-font-size);
 }
 
 .pvr-media-grid-modal__title-count {
@@ -635,7 +703,7 @@
   align-content: start;
   align-items: start;
   grid-auto-rows: max-content;
-  padding: 4px;
+  padding: var(--pvr-space-1);
   width: 97vw;
   margin: 0 auto;
   /* Natural height: the grid is never squeezed into the viewport — it
@@ -833,11 +901,11 @@
   display: inline-flex;
   align-items: center;
   min-height: 30px;
-  padding: 6px 12px;
+  padding: 6px var(--pvr-space-3);
   border-radius: 999px;
   background: rgba(37, 99, 235, 0.08);
   color: var(--pvr-accent-color);
-  font-size: 12px;
+  font-size: var(--pvr-small-font-size);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -851,7 +919,7 @@
 }
 
 .pvr-summary__count {
-  font-size: 14px;
+  font-size: var(--pvr-content-font-size);
   color: var(--pvr-muted-color);
 }
 
@@ -867,7 +935,7 @@
 }
 
 .pvr-breakdown__label {
-  font-size: 14px;
+  font-size: var(--pvr-content-font-size);
   color: var(--pvr-muted-color);
   white-space: nowrap;
   min-width: 28px;
@@ -884,7 +952,7 @@
 }
 
 .pvr-breakdown__count {
-  font-size: 14px;
+  font-size: var(--pvr-content-font-size);
   color: var(--pvr-muted-color);
   min-width: 20px;
   text-align: right;
@@ -895,7 +963,7 @@
   width: 100%;
   height: 10px;
   border-radius: 999px;
-  background: #eef2f7;
+  background: var(--pvr-track-bg);
   overflow: hidden;
 }
 
@@ -911,8 +979,8 @@
     grid-column: 1 / -1;
     display: flex;
     flex-wrap: nowrap;
-    gap: 12px;
-    padding: 20px;
+    gap: var(--pvr-space-3);
+    padding: var(--pvr-space-5);
     background: var(--pvr-card-bg);
     border: 1px solid var(--pvr-border-color);
     border-radius: 24px;
@@ -926,7 +994,7 @@
     background: var(--pvr-card-bg-soft);
     border: 1px solid var(--pvr-border-color);
     border-radius: var(--pvr-radius-sm);
-    padding: 12px;
+    padding: var(--pvr-space-3);
     text-align: center;
     transition: all var(--pvr-transition);
     width: max-content;
@@ -941,7 +1009,7 @@
 }
 
 .pvr-summary__criteria-rating {
-  font-size: 22px;
+  font-size: var(--pvr-heading-font-size);
   font-weight: 700;
   color: var(--pvr-accent-color);
   margin-bottom: 6px;
@@ -949,7 +1017,7 @@
 }
 
 .pvr-summary__criteria-title {
-  font-size: 12px;
+  font-size: var(--pvr-small-font-size);
   font-weight: 600;
   color: var(--pvr-text-color);
   margin-bottom: 4px;
@@ -957,7 +1025,7 @@
 }
 
 .pvr-summary__criteria-description {
-  font-size: 11px;
+  font-size: var(--pvr-tiny-font-size);
   color: var(--pvr-muted-color);
   line-height: 1.3;
   word-break: break-word;
@@ -970,14 +1038,15 @@
 }
 
 .pvr-review-item {
-  background: linear-gradient(180deg, #ffffff 0%, #fcfdff 100%);
-  border: 1px solid var(--pvr-border-color);
-  border-radius: 12px;
+  background: var(--pvr-card-bg);
+  border: var(--pvr-card-border);
+  border-bottom: var(--pvr-card-separator);
+  border-radius: var(--pvr-card-radius);
   box-shadow: var(--pvr-card-shadow);
-  padding: 5px;
+  padding: var(--pvr-card-padding);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--pvr-space-4);
   position: relative;
 }
 
@@ -986,7 +1055,7 @@
   align-items: center;
   gap: 10px;
   text-decoration: none;
-  padding-bottom: 12px;
+  padding-bottom: var(--pvr-space-3);
   border-bottom: 1px solid rgba(0, 0, 0, 0.05);
   margin-bottom: 4px;
 }
@@ -1012,7 +1081,7 @@
 }
 
 .pvr-review__product-name {
-  font-size: 13px;
+  font-size: var(--pvr-meta-font-size);
   font-weight: 600;
   color: var(--pvr-text-color);
   line-height: 1.3;
@@ -1025,7 +1094,7 @@
 .pvr-stars {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--pvr-space-2);
   color: var(--pvr-star-color);
 }
 
@@ -1053,7 +1122,7 @@
 }
 
 .pvr-stars--sm {
-  font-size: 15px;
+  font-size: var(--pvr-title-font-size);
 }
 
 .pvr-verified-badge {
@@ -1064,7 +1133,7 @@
   border-radius: 999px;
   background: var(--pvr-success-bg);
   color: var(--pvr-success-text);
-  font-size: 12px;
+  font-size: var(--pvr-small-font-size);
   font-weight: 600;
   width: fit-content;
 }
@@ -1079,7 +1148,7 @@
   will-change: transform;
   user-select: none;
   cursor: grab;
-  padding: 4px 4px 10px;
+  padding: var(--pvr-space-1) var(--pvr-space-1) 10px;
   scrollbar-width: thin;
   scrollbar-color: rgba(148, 163, 184, 0.9) transparent;
 }
@@ -1140,7 +1209,7 @@
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.72);
   color: #ffffff;
-  font-size: 11px;
+  font-size: var(--pvr-tiny-font-size);
   font-weight: 700;
   backdrop-filter: blur(10px);
   display: none;
@@ -1151,7 +1220,7 @@
   bottom: 10px;
   left: 10px;
   z-index: 2;
-  padding: 2px 8px;
+  padding: 2px var(--pvr-space-2);
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.6);
   color: #ffffff;
@@ -1179,7 +1248,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: var(--pvr-space-2);
     width: stretch;
     padding: 5px;
 }
@@ -1195,7 +1264,7 @@
   justify-content: center;
   background: rgba(255, 255, 255, 0.57);
   color: var(--pvr-text-color);
-  font-size: 16px;
+  font-size: var(--pvr-lead-font-size);
   line-height: 1;
   cursor: pointer;
   box-shadow: none;
@@ -1216,8 +1285,8 @@
   aspect-ratio: 1 / 1;
   border-radius: var(--pvr-radius-md);
   overflow: hidden;
-  background: #f3f4f6;
-  border: 1px solid rgba(226, 232, 240, 0.9);
+  background: var(--pvr-surface-color);
+  border: 1px solid var(--pvr-border-color);
   box-shadow: none;
 }
 
@@ -1281,7 +1350,7 @@
 .pvr-review__author-info {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: var(--pvr-space-3);
 }
 
 .pvr-review__avatar {
@@ -1317,17 +1386,17 @@
 .pvr-review__meta-top {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--pvr-space-2);
   flex-wrap: wrap;
 }
 
 .pvr-review__author {
   font-weight: 700;
-  font-size: 15px;
+  font-size: var(--pvr-title-font-size);
 }
 
 .pvr-review__date {
-  font-size: 12px;
+  font-size: var(--pvr-small-font-size);
   color: var(--pvr-muted-color);
 }
 
@@ -1340,12 +1409,12 @@
 .pvr-review__rating {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--pvr-space-1);
 }
 
 .pvr-star {
-  width: 14px;
-  height: 14px;
+  width: var(--pvr-star-size, 14px);
+  height: var(--pvr-star-size, 14px);
   display: block;
 }
 
@@ -1358,22 +1427,22 @@
 }
 
 .pvr-review__content {
-  font-size: 14px;
-  line-height: 1.75;
+  font-size: var(--pvr-content-font-size);
+  line-height: var(--pvr-content-line-height);
   color: var(--pvr-text-color);
   width: 100%;
 }
 
 .pvr-review__content-inner {
   background: var(--pvr-surface-color);
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  border-radius: 12px;
-  padding: 10px 6px;
+  border: var(--pvr-surface-border);
+  border-radius: var(--pvr-surface-radius);
+  padding: var(--pvr-surface-padding);
 }
 
 /* Optional review headline (top of the text block, under the author info). */
 .pvr-review__title {
-  font-size: 15px;
+  font-size: var(--pvr-title-font-size);
   font-weight: 600;
   line-height: 1.4;
   color: var(--pvr-text-color);
@@ -1381,7 +1450,7 @@
 }
 
 .pvr-my-review-card__title {
-  font-size: 15px;
+  font-size: var(--pvr-title-font-size);
   font-weight: 600;
   line-height: 1.4;
   color: var(--pvr-text-color);
@@ -1393,13 +1462,13 @@
     margin-top: 10px;
     padding: 10px 14px;
     border-radius: 12px;
-    background: #ffffff;
-    border: 1px solid rgba(0, 0, 0, 0.05);
+    background: var(--pvr-card-bg);
+    border: 1px solid var(--pvr-border-color);
 }
 
 .pvr-review__field-label {
     display: block;
-    font-size: 12px;
+    font-size: var(--pvr-small-font-size);
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -1407,7 +1476,7 @@
 }
 
 .pvr-review__field--pros .pvr-review__field-label {
-    color: #059669;
+    color: var(--pvr-success-text);
 }
 
 .pvr-review__field--cons .pvr-review__field-label {
@@ -1424,10 +1493,10 @@
 }
 
 .pvr-review__city {
-    font-size: 12px;
+    font-size: var(--pvr-small-font-size);
     color: var(--pvr-muted-color);
-    background: rgba(0,0,0,0.05);
-    padding: 2px 8px;
+    background: var(--pvr-chip-bg);
+    padding: 2px var(--pvr-space-2);
     border-radius: 999px;
     vertical-align: middle;
     margin-left: 6px;
@@ -1437,8 +1506,8 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 12px;
-  padding-top: 4px;
+  gap: var(--pvr-space-3);
+  padding-top: var(--pvr-space-1);
   flex-wrap: wrap;
   margin-top: auto;
 }
@@ -1446,20 +1515,20 @@
 .pvr-helpful {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--pvr-space-2);
   flex-wrap: wrap;
   flex-direction: column;
 }
 
 .pvr-helpful__label {
-  font-size: 13px;
+  font-size: var(--pvr-meta-font-size);
   color: var(--pvr-muted-color);
 }
 
 .pvr-helpful__btns {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--pvr-space-2);
   flex-wrap: wrap;
 }
 
@@ -1469,13 +1538,13 @@
 
 .pvr-vote-btn {
   appearance: none;
-  border: 1px solid rgba(203, 213, 225, 0.9);
-  border-radius: 999px;
-  background: #ffffff;
-  color: var(--pvr-text-color);
-  padding: 9px 13px;
-  font-size: 13px;
-  font-weight: 600;
+  border: 1px solid var(--pvr-btn-border-color);
+  border-radius: var(--pvr-btn-radius);
+  background: var(--pvr-btn-bg);
+  color: var(--pvr-btn-color);
+  padding: var(--pvr-btn-padding-y) var(--pvr-btn-padding-x);
+  font-size: var(--pvr-btn-font-size);
+  font-weight: var(--pvr-btn-font-weight);
   cursor: pointer;
   transition: all 0.2s ease;
   box-shadow: none;
@@ -1497,21 +1566,21 @@
 }
 
 .pvr-helpful__balance {
-  font-size: 13px;
+  font-size: var(--pvr-meta-font-size);
   font-weight: 700;
-  padding: 4px 10px;
+  padding: var(--pvr-space-1) 10px;
   border-radius: 999px;
   min-width: 32px;
   text-align: center;
 }
 
 .pvr-helpful__balance--positive {
-  background: #ecfdf5;
-  color: #059669;
+  background: var(--pvr-success-bg);
+  color: var(--pvr-success-text);
 }
 
 .pvr-helpful__balance--negative {
-  background: #fef2f2;
+  background: var(--pvr-error-bg);
   color: var(--pvr-error-color);
 }
 
@@ -1522,14 +1591,14 @@
 
 .pvr-reply-toggle {
   appearance: none;
-  border: none;
-  background: var(--pvr-gradient-accent);
-  color: #ffffff;
-  font-size: 13px;
+  border: 1px solid var(--pvr-btn-accent-border);
+  background: var(--pvr-btn-accent-bg);
+  color: var(--pvr-btn-accent-color);
+  font-size: var(--pvr-btn-font-size);
   cursor: pointer;
-  padding: 9px 14px;
-  border-radius: 999px;
-  font-weight: 600;
+  padding: var(--pvr-btn-padding-y) var(--pvr-btn-padding-x);
+  border-radius: var(--pvr-btn-radius);
+  font-weight: var(--pvr-btn-font-weight);
   box-shadow: none;
   transition: filter 0.2s ease, transform 0.2s ease;
 }
@@ -1543,56 +1612,56 @@
   display: grid;
   gap: 10px;
   margin-top: 2px;
-  padding-left: 16px;
+  padding-left: var(--pvr-space-4);
   border-left: 2px solid rgba(37, 99, 235, 0.12);
 }
 
 .pvr-replies--nested {
-  padding-left: 12px;
+  padding-left: var(--pvr-space-3);
 }
 
 .pvr-reply {
   padding: 14px;
-  border: 1px solid rgba(226, 232, 240, 0.9);
+  border: var(--pvr-surface-border);
   border-radius: 18px;
-  background: #fbfcfe;
+  background: var(--pvr-card-bg-soft);
   color: var(--pvr-text-color);
 }
 
 .pvr-reply--owner {
-  background: #eff6ff;
-  border-color: #93c5fd;
+  background: var(--pvr-info-bg);
+  border-color: var(--pvr-info-border);
 }
 
 .pvr-reply__header {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--pvr-space-2);
   margin-bottom: 6px;
 }
 
 .pvr-reply__author {
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--pvr-meta-font-size);
 }
 
 .pvr-reply__date {
-  font-size: 12px;
+  font-size: var(--pvr-small-font-size);
   color: var(--pvr-muted-color);
 }
 
 .pvr-reply__content {
-  font-size: 13px;
+  font-size: var(--pvr-meta-font-size);
   line-height: 1.5;
 }
 
 .pvr-owner-badge {
   display: inline-flex;
-  padding: 2px 8px;
+  padding: 2px var(--pvr-space-2);
   border-radius: 999px;
   background: var(--pvr-accent-color);
   color: #ffffff;
-  font-size: 11px;
+  font-size: var(--pvr-tiny-font-size);
   font-weight: 600;
 }
 
@@ -1613,28 +1682,28 @@
   box-shadow: none;
   padding: 0;
   display: grid;
-  gap: 12px;
+  gap: var(--pvr-space-3);
 }
 
 .pvr-form__hero {
   display: grid;
-  gap: 4px;
+  gap: var(--pvr-space-1);
 }
 
 .pvr-form__intro {
   display: grid;
-  gap: 4px;
+  gap: var(--pvr-space-1);
 }
 
 .pvr-form__eyebrow {
   display: inline-flex;
   align-items: center;
   width: fit-content;
-  padding: 6px 12px;
+  padding: 6px var(--pvr-space-3);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.85);
   color: var(--pvr-accent-color);
-  font-size: 12px;
+  font-size: var(--pvr-small-font-size);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -1642,7 +1711,7 @@
 
 .pvr-form__title {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--pvr-display-font-size);
   line-height: 1.2;
   letter-spacing: -0.02em;
 }
@@ -1650,7 +1719,7 @@
 .pvr-form__description {
   margin: 0;
   color: var(--pvr-muted-color);
-  font-size: 13px;
+  font-size: var(--pvr-meta-font-size);
 }
 
 /* Which product this review is written for — identity row. */
@@ -1688,7 +1757,7 @@
 
 .pvr-form__product-name {
   min-width: 0;
-  font-size: 16px;
+  font-size: var(--pvr-lead-font-size);
   font-weight: 600;
   color: var(--pvr-text-color);
   overflow: hidden;
@@ -1712,7 +1781,7 @@
   background: rgba(255, 255, 255, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.95);
   color: var(--pvr-text-color);
-  font-size: 13px;
+  font-size: var(--pvr-meta-font-size);
   font-weight: 600;
 }
 
@@ -1751,13 +1820,13 @@
 }
 
 .pvr-reward-banner__title {
-  font-size: 14px;
+  font-size: var(--pvr-content-font-size);
   font-weight: 700;
   color: var(--pvr-text-color);
 }
 
 .pvr-reward-banner__text {
-  font-size: 13px;
+  font-size: var(--pvr-meta-font-size);
   line-height: 1.5;
   color: var(--pvr-muted-color);
 }
@@ -1772,13 +1841,13 @@
   /* !important: theme content rules like `.entry-content p` out-specify
      this class and pull the heading's top spacing apart. */
   margin: 2px 0 0 !important;
-  font-size: 13px;
+  font-size: var(--pvr-meta-font-size);
   font-weight: 700;
   color: var(--pvr-text-color);
 }
 
 .pvr-form__helper {
-  font-size: 12px;
+  font-size: var(--pvr-small-font-size);
   line-height: 1.35;
   color: var(--pvr-muted-color);
   margin-top: -2px;
@@ -1787,7 +1856,7 @@
 .pvr-avatar-upload {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--pvr-space-3);
   /* Pulls the Pros section ~20-25% closer (12px grid gap -> ~7px). */
   margin: 0 0 -5px;
 }
@@ -1801,7 +1870,7 @@
 }
 
 .pvr-avatar-upload__name {
-  font-size: 15px;
+  font-size: var(--pvr-title-font-size);
   font-weight: 700;
   color: var(--pvr-text-color);
   line-height: 1.25;
@@ -1817,7 +1886,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 22px;
+  font-size: var(--pvr-heading-font-size);
   flex-shrink: 0;
   border: 1px solid var(--pvr-border-color);
 }
@@ -1845,7 +1914,7 @@
 .pvr-avatar-label {
   cursor: pointer;
   color: var(--pvr-text-link, #1e76c5);
-  font-size: 12px;
+  font-size: var(--pvr-small-font-size);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -1858,14 +1927,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: var(--pvr-space-5);
   background: rgba(17, 24, 39, 0.7);
+  color: var(--pvr-modal-text);
 }
 
 .pvr-avatar-crop-modal__dialog {
   width: 100%;
   max-width: 460px;
-  background: #fff;
+  background: var(--pvr-modal-bg);
   border-radius: 14px;
   box-shadow: none;
   padding: 18px;
@@ -1874,7 +1944,7 @@
 }
 
 .pvr-avatar-crop-modal__title {
-  font-size: 16px;
+  font-size: var(--pvr-lead-font-size);
   font-weight: 700;
   color: var(--pvr-text-color);
 }
@@ -1928,21 +1998,22 @@
 .pvr-avatar-crop-modal__actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--pvr-space-2);
 }
 
 .pvr-avatar-crop-modal__btn {
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--pvr-border-color);
   border-radius: 8px;
-  font-size: 13px;
+  font-size: var(--pvr-meta-font-size);
   line-height: 1;
   padding: 10px 14px;
   cursor: pointer;
 }
 
 .pvr-avatar-crop-modal__btn--secondary {
-  background: #fff;
-  color: var(--pvr-text-color);
+  background: var(--pvr-btn-bg);
+  color: var(--pvr-btn-color);
+  border: 1px solid var(--pvr-btn-border-color);
 }
 
 .pvr-avatar-crop-modal__btn--primary {
@@ -1952,7 +2023,7 @@
 }
 
 .pvr-form__label {
-  font-size: 13px;
+  font-size: var(--pvr-meta-font-size);
   font-weight: 700;
   color: var(--pvr-text-color);
 }
@@ -1961,12 +2032,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--pvr-space-3);
   flex-wrap: wrap;
 }
 
 .pvr-form__hint {
-  font-size: 12px;
+  font-size: var(--pvr-small-font-size);
   color: var(--pvr-muted-color);
 }
 
@@ -1988,7 +2059,7 @@
   flex-direction: row-reverse;
   gap: 14px;
   flex-wrap: wrap;
-  padding-top: 4px;
+  padding-top: var(--pvr-space-1);
 }
 
 .pvr-form__submit-meta {
@@ -2005,7 +2076,7 @@
 }
 
 .pvr-form__message {
-  font-size: 13px;
+  font-size: var(--pvr-meta-font-size);
   min-height: 20px;
   align-self: center;
 }
@@ -2036,12 +2107,12 @@
 .pvr-form-picker {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--pvr-space-2);
   margin: 0 0 4px;
 }
 
 .pvr-form-picker__label {
-  font-size: 14px;
+  font-size: var(--pvr-content-font-size);
   font-weight: 600;
   color: var(--pvr-text-color);
 }
@@ -2054,13 +2125,13 @@
   width: 100%;
   box-sizing: border-box;
   min-width: 0;
-  border: 1px solid rgba(203, 213, 225, 0.9);
+  border: 1px solid var(--pvr-border-color);
   border-radius: 16px;
-  background: #ffffff;
+  background: var(--pvr-card-bg);
   color: var(--pvr-text-color);
-  padding: 12px 14px;
+  padding: var(--pvr-space-3) 14px;
   font-family: inherit;
-  font-size: 14px;
+  font-size: var(--pvr-content-font-size);
   line-height: 1.45;
   box-shadow: none;
 }
@@ -2090,11 +2161,11 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 10px;
+  padding: var(--pvr-space-2) 10px;
   border-radius: 10px;
   cursor: pointer;
   color: var(--pvr-text-color);
-  font-size: 14px;
+  font-size: var(--pvr-content-font-size);
 }
 
 .pvr-form-picker__item:hover,
@@ -2131,17 +2202,17 @@
 
 .pvr-form-picker__count {
   flex: none;
-  font-size: 12px;
+  font-size: var(--pvr-small-font-size);
   color: var(--pvr-muted-color);
   background: var(--pvr-surface-color);
   border-radius: 999px;
-  padding: 2px 8px;
+  padding: 2px var(--pvr-space-2);
 }
 
 .pvr-form-picker__empty {
-  padding: 12px 10px;
+  padding: var(--pvr-space-3) 10px;
   color: var(--pvr-muted-color);
-  font-size: 14px;
+  font-size: var(--pvr-content-font-size);
   text-align: center;
 }
 
@@ -2153,7 +2224,7 @@
 
 .pvr-form-picker__hint {
   color: var(--pvr-muted-color);
-  font-size: 14px;
+  font-size: var(--pvr-content-font-size);
 }
 
 .pvr-form input,
@@ -2161,14 +2232,14 @@
 .pvr-form select,
 .pvr-reply-form input,
 .pvr-reply-form textarea {
-  border: 1px solid rgba(203, 213, 225, 0.9);
+  border: 1px solid var(--pvr-border-color);
   border-radius: 16px;
-  background: #ffffff;
+  background: var(--pvr-card-bg);
   color: var(--pvr-text-color);
-  padding: 12px 14px;
+  padding: var(--pvr-space-3) 14px;
   /* Explicit size: themes styling inputs directly beat font:inherit. */
   font-family: inherit;
-  font-size: 14px;
+  font-size: var(--pvr-content-font-size);
   line-height: 1.45;
   box-shadow: none;
 }
@@ -2197,11 +2268,11 @@
 .pvr-reply-form .pvr-form__input {
   border: 1px solid rgba(203, 213, 225, 0.9);
   border-radius: 16px;
-  background: #ffffff;
+  background: var(--pvr-card-bg);
   color: var(--pvr-text-color);
   padding: 12px 14px;
   font-family: inherit;
-  font-size: 14px;
+  font-size: var(--pvr-content-font-size);
   line-height: 1.45;
   box-shadow: none;
 }
@@ -2264,7 +2335,7 @@
   gap: 22px;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 4px 2px 6px;
+  padding: var(--pvr-space-1) 2px 6px;
 }
 
 .pvr-criteria-row {
@@ -2272,7 +2343,7 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-start;
-  gap: 4px;
+  gap: var(--pvr-space-1);
   min-width: 150px;
   margin-bottom: 0;
   padding: 0;
@@ -2291,7 +2362,7 @@
 }
 
 .pvr-criteria-row__title {
-  font-size: 14px;
+  font-size: var(--pvr-content-font-size);
   font-weight: 600;
   color: var(--pvr-text-color);
   line-height: 1.3;
@@ -2300,7 +2371,7 @@
 }
 
 .pvr-criteria-row__required {
-  color: #ff3b30;
+  color: var(--pvr-error-color);
   margin-left: 2px;
 }
 
@@ -2309,7 +2380,7 @@
   height: 16px;
   border-radius: 50%;
   border: 1px solid rgba(148, 163, 184, 0.8);
-  color: #64748b;
+  color: var(--pvr-muted-color);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2325,11 +2396,11 @@
   top: 0;
   z-index: 100002;
   max-width: 280px;
-  padding: 8px 10px;
+  padding: var(--pvr-space-2) 10px;
   border-radius: 8px;
   background: #0f172a;
   color: #f8fafc;
-  font-size: 11px;
+  font-size: var(--pvr-tiny-font-size);
   line-height: 1.35;
   white-space: normal;
   pointer-events: none;
@@ -2354,7 +2425,7 @@
 }
 
 .pvr-criteria-stars .pvr-rating-star {
-  font-size: 18px;
+  font-size: var(--pvr-subheading-font-size);
 }
 
 .pvr-criteria-stars .pvr-rating-star svg {
@@ -2398,20 +2469,20 @@
   border-radius: 999px;
   background: rgba(37, 99, 235, 0.08);
   color: var(--pvr-accent-color);
-  font-size: 11px;
+  font-size: var(--pvr-tiny-font-size);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
 
 .pvr-upload-zone__text {
-  font-size: 14px;
+  font-size: var(--pvr-content-font-size);
   font-weight: 700;
   color: var(--pvr-text-color);
 }
 
 .pvr-upload-zone__hint {
-  font-size: 11px;
+  font-size: var(--pvr-tiny-font-size);
   line-height: 1.25;
   color: var(--pvr-muted-color);
 }
@@ -2435,7 +2506,7 @@
 .pvr-upload-zone:hover,
 .pvr-upload-zone:focus-within {
   border-color: var(--pvr-accent-color);
-  background: #f8faff;
+  background: var(--pvr-surface-color);
   transform: translateY(-1px);
 }
 
@@ -2445,7 +2516,7 @@
 }
 
 .pvr-progress-text {
-  font-size: 13px;
+  font-size: var(--pvr-meta-font-size);
   color: var(--pvr-muted-color);
 }
 
@@ -2454,7 +2525,7 @@
   height: 10px;
   border-radius: 999px;
   overflow: hidden;
-  background: #e2e8f0;
+  background: var(--pvr-track-bg);
 }
 
 .pvr-progress-fill {
@@ -2472,7 +2543,7 @@
   background: var(--pvr-gradient-accent);
   color: #ffffff;
   padding: 13px 22px;
-  font-size: 14px;
+  font-size: var(--pvr-content-font-size);
   font-weight: 600;
   cursor: pointer;
   width: 100%;
@@ -2583,7 +2654,7 @@
   align-items: center;
   justify-content: space-between;
   min-height: 480px;
-  padding: 40px 24px 30px;
+  padding: 40px var(--pvr-space-6) 30px;
   box-sizing: border-box;
 }
 
@@ -2598,7 +2669,7 @@
   justify-content: center;
   text-align: center;
   flex: 1;
-  padding: 40px 0 20px;
+  padding: 40px 0 var(--pvr-space-5);
 }
 
 /* Pulse wave loader */
@@ -2640,8 +2711,8 @@
 }
 
 .pvr-upload-view__title {
-  font-size: 15px;
-  color: #4b5563;
+  font-size: var(--pvr-title-font-size);
+  color: var(--pvr-text-color);
   margin: 0;
   line-height: 1.4;
   font-weight: 400;
@@ -2655,7 +2726,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: var(--pvr-space-2);
 }
 
 .pvr-upload-view__percent-wrap {
@@ -2665,9 +2736,9 @@
 }
 
 .pvr-upload-view__percent {
-  font-size: 14px;
+  font-size: var(--pvr-content-font-size);
   font-weight: 500;
-  color: #374151;
+  color: var(--pvr-text-color);
 }
 
 .pvr-upload-view__progress .pvr-progress-bar {
@@ -2711,8 +2782,8 @@
 
 .pvr-upload-view__hint {
   display: block;
-  font-size: 11px;
-  color: #059669;
+  font-size: var(--pvr-tiny-font-size);
+  color: var(--pvr-success-text);
   text-align: center;
   margin-top: 2px;
   line-height: 1.4;
@@ -2730,7 +2801,7 @@
   background: #ff5b60;
   color: #ffffff;
   padding: 9px 28px;
-  font-size: 13px;
+  font-size: var(--pvr-meta-font-size);
   font-weight: 500;
   cursor: pointer;
   transition: background 0.2s ease, transform 0.15s ease, filter 0.15s ease;
@@ -2752,8 +2823,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  padding: 48px 20px;
+  gap: var(--pvr-space-4);
+  padding: 48px var(--pvr-space-5);
   text-align: center;
 }
 
@@ -2810,14 +2881,14 @@
 }
 
 .pvr-thankyou__title {
-  font-size: 18px;
+  font-size: var(--pvr-subheading-font-size);
   font-weight: 600;
   color: var(--pvr-text-color, #1f2937);
   margin: 0;
 }
 
 .pvr-thankyou__subtitle {
-  font-size: 14px;
+  font-size: var(--pvr-content-font-size);
   color: var(--pvr-muted-color, #6b7280);
   margin: 0;
   line-height: 1.5;
@@ -2831,7 +2902,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 16px;
+  padding: var(--pvr-space-3) var(--pvr-space-4);
   border: 1px solid rgba(245, 158, 11, 0.45);
   background: rgba(245, 158, 11, 0.08);
   border-radius: 12px;
@@ -2840,7 +2911,7 @@
 
 .pvr-thankyou__warning-text {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--pvr-meta-font-size);
   line-height: 1.5;
   color: var(--pvr-text-color, #1f2937);
 }
@@ -2851,12 +2922,12 @@
 }
 
 .pvr-thankyou__retry {
-  padding: 8px 22px;
+  padding: var(--pvr-space-2) 22px;
   border-radius: 999px;
   border: none;
   background: var(--pvr-accent-color, #2563eb);
   color: #fff;
-  font-size: 13px;
+  font-size: var(--pvr-meta-font-size);
   font-weight: 600;
   cursor: pointer;
   transition: opacity 0.15s ease;
@@ -2875,18 +2946,18 @@
   margin-top: 8px;
   padding: 10px 32px;
   border-radius: 999px;
-  border: 1px solid #e2e8f0;
-  background: #fff;
-  color: var(--pvr-text-color, #1f2937);
-  font-size: 14px;
+  border: 1px solid var(--pvr-border-color);
+  background: var(--pvr-btn-bg);
+  color: var(--pvr-btn-color);
+  font-size: var(--pvr-content-font-size);
   font-weight: 500;
   cursor: pointer;
   transition: background 0.2s ease, border-color 0.2s ease;
 }
 
 .pvr-thankyou__close:hover {
-  background: #f9fafb;
-  border-color: #d1d5db;
+  background: var(--pvr-surface-color);
+  border-color: var(--pvr-muted-color);
 }
 
 /* Standalone form keeps the thank-you screen and hides this button —
@@ -2908,8 +2979,9 @@ body.pvr-modal-open {
   align-items: center;
   justify-content: center;
   padding: 0;
-  background: #fff;
+  background: var(--pvr-modal-bg);
   backdrop-filter: blur(8px);
+  color: var(--pvr-modal-text);
 }
 
 .pvr-media-modal__dialog {
@@ -2981,6 +3053,7 @@ body.pvr-modal-open {
 
 .pvr-media-modal__mobile-slide {
   display: none;
+  background: var(--pvr-modal-bg);
 }
 
 .pvr-media-modal__all-media {
@@ -2995,9 +3068,9 @@ body.pvr-modal-open {
   color: #ffffff;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--pvr-space-2);
   padding: 0 14px 0 10px;
-  font-size: 13px;
+  font-size: var(--pvr-meta-font-size);
   font-weight: 600;
   cursor: pointer;
 }
@@ -3085,8 +3158,8 @@ body.pvr-modal-open {
   display: grid;
   grid-template-columns: auto auto auto minmax(120px, 1fr) auto auto auto;
   align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: var(--pvr-space-2);
+  padding: 10px var(--pvr-space-3);
   background: linear-gradient(to top, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.42) 70%, rgba(0, 0, 0, 0) 100%);
 }
 
@@ -3121,7 +3194,7 @@ body.pvr-modal-open {
 
 .pvr-video-control__time,
 .pvr-video-control__preload {
-  font-size: 12px;
+  font-size: var(--pvr-small-font-size);
   line-height: 1;
   color: rgba(255, 255, 255, 0.95);
   font-variant-numeric: tabular-nums;
@@ -3257,7 +3330,7 @@ body.pvr-modal-open {
     border-radius: 999px;
     background: rgba(2, 6, 23, 0.72);
     color: #fff;
-    font-size: 12px;
+    font-size: var(--pvr-small-font-size);
     line-height: 1;
     z-index: 2;
 }
@@ -3268,16 +3341,16 @@ body.pvr-modal-open {
   gap: 18px;
   padding: 0;
   overflow: hidden;
-  background: white;
+  background: var(--pvr-modal-bg);
   height: 100%;
 }
 
 .pvr-media-modal__aside-scroll {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--pvr-space-5);
   overscroll-behavior: contain;
-  padding: 12px;
+  padding: var(--pvr-space-3);
   padding-bottom: 40px;
   overflow-y: auto;
 }
@@ -3294,7 +3367,7 @@ body.pvr-modal-open {
 .pvr-media-modal__thumb-strip {
   display: flex;
   gap: 5px;
-  padding: 4px 4px 10px;
+  padding: var(--pvr-space-1) var(--pvr-space-1) 10px;
   overscroll-behavior-x: contain;
   overflow-x: auto;
   scrollbar-width: thin;
@@ -3343,11 +3416,11 @@ body.pvr-modal-open {
 .pvr-media-modal__extra-fields,
 .pvr-media-modal__content .pvr-review__extra-fields {
   background: var(--pvr-surface-color);
-  padding: 12px;
+  padding: var(--pvr-space-3);
   border-radius: 8px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--pvr-space-2);
 }
 
 .pvr-media-modal__author {
@@ -3378,7 +3451,7 @@ body.pvr-modal-open {
   text-align: center;
   color: var(--pvr-muted-color);
   padding: 36px 18px;
-  font-size: 14px;
+  font-size: var(--pvr-content-font-size);
   background: var(--pvr-surface-color);
   border: 1px dashed rgba(148, 163, 184, 0.4);
   border-radius: 20px;
@@ -3391,7 +3464,7 @@ body.pvr-modal-open {
 
 .pvr-widget-title {
   margin: 20px 0 14px;
-  font-size: 20px;
+  font-size: var(--pvr-display-font-size);
   font-weight: 700;
   line-height: 1.3;
   color: var(--pvr-text-color, #0f172a);
@@ -3483,10 +3556,10 @@ body.pvr-modal-open {
   background: none;
   border: none;
   color: var(--pvr-accent-color, #2563eb);
-  font-size: 13px;
+  font-size: var(--pvr-meta-font-size);
   font-weight: 500;
   cursor: pointer;
-  padding: 4px 0;
+  padding: var(--pvr-space-1) 0;
   white-space: nowrap;
   transition: opacity 0.2s;
 }
@@ -3558,7 +3631,7 @@ body.pvr-modal-open {
 
 @media (min-width: 768px) {
   .pvr-reviews-wrapper {
-    gap: 24px;
+    gap: var(--pvr-space-6);
   }
 
   .pvr-overview {
@@ -3568,12 +3641,12 @@ body.pvr-modal-open {
   .pvr-summary {
     grid-template-columns: minmax(180px, 220px) 1fr;
     align-items: start;
-    gap: 20px;
-    padding: 24px;
+    gap: var(--pvr-space-5);
+    padding: var(--pvr-space-6);
   }
 
   .pvr-review-item {
-    padding: 20px 12px;
+    padding: var(--pvr-space-5) var(--pvr-space-3);
   }
 
   .pvr-form__row {
@@ -3586,7 +3659,7 @@ body.pvr-modal-open {
   }
 
   .pvr-reviews-grid {
-    gap: 20px;
+    gap: var(--pvr-space-5);
   }
 
 }
@@ -3649,13 +3722,13 @@ body.pvr-modal-open {
   .pvr-media-modal__video-controls {
     grid-template-columns: auto auto auto minmax(80px, 1fr) auto auto auto;
     gap: 6px;
-    padding: 8px 10px;
+    padding: var(--pvr-space-2) 10px;
     bottom: 0px;
   }
 
   .pvr-video-control__time,
   .pvr-video-control__preload {
-    font-size: 11px;
+    font-size: var(--pvr-tiny-font-size);
   }
 
   .pvr-media-modal__close {
@@ -3683,7 +3756,7 @@ body.pvr-modal-open {
     right: 0;
     z-index: 5;
     background: linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.45) 70%, transparent 100%);
-    padding: 40px 16px 16px;
+    padding: 40px var(--pvr-space-4) var(--pvr-space-4);
     cursor: pointer;
     transition: bottom 0.35s cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -3712,7 +3785,7 @@ body.pvr-modal-open {
   .pvr-media-modal__mobile-bar-avatar .pvr-review__avatar--placeholder {
     width: 36px;
     height: 36px;
-    font-size: 14px;
+    font-size: var(--pvr-content-font-size);
   }
 
   .pvr-media-modal__mobile-bar-meta {
@@ -3725,7 +3798,7 @@ body.pvr-modal-open {
 
   .pvr-media-modal__mobile-bar-name {
     color: #fff;
-    font-size: 14px;
+    font-size: var(--pvr-content-font-size);
     font-weight: 600;
     line-height: 1.3;
   }
@@ -3769,7 +3842,7 @@ body.pvr-modal-open {
 
   .pvr-media-modal__mobile-bar-text {
     color: rgba(255,255,255,0.8);
-    font-size: 12px;
+    font-size: var(--pvr-small-font-size);
     line-height: 1.4;
     margin-top: 6px;
     display: -webkit-box;
@@ -3807,7 +3880,7 @@ body.pvr-modal-open {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 10px 16px 10px;
+    padding: 10px var(--pvr-space-4) 10px;
     position: relative;
   }
 
@@ -3849,25 +3922,25 @@ body.pvr-modal-open {
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
-    padding: 0 12px 16px;
+    padding: 0 var(--pvr-space-3) var(--pvr-space-4);
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--pvr-space-3);
     box-sizing: border-box;
     width: 100%;
   }
 
   .pvr-media-modal__mobile-slide-thumbs {
     flex-shrink: 0;
-    padding: 10px 12px 16px;
+    padding: 10px var(--pvr-space-3) var(--pvr-space-4);
     border-top: 1px solid var(--pvr-border-color);
   }
 
   .pvr-media-modal__mobile-thumb-strip {
     display: flex;
-    gap: 8px;
+    gap: var(--pvr-space-2);
     overflow-x: auto;
-    padding-bottom: 4px;
+    padding-bottom: var(--pvr-space-1);
   }
 
   .pvr-media-modal__mobile-thumb-strip .pvr-media-modal__thumb-item {
@@ -3930,11 +4003,11 @@ body.pvr-modal-open {
   .pvr-media-modal__mobile-slide-scroll .pvr-media-modal__author .pvr-review__avatar--placeholder {
     width: 40px;
     height: 40px;
-    font-size: 16px;
+    font-size: var(--pvr-lead-font-size);
   }
 
   .pvr-media-modal__mobile-slide-date {
-    font-size: 12px;
+    font-size: var(--pvr-small-font-size);
     color: var(--pvr-muted-color);
   }
 
@@ -3944,7 +4017,7 @@ body.pvr-modal-open {
     background: transparent;
     border: none;
     border-radius: 0;
-    font-size: 14px;
+    font-size: var(--pvr-content-font-size);
     line-height: 1.6;
     width: 100%;
     box-sizing: border-box;
@@ -3954,7 +4027,7 @@ body.pvr-modal-open {
     background: var(--pvr-surface-color);
     border: 1px solid rgba(226, 232, 240, 0.9);
     border-radius: 14px;
-    padding: 12px 14px;
+    padding: var(--pvr-space-3) 14px;
     width: 100%;
     box-sizing: border-box;
   }
@@ -4021,12 +4094,12 @@ body.pvr-modal-open {
   .pvr-media-modal__video-controls {
     grid-template-columns: auto auto auto minmax(80px, 1fr) auto auto auto;
     gap: 6px;
-    padding: 8px 10px;
+    padding: var(--pvr-space-2) 10px;
   }
 
   .pvr-video-control__time,
   .pvr-video-control__preload {
-    font-size: 11px;
+    font-size: var(--pvr-tiny-font-size);
   }
   .pvr-media-grid-modal__dialog{
     padding: 0;
@@ -4041,13 +4114,13 @@ body.pvr-modal-open {
 @media (max-width: 640px) {
   .pvr-media-grid-modal__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: var(--pvr-space-2);
     width: 97vw;
   }
   .pvr-media-modal__all-media {
     left: 10px;
     max-width: calc(100vw - 136px);
-    padding-right: 12px;
+    padding-right: var(--pvr-space-3);
   }
 }
 
@@ -4085,7 +4158,7 @@ body.pvr-modal-open {
     height: 200px;
     border-radius: 50%;
     overflow: hidden;
-    background: #f0f0f0;
+    background: var(--pvr-surface-color);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -4118,12 +4191,12 @@ body.pvr-modal-open {
 }
 
 .pvr-btn--secondary {
-    background: transparent;
-    border: 1px solid var(--pvr-primary-color, #7F77DD);
-    color: var(--pvr-primary-color, #7F77DD);
-    padding: 8px 18px;
-    border-radius: 8px;
-    font-size: 14px;
+    background: var(--pvr-btn-bg);
+    border: 1px solid var(--pvr-btn-border-color);
+    color: var(--pvr-btn-color);
+    padding: var(--pvr-btn-padding-y) var(--pvr-btn-padding-x);
+    border-radius: var(--pvr-btn-radius);
+    font-size: var(--pvr-btn-font-size);
     cursor: pointer;
     transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
 }
@@ -4140,16 +4213,16 @@ body.pvr-modal-open {
 .pvr-my-reviews__list {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: var(--pvr-space-5);
     margin-top: 20px;
 }
 .pvr-my-review-card {
     display: flex;
-    gap: 20px;
+    gap: var(--pvr-space-5);
     background: var(--pvr-card-bg);
     border: 1px solid var(--pvr-border-color);
     border-radius: var(--pvr-radius);
-    padding: 16px;
+    padding: var(--pvr-space-4);
     box-shadow: var(--pvr-card-shadow);
     position: relative;
     overflow: hidden;
@@ -4159,7 +4232,7 @@ body.pvr-modal-open {
     position: absolute;
     inset: 0 0 auto 0;
     height: 1px;
-    background: linear-gradient(90deg, rgba(37, 99, 235, 0), rgba(37, 99, 235, 0.55), rgba(14, 165, 233, 0));
+    background: var(--pvr-card-accent-line);
 }
 .pvr-my-review-card__product {
     flex: 0 0 100px;
@@ -4176,7 +4249,7 @@ body.pvr-modal-open {
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--pvr-space-2);
 }
 .pvr-my-review-card__top {
     display: flex;
@@ -4187,7 +4260,7 @@ body.pvr-modal-open {
 }
 .pvr-my-review-card__product-name {
     font-weight: 700;
-    font-size: 15px;
+    font-size: var(--pvr-title-font-size);
     color: var(--pvr-text-color);
     text-decoration: none;
 }
@@ -4195,50 +4268,50 @@ body.pvr-modal-open {
     color: var(--pvr-accent-color);
 }
 .pvr-my-review-card__date {
-    font-size: 12px;
+    font-size: var(--pvr-small-font-size);
     color: var(--pvr-muted-color);
     white-space: nowrap;
 }
 .pvr-my-review-card__rating {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--pvr-space-1);
 }
 .pvr-my-review-card__pending {
-    font-size: 12px;
+    font-size: var(--pvr-small-font-size);
     color: var(--pvr-error-color);
     margin-left: 8px;
     font-weight: 600;
 }
 .pvr-my-review-card__title {
     font-weight: 600;
-    font-size: 14px;
+    font-size: var(--pvr-content-font-size);
     color: var(--pvr-text-color);
 }
 .pvr-my-review-card__content {
-    font-size: 14px;
+    font-size: var(--pvr-content-font-size);
     line-height: 1.6;
     color: var(--pvr-text-color);
     background: var(--pvr-surface-color);
-    border: 1px solid rgba(226, 232, 240, 0.9);
+    border: var(--pvr-surface-border);
     border-radius: 12px;
-    padding: 12px 14px;
+    padding: var(--pvr-space-3) 14px;
 }
 .pvr-my-review-card__extra {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    font-size: 13px;
+    gap: var(--pvr-space-1);
+    font-size: var(--pvr-meta-font-size);
 }
 .pvr-my-review-card__pros {
-    color: #059669;
+    color: var(--pvr-success-text);
 }
 .pvr-my-review-card__cons {
     color: var(--pvr-error-color);
 }
 .pvr-my-review-card__media {
     display: flex;
-    gap: 8px;
+    gap: var(--pvr-space-2);
     flex-wrap: wrap;
 }
 .pvr-my-review-card__media-item {
@@ -4267,13 +4340,13 @@ body.pvr-modal-open {
 .pvr-my-reviews__pagination {
     display: flex;
     justify-content: center;
-    gap: 8px;
+    gap: var(--pvr-space-2);
     margin-top: 24px;
 }
 .pvr-my-reviews__pagination .pvr-btn {
     border: 1px solid var(--pvr-border-color);
     border-radius: 8px;
-    background: #fff;
+    background: var(--pvr-card-bg);
     color: var(--pvr-text-color);
     min-width: 40px;
     text-decoration: none;
@@ -4366,9 +4439,9 @@ body.pvr-modal-open {
 }
 
 .pvr-compress-modal {
-    background: var(--pvr-card-bg, #fff);
+    background: var(--pvr-modal-bg);
     border-radius: 20px;
-    padding: 28px 24px 24px;
+    padding: 28px var(--pvr-space-6) var(--pvr-space-6);
     max-width: 440px;
     width: 90%;
     text-align: center;
@@ -4376,6 +4449,7 @@ body.pvr-modal-open {
     animation: pvr-modal-slide-up 0.25s ease;
     position: relative;
     overflow: hidden;
+  color: var(--pvr-modal-text);
 }
 
 @keyframes pvr-modal-slide-up {
@@ -4417,13 +4491,13 @@ body.pvr-modal-open {
 
 .pvr-compress-file-info {
     display: inline-block;
-    font-size: 12px;
+    font-size: var(--pvr-small-font-size);
     font-weight: 500;
     color: var(--pvr-muted-color, #6b7280);
     background: var(--pvr-surface-color, #f8fafc);
     border: 1px solid var(--pvr-border-color, #e5e7eb);
     border-radius: 20px;
-    padding: 4px 14px;
+    padding: var(--pvr-space-1) 14px;
     margin: 10px 0 6px;
 }
 
@@ -4620,42 +4694,42 @@ body.pvr-modal-open {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 20px;
+	gap: var(--pvr-space-5);
 	margin-top: 32px;
-	padding-top: 24px;
-	border-top: 1px solid #e9ecef;
+	padding-top: var(--pvr-space-6);
+	border-top: 1px solid var(--pvr-border-color);
 }
 
 .pvr-load-more-block {
 	display: flex;
 	justify-content: center;
 	align-items: center;
-	gap: 8px;
+	gap: var(--pvr-space-2);
 	margin: 10px 0 20px;
 	padding: 0;
 	border: none;
 	background: transparent;
-	color: #0d6efd;
-	font-size: 15px;
+	color: var(--pvr-accent-color);
+	font-size: var(--pvr-title-font-size);
 	cursor: pointer;
 	user-select: none;
 }
 
 .pvr-load-more-block:hover {
-	color: #0a58ca;
+	color: var(--pvr-accent-color-dark);
 }
 
 .pvr-load-more-arrow {
 	width: 30px;
 	height: 30px;
-	fill: #0d6efd;
+	fill: var(--pvr-accent-color);
 	transition: transform 0.4s ease, fill 0.15s ease;
 	flex-shrink: 0;
 }
 
 .pvr-load-more-block:hover .pvr-load-more-arrow {
 	transform: rotate(120deg);
-	fill: #0a58ca;
+	fill: var(--pvr-accent-color-dark);
 }
 
 .pvr-load-more-block.pvr-is-loading .pvr-load-more-arrow {
@@ -4673,7 +4747,7 @@ body.pvr-modal-open {
 
 .pvr-pagination {
 	display: flex;
-	gap: 4px;
+	gap: var(--pvr-space-1);
 }
 
 .pvr-pagination a,
@@ -4684,23 +4758,23 @@ body.pvr-modal-open {
 	min-width: 36px;
 	height: 36px;
 	padding: 0 10px;
-	border: 1px solid #dee2e6;
+	border: 1px solid var(--pvr-border-color);
 	border-radius: 8px;
-	background: #fff;
-	color: #495057;
-	font-size: 14px;
+	background: var(--pvr-card-bg);
+	color: var(--pvr-text-color);
+	font-size: var(--pvr-content-font-size);
 	text-decoration: none;
 	transition: all 0.2s ease;
 }
 
 .pvr-pagination a:hover {
-	background: #f8f9fa;
-	border-color: #adb5bd;
+	background: var(--pvr-surface-color);
+	border-color: var(--pvr-muted-color);
 }
 
 .pvr-pagination .current {
-	background: #0d6efd;
-	border-color: #0d6efd;
+	background: var(--pvr-accent-color);
+	border-color: var(--pvr-accent-color);
 	color: #fff;
 }
 
@@ -4717,11 +4791,11 @@ body.pvr-modal-open {
    a brand accent chosen in the Design tab stays visible in dark mode. */
 
 body.pvr-scheme-dark {
-  --pvr-card-bg: #1e293b;
-  --pvr-card-bg-soft: #223049;
-  --pvr-text-color: #e5e7eb;
-  --pvr-muted-color: #94a3b8;
-  --pvr-border-color: #334155;
+  --pvr-card-bg: var(--pvr-dark-card-bg, #1e293b);
+  --pvr-card-bg-soft: var(--pvr-dark-card-bg-soft, #223049);
+  --pvr-text-color: var(--pvr-dark-text, #e5e7eb);
+  --pvr-muted-color: var(--pvr-dark-muted, #94a3b8);
+  --pvr-border-color: var(--pvr-dark-border, #334155);
   --pvr-surface-color: #263549;
   --pvr-success-bg: rgba(52, 211, 153, 0.12);
   --pvr-success-text: #34d399;
@@ -4729,6 +4803,27 @@ body.pvr-scheme-dark {
   --pvr-gradient-soft: linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(14, 165, 233, 0.14));
   --pvr-criteria-bg: #273549;
   --pvr-criteria-star-inactive: #475569;
+  --pvr-modal-bg: #1e293b;
+  --pvr-modal-text: #e5e7eb;
+
+  /* The dark palette paints its own surfaces, so it also restores the
+     structural values the Theme-adaptive / Flat presets remove. */
+  --pvr-card-padding: 5px;
+  --pvr-card-border: 1px solid var(--pvr-border-color);
+  --pvr-card-separator: 1px solid var(--pvr-border-color);
+  --pvr-surface-border: 1px solid rgba(148, 163, 184, 0.28);
+  --pvr-surface-padding: 10px 6px;
+  --pvr-chip-bg: rgba(255, 255, 255, 0.08);
+  --pvr-info-bg: rgba(59, 130, 246, 0.16);
+  --pvr-info-border: rgba(96, 165, 250, 0.45);
+  --pvr-error-bg: rgba(248, 113, 113, 0.16);
+  --pvr-track-bg: rgba(148, 163, 184, 0.22);
+  --pvr-btn-bg: transparent;
+  --pvr-btn-color: var(--pvr-text-color);
+  --pvr-btn-border-color: var(--pvr-border-color);
+  --pvr-btn-accent-bg: var(--pvr-gradient-accent);
+  --pvr-btn-accent-color: #ffffff;
+  --pvr-btn-accent-border: transparent;
 }
 
 /* Dark-palette spot fixes for elements that do not read the shared variables
@@ -4756,4 +4851,188 @@ body.pvr-scheme-dark .pvr-form-picker__count {
 body.pvr-scheme-dark .pvr-pagination a:hover {
   background: #2e3f57;
   border-color: #475569;
+}
+
+/* ============================================
+   Style presets — Settings → Design → Style preset
+
+   body.pvr-preset-branded   default plugin look (the :root defaults in
+                              this file; the class only marks the active
+                              preset for site owners and CSS hooks)
+   body.pvr-preset-adaptive  the module inherits the active theme: no own
+                              backgrounds, no own font sizes, theme-relative
+                              spacing, neutral outlined buttons
+   body.pvr-preset-flat      adaptive + zero radii, tighter spacing and
+                              text-style buttons (reviews read as a list)
+
+   The preset VALUES (colors, type scale, spacing) are printed inline by
+   PVREV_Frontend_Styles on :root, so custom colors from the Design tab
+   always win over the preset, and the dark palette (declared on <body>)
+   still wins over both. The rules below only cover states that cannot be
+   expressed as a variable.
+   ============================================ */
+/* The summary / form panels keep the card rhythm of the active preset. */
+body.pvr-preset-adaptive .pvr-summary,
+body.pvr-preset-flat .pvr-summary,
+body.pvr-preset-adaptive .pvr-form-section,
+body.pvr-preset-flat .pvr-form-section {
+	border-radius: var(--pvr-card-radius);
+	box-shadow: var(--pvr-card-shadow);
+}
+
+/* Neutral buttons need their own hover feedback (the branded hover relies
+   on a gradient background that the presets remove). */
+body.pvr-preset-adaptive .pvr-write-review-btn:hover,
+body.pvr-preset-adaptive .pvr-reply-toggle:hover,
+body.pvr-preset-flat .pvr-write-review-btn:hover,
+body.pvr-preset-flat .pvr-reply-toggle:hover {
+	filter: none;
+	transform: none;
+	opacity: .75;
+}
+
+body.pvr-preset-adaptive .pvr-vote-btn:hover,
+body.pvr-preset-flat .pvr-vote-btn:hover {
+	background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+body.pvr-preset-flat .pvr-write-review-btn,
+body.pvr-preset-flat .pvr-reply-toggle,
+body.pvr-preset-flat .pvr-btn--secondary {
+	text-decoration: underline;
+	text-underline-offset: .2em;
+}
+
+/* Text buttons get the preset padding. Round/icon buttons keep their own
+   fixed size — they are functional controls, not themed buttons. */
+body.pvr-preset-adaptive .pvr-btn--secondary,
+body.pvr-preset-flat .pvr-btn--secondary,
+body.pvr-preset-adaptive .pvr-avatar-crop-modal__btn,
+body.pvr-preset-flat .pvr-avatar-crop-modal__btn {
+	padding: var(--pvr-btn-padding-y) var(--pvr-btn-padding-x);
+}
+
+/* ============================================
+   Base typography for every plugin surface
+
+   The theme-relative presets (Theme-adaptive / Flat) size the module from
+   --pvr-font-size. Every plugin root gets it, otherwise the Pro pages,
+   the widgets and the modals would keep the raw theme size (some themes
+   inflate the content font to ~22px).
+
+   The branded preset keeps its own sizes, so the rule below is limited to
+   the theme-relative presets — the Pro pages and the widgets must not
+   change their look in the default preset.
+   ============================================ */
+.pvr-reviews-wrapper {
+  font-family: var(--pvr-font-family);
+  font-size: var(--pvr-font-size);
+}
+
+body.pvr-preset-adaptive .pvr-all-reviews,
+body.pvr-preset-adaptive .pvr-widget-reviews,
+body.pvr-preset-adaptive .pvr-gallery,
+body.pvr-preset-adaptive .pvr-my-reviews,
+body.pvr-preset-adaptive .pvr-review-form-modal,
+body.pvr-preset-adaptive .pvr-reply-form-modal,
+body.pvr-preset-adaptive .pvr-media-modal,
+body.pvr-preset-adaptive .pvr-media-grid-modal,
+body.pvr-preset-adaptive .pvr-avatar-crop-modal,
+body.pvr-preset-adaptive .pvr-compress-modal,
+body.pvr-preset-flat .pvr-all-reviews,
+body.pvr-preset-flat .pvr-widget-reviews,
+body.pvr-preset-flat .pvr-gallery,
+body.pvr-preset-flat .pvr-my-reviews,
+body.pvr-preset-flat .pvr-review-form-modal,
+body.pvr-preset-flat .pvr-reply-form-modal,
+body.pvr-preset-flat .pvr-media-modal,
+body.pvr-preset-flat .pvr-media-grid-modal,
+body.pvr-preset-flat .pvr-avatar-crop-modal,
+body.pvr-preset-flat .pvr-compress-modal {
+  font-family: var(--pvr-font-family);
+  font-size: var(--pvr-font-size);
+}
+
+/* ============================================
+   Theme isolation
+
+   The plugin renders inside theme content areas, and themes often reset
+   headings, lists, images and form controls globally. These rules are
+   scoped to the plugin containers only and use :where() (specificity 0),
+   so the plugin styles and the theme keep the final say on the look —
+   only the layout-critical bits (box model, media width) are enforced.
+   ============================================ */
+.pvr-reviews-wrapper,
+.pvr-all-reviews,
+.pvr-widget-reviews,
+.pvr-gallery,
+.pvr-my-reviews,
+.pvr-review-form-modal,
+.pvr-reply-form-modal,
+.pvr-media-modal,
+.pvr-media-grid-modal,
+.pvr-avatar-crop-modal,
+.pvr-compress-modal,
+.pvr-reviews-wrapper *,
+.pvr-all-reviews *,
+.pvr-widget-reviews *,
+.pvr-gallery *,
+.pvr-my-reviews *,
+.pvr-review-form-modal *,
+.pvr-reply-form-modal *,
+.pvr-media-modal *,
+.pvr-media-grid-modal *,
+.pvr-avatar-crop-modal *,
+.pvr-compress-modal * {
+	box-sizing: border-box;
+}
+
+.pvr-reviews-wrapper :where(img, video, iframe),
+.pvr-all-reviews :where(img, video, iframe),
+.pvr-widget-reviews :where(img, video, iframe),
+.pvr-gallery :where(img, video, iframe),
+.pvr-my-reviews :where(img, video, iframe) {
+	max-width: 100%;
+}
+
+.pvr-reviews-wrapper :where(p, h1, h2, h3, h4, h5, h6, ul, ol, dl, figure, blockquote, pre),
+.pvr-all-reviews :where(p, h1, h2, h3, h4, h5, h6, ul, ol, dl, figure, blockquote, pre),
+.pvr-widget-reviews :where(p, h1, h2, h3, h4, h5, h6, ul, ol, dl, figure, blockquote, pre),
+.pvr-gallery :where(p, h1, h2, h3, h4, h5, h6, ul, ol, dl, figure, blockquote, pre),
+.pvr-my-reviews :where(p, h1, h2, h3, h4, h5, h6, ul, ol, dl, figure, blockquote, pre) {
+	margin-block-start: 0;
+}
+
+.pvr-reviews-wrapper :where(input, textarea, select, button),
+.pvr-all-reviews :where(input, textarea, select, button),
+.pvr-widget-reviews :where(input, textarea, select, button),
+.pvr-gallery :where(input, textarea, select, button),
+.pvr-my-reviews :where(input, textarea, select, button),
+.pvr-review-form-modal :where(input, textarea, select, button),
+.pvr-reply-form-modal :where(input, textarea, select, button) {
+	font-family: inherit;
+}
+
+/* ============================================
+   Design tab: card hover and theme buttons
+   ============================================ */
+body.pvr-card-hover-lift .pvr-review-item:hover {
+	transform: translateY(-2px);
+	box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+}
+
+body.pvr-card-hover-shadow .pvr-review-item:hover {
+	box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+}
+
+/* "Use theme buttons" mode: the plugin buttons carry the theme button
+   classes (button / wp-block-button__link) and drop their own background,
+   so a theme that styles those classes takes over. */
+body.pvr-theme-buttons-on {
+	--pvr-btn-accent-bg: transparent;
+	--pvr-btn-accent-color: inherit;
+	--pvr-btn-accent-border: currentColor;
+	--pvr-btn-bg: transparent;
+	--pvr-btn-color: inherit;
+	--pvr-btn-border-color: currentColor;
 }

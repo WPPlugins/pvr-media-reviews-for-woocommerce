@@ -2,11 +2,11 @@
 Contributors: lebedgor
 Tags: woocommerce, photo reviews, video reviews, product reviews, customer reviews
 Requires at least: 6.0
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 7.1
-Stable tag: 1.3.3
+Stable tag: 1.3.4
 WC requires at least: 7.0
-WC tested up to: 9.0
+WC tested up to: 11.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -37,6 +37,7 @@ Unlike other media review plugins that overwhelm your web server, PVR processes 
 * **Reviews Block Anywhere — Shortcode & Elementor Widget** — `[pvr_reviews product="123"]` renders the full reviews block on any page: landing pages, builder pages, classic content. Attributes: `product`, `per_page`, `show_more`, `pagination`. Elementor users get a native "PVR Reviews" widget under its own panel category — it works with the free Elementor version.
 * **Reviews Block Widget Settings** — A dedicated tab with shortcode defaults (default product, reviews per page, Show more, page numbers) and a live shortcode builder — configure once and copy the shortcode.
 * **Flexible List Navigation** — Configurable reviews per page with an AJAX "Show more" button and/or numbered pagination. Navigation always stays on the current page and AJAX rebuilds keep the block's own settings.
+* **Theme-Adaptive Design System** — The Design tab ships four style presets (Branded, Theme-adaptive, Flat, Minimal), sliders for the base font size, corner radius, avatar, stars, thumbnails and spacing, a full element visibility list, a customizable dark palette, named design presets with JSON import/export, and a custom CSS/JS tab. The live preview renders the real front-end stylesheet, so every change is visible before you save.
 * **Builder-Aware Asset Loading** — Shortcode and widget content is detected inside Elementor, Bricks and Breakdance page data (even when the classic content is empty), so assets load exactly where the block is used — and nowhere else.
 * **Standalone Review Form Widget** — Place the complete review form on any page (e.g. a "Share Your Experience" page) with the [pvr_review_form] shortcode. Includes a product autocomplete with thumbnails; products can be preselected via the shortcode attribute, URL parameter or saved defaults.
 * **Form Field Controls** — Turn the reviewer avatar, photo upload, video upload, product info, Pros/Cons, phone and city on or off; separate Disabled options for review replies and helpful voting.
@@ -173,6 +174,19 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.3.4 =
+* New: front-end style presets — Branded, Theme-adaptive, Flat and Minimal. The Theme-adaptive and Flat presets drop the plugin backgrounds, fonts and paddings, so the review block inherits the active theme instead of fighting it
+* New: base font size and corner radius sliders in the Design tab — the whole module type scale (headings, titles, meta, labels) is derived from the base size
+* New: extended layout controls — avatar size, star size, media thumbnail width, spacing density, content width, card shadow, card hover effect, accent button style and review separator
+* New: Design tab → Elements — show or hide the rating summary, verified buyer badge, review date, helpful votes, reply button, avatar, city, pros/cons and the review headline
+* New: Custom CSS & JS tab in the Design tab — custom CSS is printed in the front-end head after the plugin stylesheet, custom scripts in the footer
+* New: the live preview renders the real front-end stylesheet with the actual review block structure, with desktop / tablet / mobile and light / dark switches
+* New: design presets — save the current design under a name, apply, delete, import or export it as JSON, plus a reset to the plugin defaults
+* New: customizable dark palette — surface, text and border colors for the dark scheme
+* Improvement: the whole front-end CSS is token-based, so a theme or custom CSS can override any part of the module
+* Improvement: "Use theme buttons" adds the theme button classes to the plugin buttons, so themes that style .button or .wp-block-button__link take over
+* Fix: a corner radius of 0 no longer falls back to the default radius — square corners work now
 
 = 1.3.3 =
 * New: one shared close lifecycle for the product-page review modal — an active upload or retry can no longer be hidden by the ×, Escape or an overlay click, and manual dismissal cancels the pending auto-close timer

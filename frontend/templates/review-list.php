@@ -85,7 +85,7 @@ $review_count = $rating_count;
     <?php PVREV_Plugin::render_svg_icons(); ?>
 
     <div class="pvr-overview">
-        <?php if ( $rating_count > 0 ) : ?>
+        <?php if ( $rating_count > 0 && 'yes' === get_option( 'pvr_front_show_summary', 'yes' ) ) : ?>
         <div class="pvr-summary">
             <div class="pvr-summary__average">
                 <span class="pvr-summary__eyebrow"><?php esc_html_e( 'Overall Rating', 'pvr-media-reviews-for-woocommerce' ); ?></span>
@@ -163,7 +163,7 @@ $review_count = $rating_count;
             <p class="pvr-list-subtitle"><?php esc_html_e( 'Real feedback from customers who purchased this product.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
         </div>
         <?php if ( comments_open( $product_id ) && PVREV_Hooks::can_review_product( $product_id ) ) : ?>
-            <button type="button" class="pvr-btn pvr-write-review-btn pvr-trigger-review-form" id="pvr-open-review-form">
+            <button type="button" class="pvr-btn pvr-write-review-btn pvr-trigger-review-form<?php echo ( 'yes' === get_option( 'pvr_front_theme_buttons', 'no' ) ) ? ' button wp-block-button__link' : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed class list. ?>" id="pvr-open-review-form">
                 <?php esc_html_e( 'Write a review', 'pvr-media-reviews-for-woocommerce' ); ?>
             </button>
         <?php endif; ?>

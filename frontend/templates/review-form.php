@@ -394,7 +394,7 @@ if ( $product_id > 0 && ! PVREV_Hooks::check_permission( 'review', $product_id )
 
     <div class="pvr-form__submit">
         <div class="pvr-form__submit-meta">
-            <button type="submit" class="pvr-btn pvr-submit-btn" id="pvr-submit-btn">
+            <button type="submit" class="pvr-btn pvr-submit-btn<?php echo ( 'yes' === get_option( 'pvr_front_theme_buttons', 'no' ) ) ? ' button wp-block-button__link' : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed class list. ?>" id="pvr-submit-btn">
                 <?php esc_html_e( 'Submit Review', 'pvr-media-reviews-for-woocommerce' ); ?>
             </button>
         </div>

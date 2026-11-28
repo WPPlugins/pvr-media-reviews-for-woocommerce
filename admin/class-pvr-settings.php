@@ -25,6 +25,9 @@ class PVREV_Settings {
         add_action( 'wp_ajax_pvrev_get_settings_tab', [ self::class, 'ajax_get_tab_content' ] );
         add_action( 'wp_ajax_pvrev_clear_image_cache', [ self::class, 'ajax_clear_image_cache' ] );
         add_action( 'wp_ajax_pvrev_save_settings_tab', [ self::class, 'ajax_save_settings' ] );
+        add_action( 'wp_ajax_pvrev_design_preview_css', [ self::class, 'ajax_design_preview_css' ] );
+        add_action( 'wp_ajax_pvrev_admin_design_preset', [ self::class, 'ajax_design_preset' ] );
+        add_action( 'admin_post_pvr_export_design', [ self::class, 'export_design' ] );
         add_action( 'admin_init', [ self::class, 'migrate_legacy_option_names' ] );
 
         add_action( 'pvrev_settings_tab_content_general', [ self::class, 'render_tab_general' ] );
@@ -232,6 +235,83 @@ class PVREV_Settings {
             'tab'       => $tab,
             'show_save' => self::should_show_save( $tab ),
         ] );
+    }
+
+    /**
+     * Build the front-end CSS for the Design tab live preview.
+     *
+     * The preview renders the real front-end stylesheet in an iframe, so the
+     * variable block has to be produced by the very same code that prints it
+     * on the front end — the posted values are passed as overrides.
+     *
+     * @return void
+     */
+    public static function ajax_design_preview_css() {
+        check_ajax_referer( 'pvrev_admin', 'nonce' );
+
+        if ( ! current_user_can( 'manage_woocommerce' ) ) {
+            wp_send_json_error( [ 'message' => 'Forbidden' ] );
+        }
+
+        // Every design option can be previewed, so the whole set is passed
+        // to the CSS builder as overrides.
+        $overrides = [];
+        foreach ( self::get_design_options() as $option ) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified above.
+            if ( ! isset( $_POST[ $option ] ) || is_array( $_POST[ $option ] ) ) {
+                continue;
+            }
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce verified above; sanitized by the CSS builder.
+            $overrides[ $option ] = wp_unslash( $_POST[ $option ] );
+        }
+
+        $color_options = [
+            'pvr_front_accent',
+            'pvr_front_star',
+            'pvr_front_card_bg',
+            'pvr_front_card_bg_soft',
+            'pvr_front_surface',
+            'pvr_front_text',
+            'pvr_front_text_muted',
+            'pvr_front_border',
+            'pvr_front_link',
+            'pvr_front_dark_surface',
+            'pvr_front_dark_text',
+            'pvr_front_dark_border',
+        ];
+
+        foreach ( $color_options as $option ) {
+            $custom = isset( $_POST[ $option . '_custom' ] )
+                ? sanitize_key( wp_unslash( $_POST[ $option . '_custom' ] ) )
+                : 'no';
+
+            if ( 'yes' !== $custom ) {
+                $overrides[ $option ] = '';
+            }
+        }
+
+        $css = PVREV_Frontend_Styles::build_css( $overrides );
+
+        wp_send_json_success( [
+            'css'   => $css,
+            'preset' => $overrides['pvr_front_style_preset'],
+        ] );
+    }
+
+    /**
+     * Allowed ranges for the numeric Design options.
+     *
+     * @return array<string, array{0:int,1:int}>
+     */
+    private static function get_option_bounds(): array {
+        return [
+            'pvr_front_radius'        => [ 0, 40 ],
+            'pvr_front_avatar_size'   => [ 40, 90 ],
+            'pvr_front_star_size'     => [ 10, 24 ],
+            'pvr_front_thumb_width'   => [ 80, 200 ],
+            'pvr_front_spacing'       => [ 80, 140 ],
+            'pvr_front_content_width' => [ 0, 1000 ],
+        ];
     }
 
     /**
@@ -1115,6 +1195,28 @@ class PVREV_Settings {
             'pvr_email_store_email'             => 'email',
 
             'pvr_front_scheme'                  => 'enum_front_scheme',
+            'pvr_front_style_preset'            => 'enum_front_style_preset',
+            'pvr_front_font_size'               => 'font_size',
+            'pvr_front_avatar_size'             => 'int',
+            'pvr_front_star_size'               => 'int',
+            'pvr_front_thumb_width'             => 'int',
+            'pvr_front_spacing'                 => 'int',
+            'pvr_front_content_width'           => 'int',
+            'pvr_front_card_shadow'             => 'checkbox',
+            'pvr_front_card_hover'              => 'enum_card_hover',
+            'pvr_front_button_style'            => 'enum_button_style',
+            'pvr_front_separator'               => 'enum_separator',
+            'pvr_front_theme_buttons'           => 'checkbox',
+            'pvr_front_show_summary'            => 'checkbox',
+            'pvr_front_show_verified'           => 'checkbox',
+            'pvr_front_show_date'               => 'checkbox',
+            'pvr_front_show_helpful'            => 'checkbox',
+            'pvr_front_show_reply'              => 'checkbox',
+            'pvr_front_dark_surface'            => 'color',
+            'pvr_front_dark_text'               => 'color',
+            'pvr_front_dark_border'             => 'color',
+            'pvr_custom_css'                    => 'code',
+            'pvr_custom_js'                     => 'code',
             'pvr_front_accent'                  => 'color',
             'pvr_front_star'                    => 'color',
             'pvr_front_card_bg'                 => 'color',
@@ -1350,6 +1452,32 @@ class PVREV_Settings {
             ],
             'design' => [
                 'pvr_front_scheme',
+                'pvr_front_style_preset',
+                'pvr_front_font_size',
+                'pvr_front_avatar_size',
+                'pvr_front_star_size',
+                'pvr_front_thumb_width',
+                'pvr_front_spacing',
+                'pvr_front_content_width',
+                'pvr_front_card_shadow',
+                'pvr_front_card_hover',
+                'pvr_front_button_style',
+                'pvr_front_separator',
+                'pvr_front_theme_buttons',
+                'pvr_front_show_summary',
+                'pvr_front_show_verified',
+                'pvr_front_show_date',
+                'pvr_front_show_helpful',
+                'pvr_front_show_reply',
+                'pvr_front_dark_surface',
+                'pvr_front_dark_text',
+                'pvr_front_dark_border',
+                'pvr_show_avatar',
+                'pvr_show_city',
+                'pvr_show_pros_cons',
+                'pvr_form_show_title',
+                'pvr_custom_css',
+                'pvr_custom_js',
                 'pvr_front_accent',
                 'pvr_front_star',
                 'pvr_front_card_bg',
@@ -1395,9 +1523,15 @@ class PVREV_Settings {
         }
 
         switch ( $type ) {
-            case 'int':
-                update_option( $option_name, absint( $raw ) );
+            case 'int': {
+                $value = absint( $raw );
+                $bounds = self::get_option_bounds();
+                if ( isset( $bounds[ $option_name ] ) ) {
+                    $value = max( $bounds[ $option_name ][0], min( $bounds[ $option_name ][1], $value ) );
+                }
+                update_option( $option_name, $value );
                 break;
+            }
             case 'float':
                 update_option( $option_name, (float) $raw );
                 break;
@@ -1426,6 +1560,33 @@ class PVREV_Settings {
             case 'enum_front_scheme':
                 $value = sanitize_key( (string) $raw );
                 update_option( $option_name, in_array( $value, [ 'auto', 'light', 'dark' ], true ) ? $value : 'auto' );
+                break;
+            case 'enum_front_style_preset':
+                $value = sanitize_key( (string) $raw );
+                update_option( $option_name, in_array( $value, [ 'branded', 'adaptive', 'flat' ], true ) ? $value : 'branded' );
+                break;
+            case 'font_size':
+                $value = absint( $raw );
+                update_option( $option_name, max( 12, min( 20, $value ) ) );
+                break;
+            case 'enum_card_hover':
+                $value = sanitize_key( (string) $raw );
+                update_option( $option_name, in_array( $value, [ 'none', 'lift', 'shadow' ], true ) ? $value : 'none' );
+                break;
+            case 'enum_button_style':
+                $value = sanitize_key( (string) $raw );
+                update_option( $option_name, in_array( $value, [ 'gradient', 'solid', 'outline', 'text' ], true ) ? $value : 'gradient' );
+                break;
+            case 'enum_separator':
+                $value = sanitize_key( (string) $raw );
+                update_option( $option_name, in_array( $value, [ 'none', 'line', 'accent' ], true ) ? $value : 'line' );
+                break;
+            case 'code':
+                // Admin-provided code (custom CSS / JS): stored verbatim so
+                // the code stays valid. Length is capped to keep the option
+                // table small.
+                $value = trim( (string) $raw );
+                update_option( $option_name, substr( $value, 0, 200000 ) );
                 break;
             case 'enum_access':
                 $value = sanitize_key( (string) $raw );
@@ -2545,7 +2706,22 @@ class PVREV_Settings {
 
     public static function render_tab_design() {
         $scheme       = get_option( 'pvr_front_scheme', 'auto' );
+        $preset       = (string) get_option( 'pvr_front_style_preset', 'branded' );
         $radius       = (int) get_option( 'pvr_front_radius', 12 );
+        $font_size    = PVREV_Frontend_Styles::get_base_font_size();
+        $avatar_size  = (int) get_option( 'pvr_front_avatar_size', 70 );
+        $star_size    = (int) get_option( 'pvr_front_star_size', 14 );
+        $thumb_width  = (int) get_option( 'pvr_front_thumb_width', 120 );
+        $spacing      = (int) get_option( 'pvr_front_spacing', 100 );
+        $content_width = (int) get_option( 'pvr_front_content_width', 0 );
+        $card_hover   = (string) get_option( 'pvr_front_card_hover', 'none' );
+        $button_style = (string) get_option( 'pvr_front_button_style', 'gradient' );
+        $separator    = (string) get_option( 'pvr_front_separator', 'line' );
+        $dark_fields  = [
+            'pvr_front_dark_surface' => [ __( 'Dark surface color', 'pvr-media-reviews-for-woocommerce' ), '#1e293b' ],
+            'pvr_front_dark_text'    => [ __( 'Dark text color', 'pvr-media-reviews-for-woocommerce' ), '#e5e7eb' ],
+            'pvr_front_dark_border'  => [ __( 'Dark border color', 'pvr-media-reviews-for-woocommerce' ), '#334155' ],
+        ];
         $color_fields = [
             'pvr_front_accent'      => [ __( 'Accent color', 'pvr-media-reviews-for-woocommerce' ), '#2563eb' ],
             'pvr_front_star'        => [ __( 'Star rating color', 'pvr-media-reviews-for-woocommerce' ), '#f59e0b' ],
@@ -2559,6 +2735,32 @@ class PVREV_Settings {
         ];
         ?>
         <p class="pvr-section-label"><?php esc_html_e( 'Design', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+        <div class="pvr-nested-tabs-container">
+            <div class="pvr-nested-tabs-nav">
+                <button type="button" class="pvr-nested-tab-btn active" data-target="pvr-design-subtab-style"><?php esc_html_e( 'Style', 'pvr-media-reviews-for-woocommerce' ); ?></button>
+                <button type="button" class="pvr-nested-tab-btn" data-target="pvr-design-subtab-code"><?php esc_html_e( 'Custom CSS & JS', 'pvr-media-reviews-for-woocommerce' ); ?></button>
+            </div>
+
+            <div class="pvr-nested-tab-content active" id="pvr-design-subtab-style">
+        <div class="pvr-card">
+            <p class="pvr-card-title"><?php esc_html_e( 'Style Preset', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+            <p class="pvr-row-desc" style="margin: 0 0 15px; padding: 0;"><?php esc_html_e( 'How the review block blends into your theme. Theme-adaptive and Flat remove the plugin backgrounds, fonts and paddings so the reviews inherit the active theme.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Preset', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'Branded — the plugin look: cards with their own background, shadow and accent buttons.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <select name="pvr_front_style_preset" id="pvr-front-style-preset">
+                    <option value="branded" <?php selected( $preset, 'branded' ); ?>><?php esc_html_e( 'Branded (default)', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                    <option value="adaptive" <?php selected( $preset, 'adaptive' ); ?>><?php esc_html_e( 'Theme-adaptive', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                    <option value="flat" <?php selected( $preset, 'flat' ); ?>><?php esc_html_e( 'Flat', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                    <option value="minimal" <?php selected( $preset, 'minimal' ); ?>><?php esc_html_e( 'Minimal', 'pvr-media-reviews-for-woocommerce' ); ?></option>
+                </select>
+            </div>
+            <p class="pvr-row-desc" style="margin: 12px 0 0; padding: 0;"><?php esc_html_e( 'Theme-adaptive — no own backgrounds, theme fonts, theme-relative spacing and neutral outlined buttons. Flat — the same, plus square corners and text-style buttons. Minimal — the branded type scale without own surfaces and shadows.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+        </div>
 
         <div class="pvr-card">
             <p class="pvr-card-title"><?php esc_html_e( 'Color Scheme', 'pvr-media-reviews-for-woocommerce' ); ?></p>
@@ -2575,6 +2777,124 @@ class PVREV_Settings {
                     <option value="dark" <?php selected( $scheme, 'dark' ); ?>><?php esc_html_e( 'Always dark', 'pvr-media-reviews-for-woocommerce' ); ?></option>
                 </select>
             </div>
+        </div>
+
+        <div class="pvr-card">
+            <p class="pvr-card-title"><?php esc_html_e( 'Typography & Layout', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+            <p class="pvr-row-desc" style="margin: 0 0 15px; padding: 0;"><?php esc_html_e( 'The whole module type scale is derived from the base font size: headings, titles, meta and labels keep their proportions.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+            <?php
+            self::render_slider_row(
+                __( 'Base font size', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'In pixels. In the Theme-adaptive and Flat presets the size follows the theme and this value scales it.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_front_font_size',
+                12,
+                20,
+                $font_size
+            );
+            self::render_slider_row(
+                __( 'Corner radius', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'In pixels. Set to 12 to keep the plugin default, 0 for square corners.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_front_radius',
+                0,
+                40,
+                $radius
+            );
+            self::render_slider_row(
+                __( 'Avatar size', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'Diameter of the reviewer avatar in pixels.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_front_avatar_size',
+                40,
+                90,
+                $avatar_size
+            );
+            self::render_slider_row(
+                __( 'Star size', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'Size of the rating stars in pixels.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_front_star_size',
+                10,
+                24,
+                $star_size
+            );
+            self::render_slider_row(
+                __( 'Media thumbnail width', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'Width of the customer photo and video thumbnails inside a review, in pixels.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_front_thumb_width',
+                80,
+                200,
+                $thumb_width
+            );
+            self::render_slider_row(
+                __( 'Spacing density', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'Scales every spacing step of the module. 100% is the plugin default.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_front_spacing',
+                80,
+                140,
+                $spacing,
+                '%'
+            );
+            self::render_slider_row(
+                __( 'Content width', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'Maximum width of the review block in pixels. 0 keeps the full width of the column.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_front_content_width',
+                0,
+                1000,
+                $content_width
+            );
+            ?>
+        </div>
+
+        <div class="pvr-card">
+            <p class="pvr-card-title"><?php esc_html_e( 'Cards & Buttons', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+            <?php
+            self::render_toggle_row(
+                __( 'Card shadow', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'Soft shadow behind the review cards.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_front_card_shadow',
+                'yes' === get_option( 'pvr_front_card_shadow', 'yes' )
+            );
+            self::render_select_row(
+                __( 'Card hover effect', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'What happens when the mouse is over a review card.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_front_card_hover',
+                [
+                    'none'   => __( 'None', 'pvr-media-reviews-for-woocommerce' ),
+                    'lift'   => __( 'Lift', 'pvr-media-reviews-for-woocommerce' ),
+                    'shadow' => __( 'Shadow', 'pvr-media-reviews-for-woocommerce' ),
+                ],
+                $card_hover
+            );
+            self::render_select_row(
+                __( 'Accent button style', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'The look of the primary buttons — "Write a review", "Reply" and the form submit.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_front_button_style',
+                [
+                    'gradient' => __( 'Gradient', 'pvr-media-reviews-for-woocommerce' ),
+                    'solid'    => __( 'Solid accent', 'pvr-media-reviews-for-woocommerce' ),
+                    'outline'  => __( 'Outline', 'pvr-media-reviews-for-woocommerce' ),
+                    'text'     => __( 'Text link', 'pvr-media-reviews-for-woocommerce' ),
+                ],
+                $button_style
+            );
+            self::render_select_row(
+                __( 'Review separator', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'The line between the review cards.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_front_separator',
+                [
+                    'none'   => __( 'None', 'pvr-media-reviews-for-woocommerce' ),
+                    'line'   => __( 'Thin line', 'pvr-media-reviews-for-woocommerce' ),
+                    'accent' => __( 'Accent line', 'pvr-media-reviews-for-woocommerce' ),
+                ],
+                $separator
+            );
+            self::render_toggle_row(
+                __( 'Use theme buttons', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'Adds the theme button classes to the plugin buttons, so themes that style .button or .wp-block-button__link take over.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_front_theme_buttons',
+                'yes' === get_option( 'pvr_front_theme_buttons', 'no' )
+            );
+            ?>
         </div>
 
         <div class="pvr-card">
@@ -2601,35 +2921,682 @@ class PVREV_Settings {
                     </div>
                 </div>
             <?php endforeach; ?>
+        </div>
 
-            <div class="pvr-row">
-                <div>
-                    <div class="pvr-row-label"><?php esc_html_e( 'Corner radius', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                    <div class="pvr-row-desc"><?php esc_html_e( 'In pixels. Set to 12 to keep the plugin default.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+        <div class="pvr-card">
+            <p class="pvr-card-title"><?php esc_html_e( 'Dark Palette', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+            <p class="pvr-row-desc" style="margin: 0 0 15px; padding: 0;"><?php esc_html_e( 'Colors used when the dark scheme is active. Leave a color unchecked to keep the plugin default.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+            <?php foreach ( $dark_fields as $option => $field ) : ?>
+                <?php
+                $stored = (string) get_option( $option, '' );
+                $value  = '' !== $stored ? $stored : $field[1];
+                $custom = '' !== $stored;
+                ?>
+                <div class="pvr-row pvr-color-row">
+                    <div>
+                        <div class="pvr-row-label"><?php echo esc_html( $field[0] ); ?></div>
+                        <div class="pvr-row-desc"><?php esc_html_e( 'Check to use a custom color', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    </div>
+                    <div class="pvr-color-input">
+                        <label class="pvr-toggle">
+                            <input type="checkbox" name="<?php echo esc_attr( $option . '_custom' ); ?>" value="yes" <?php checked( $custom ); ?>>
+                            <span class="pvr-toggle-slider"></span>
+                        </label>
+                        <input type="color" name="<?php echo esc_attr( $option ); ?>" value="<?php echo esc_attr( $value ); ?>" data-default="<?php echo esc_attr( $field[1] ); ?>">
+                    </div>
                 </div>
-                <input type="number" name="pvr_front_radius" min="0" max="40" value="<?php echo esc_attr( $radius ); ?>" class="pvr-input-single">
-            </div>
+            <?php endforeach; ?>
+        </div>
+
+        <div class="pvr-card">
+            <p class="pvr-card-title"><?php esc_html_e( 'Elements', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+            <p class="pvr-row-desc" style="margin: 0 0 15px; padding: 0;"><?php esc_html_e( 'Hide the parts of the review block that are not needed on your store.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+            <?php
+            self::render_toggle_row(
+                __( 'Rating summary', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'The average rating block above the reviews.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_front_show_summary',
+                'yes' === get_option( 'pvr_front_show_summary', 'yes' )
+            );
+            self::render_toggle_row(
+                __( 'Verified buyer badge', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'The "Verified Purchase" badge next to the author name.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_front_show_verified',
+                'yes' === get_option( 'pvr_front_show_verified', 'yes' )
+            );
+            self::render_toggle_row(
+                __( 'Review date', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'The date in the top right corner of a review.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_front_show_date',
+                'yes' === get_option( 'pvr_front_show_date', 'yes' )
+            );
+            self::render_toggle_row(
+                __( 'Helpful votes', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'The "Was this review helpful?" block.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_front_show_helpful',
+                'yes' === get_option( 'pvr_front_show_helpful', 'yes' )
+            );
+            self::render_toggle_row(
+                __( 'Reply button', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'The button that opens the store reply form.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_front_show_reply',
+                'yes' === get_option( 'pvr_front_show_reply', 'yes' )
+            );
+            self::render_toggle_row(
+                __( 'Reviewer avatar', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'The avatar of the review author.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_show_avatar',
+                'yes' === get_option( 'pvr_show_avatar', 'no' )
+            );
+            self::render_toggle_row(
+                __( 'City', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'The city of the review author.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_show_city',
+                'yes' === get_option( 'pvr_show_city', 'no' )
+            );
+            self::render_toggle_row(
+                __( 'Pros / Cons', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'The pros and cons fields of a review.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_show_pros_cons',
+                'yes' === get_option( 'pvr_show_pros_cons', 'yes' )
+            );
+            self::render_toggle_row(
+                __( 'Review headline', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'The short title a customer can add to a review.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_form_show_title',
+                'yes' === get_option( 'pvr_form_show_title', 'no' )
+            );
+            ?>
         </div>
 
         <div class="pvr-card">
             <p class="pvr-card-title"><?php esc_html_e( 'Live Preview', 'pvr-media-reviews-for-woocommerce' ); ?></p>
-            <div class="pvr-design-preview" id="pvr-design-preview">
-                <div class="pvr-design-preview__card">
-                    <div class="pvr-design-preview__stars" aria-hidden="true">★★★★★</div>
-                    <div class="pvr-design-preview__title">Alex M. <span class="pvr-design-preview__badge"><?php esc_html_e( 'Verified buyer', 'pvr-media-reviews-for-woocommerce' ); ?></span></div>
-                    <div class="pvr-design-preview__text"><?php esc_html_e( 'Great quality and fast delivery — the photo review feature convinced me to order.', 'pvr-media-reviews-for-woocommerce' ); ?></div>
-                    <div class="pvr-design-preview__actions">
-                        <span class="pvr-design-preview__btn"><?php esc_html_e( 'Write a review', 'pvr-media-reviews-for-woocommerce' ); ?></span>
-                        <span class="pvr-design-preview__thumbs">
-                            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M2 21h4V9H2v12zM23 10c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>
-                            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/></svg>
-                        </span>
-                    </div>
+            <p class="pvr-row-desc" style="margin: 0 0 15px; padding: 0;"><?php esc_html_e( 'The real front-end stylesheet rendered with the actual review block structure. It updates as you change the preset, the font size, the radius and the colors.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+            <div class="pvr-preview-toolbar">
+                <div class="pvr-preview-switch" id="pvr-preview-size-switch">
+                    <button type="button" class="pvr-preview-btn is-active" data-size="desktop"><?php esc_html_e( 'Desktop', 'pvr-media-reviews-for-woocommerce' ); ?></button>
+                    <button type="button" class="pvr-preview-btn" data-size="tablet"><?php esc_html_e( 'Tablet', 'pvr-media-reviews-for-woocommerce' ); ?></button>
+                    <button type="button" class="pvr-preview-btn" data-size="mobile"><?php esc_html_e( 'Mobile', 'pvr-media-reviews-for-woocommerce' ); ?></button>
+                </div>
+                <div class="pvr-preview-switch" id="pvr-preview-theme-switch">
+                    <button type="button" class="pvr-preview-btn is-active" data-theme="light"><?php esc_html_e( 'Light', 'pvr-media-reviews-for-woocommerce' ); ?></button>
+                    <button type="button" class="pvr-preview-btn" data-theme="dark"><?php esc_html_e( 'Dark', 'pvr-media-reviews-for-woocommerce' ); ?></button>
                 </div>
             </div>
-            <p class="pvr-row-desc" style="margin: 10px 0 0; padding: 0;"><?php esc_html_e( 'The preview updates as you change colors and the radius. Save to apply on the site.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+            <div class="pvr-preview-stage pvr-preview-stage--desktop" id="pvr-preview-stage">
+                <iframe
+                    id="pvr-design-preview-frame"
+                    class="pvr-design-preview-frame"
+                    title="<?php esc_attr_e( 'Review block preview', 'pvr-media-reviews-for-woocommerce' ); ?>"
+                    loading="lazy"
+                    srcdoc="<?php echo esc_attr( self::get_design_preview_srcdoc() ); ?>"
+                ></iframe>
+            </div>
+            <p class="pvr-row-desc" style="margin: 10px 0 0; padding: 0;"><?php esc_html_e( 'Save the settings to apply them on the site.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+        </div>
+
+        <div class="pvr-card">
+            <p class="pvr-card-title"><?php esc_html_e( 'Design Presets', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+            <p class="pvr-row-desc" style="margin: 0 0 15px; padding: 0;"><?php esc_html_e( 'Save the current design under a name and switch between variants without re-configuring everything.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+
+            <div class="pvr-design-presets" id="pvr-design-presets-list">
+                <?php echo wp_kses_post( self::render_design_presets_list() ); ?>
+            </div>
+
+            <div class="pvr-row">
+                <div>
+                    <div class="pvr-row-label"><?php esc_html_e( 'Preset name', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                    <div class="pvr-row-desc"><?php esc_html_e( 'For example: "Light minimal" or "Dark store".', 'pvr-media-reviews-for-woocommerce' ); ?></div>
+                </div>
+                <input type="text" name="pvr_design_preset_name" id="pvr-design-preset-name" class="pvr-input-single" placeholder="<?php esc_attr_e( 'Preset name', 'pvr-media-reviews-for-woocommerce' ); ?>">
+            </div>
+
+            <div class="pvr-row pvr-row-buttons">
+                <button type="button" class="pvr-btn pvr-btn-secondary" id="pvr-design-preset-save"><?php esc_html_e( 'Save current design', 'pvr-media-reviews-for-woocommerce' ); ?></button>
+                <button type="button" class="pvr-btn pvr-btn-secondary" id="pvr-design-export"><?php esc_html_e( 'Export', 'pvr-media-reviews-for-woocommerce' ); ?></button>
+                <button type="button" class="pvr-btn pvr-btn-secondary" id="pvr-design-import"><?php esc_html_e( 'Import', 'pvr-media-reviews-for-woocommerce' ); ?></button>
+                <button type="button" class="pvr-btn pvr-btn-secondary" id="pvr-design-reset"><?php esc_html_e( 'Reset to defaults', 'pvr-media-reviews-for-woocommerce' ); ?></button>
+            </div>
+
+            <textarea id="pvr-design-import-json" class="pvr-code-editor" rows="6" spellcheck="false" placeholder="<?php esc_attr_e( 'Paste the exported design here and press Apply import.', 'pvr-media-reviews-for-woocommerce' ); ?>" hidden></textarea>
+            <div class="pvr-row pvr-row-buttons" id="pvr-design-import-actions" hidden>
+                <button type="button" class="pvr-btn pvr-btn-secondary" id="pvr-design-import-apply"><?php esc_html_e( 'Apply import', 'pvr-media-reviews-for-woocommerce' ); ?></button>
+            </div>
+        </div>
+            </div><!-- /pvr-design-subtab-style -->
+
+            <div class="pvr-nested-tab-content" id="pvr-design-subtab-code">
+                <div class="pvr-card">
+                    <p class="pvr-card-title"><?php esc_html_e( 'Custom CSS', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+                    <p class="pvr-row-desc" style="margin: 0 0 15px; padding: 0;"><?php esc_html_e( 'Printed in the front-end head on every page, after the plugin stylesheet — so it can override any plugin rule. Use the CSS variables of the plugin (for example --pvr-accent-color) to keep the preset consistent.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+                    <textarea
+                        name="pvr_custom_css"
+                        id="pvr-custom-css"
+                        class="pvr-code-editor"
+                        rows="12"
+                        spellcheck="false"
+                        placeholder="<?php esc_attr_e( '.pvr-review-item { border-radius: 18px; }', 'pvr-media-reviews-for-woocommerce' ); ?>"
+                    ><?php echo esc_textarea( (string) get_option( 'pvr_custom_css', '' ) ); ?></textarea>
+                </div>
+
+                <div class="pvr-card">
+                    <p class="pvr-card-title"><?php esc_html_e( 'Custom JavaScript', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+                    <p class="pvr-row-desc" style="margin: 0 0 15px; padding: 0;"><?php esc_html_e( 'Printed in the front-end footer on every page. The code runs as written, so it can use any library loaded on the site.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+                    <textarea
+                        name="pvr_custom_js"
+                        id="pvr-custom-js"
+                        class="pvr-code-editor"
+                        rows="12"
+                        spellcheck="false"
+                        placeholder="<?php esc_attr_e( "document.addEventListener( 'DOMContentLoaded', function() { /* ... */ } );", 'pvr-media-reviews-for-woocommerce' ); ?>"
+                    ><?php echo esc_textarea( (string) get_option( 'pvr_custom_js', '' ) ); ?></textarea>
+                </div>
+
+                <div class="pvr-card">
+                    <p class="pvr-card-title"><?php esc_html_e( 'Available CSS variables', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+                    <p class="pvr-row-desc" style="margin: 0 0 12px; padding: 0;"><?php esc_html_e( 'The main tokens of the module. They are also printed on :root, so they can be used in the custom CSS.', 'pvr-media-reviews-for-woocommerce' ); ?></p>
+                    <div class="pvr-code-vars">
+                        <code>--pvr-accent-color</code>
+                        <code>--pvr-star-color</code>
+                        <code>--pvr-card-bg</code>
+                        <code>--pvr-surface-color</code>
+                        <code>--pvr-text-color</code>
+                        <code>--pvr-muted-color</code>
+                        <code>--pvr-border-color</code>
+                        <code>--pvr-radius</code>
+                        <code>--pvr-font-size</code>
+                        <code>--pvr-heading-font-size</code>
+                        <code>--pvr-title-font-size</code>
+                        <code>--pvr-meta-font-size</code>
+                        <code>--pvr-space-1 … --pvr-space-6</code>
+                        <code>--pvr-space-scale</code>
+                        <code>--pvr-btn-bg</code>
+                        <code>--pvr-btn-color</code>
+                        <code>--pvr-btn-radius</code>
+                        <code>--pvr-modal-bg</code>
+                    </div>
+                </div>
+            </div><!-- /pvr-design-subtab-code -->
+        </div><!-- /pvr-nested-tabs-container -->
+        <?php
+    }
+
+    /**
+     * Render a slider row (range input with a live value output).
+     *
+     * @param string $label   Row label.
+     * @param string $desc    Row description.
+     * @param string $name    Option name.
+     * @param int    $min     Minimum value.
+     * @param int    $max     Maximum value.
+     * @param int    $value   Current value.
+     * @param string $unit    Unit shown next to the value.
+     * @return void
+     */
+    private static function render_slider_row( string $label, string $desc, string $name, int $min, int $max, int $value, string $unit = 'px' ): void {
+        ?>
+        <div class="pvr-row">
+            <div>
+                <div class="pvr-row-label"><?php echo esc_html( $label ); ?></div>
+                <div class="pvr-row-desc"><?php echo esc_html( $desc ); ?></div>
+            </div>
+            <div class="pvr-range">
+                <input type="range" min="<?php echo esc_attr( $min ); ?>" max="<?php echo esc_attr( $max ); ?>" step="1" class="pvr-range-with-output" data-output-id="<?php echo esc_attr( $name ); ?>-output" name="<?php echo esc_attr( $name ); ?>" id="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $value ); ?>">
+                <span class="pvr-range-unit"><strong><span id="<?php echo esc_attr( $name ); ?>-output"><?php echo esc_html( $value ); ?></span><?php echo esc_html( $unit ); ?></strong></span>
+            </div>
         </div>
         <?php
+    }
+
+    /**
+     * Render a toggle row (checkbox with a label).
+     *
+     * @param string $label   Row label.
+     * @param string $desc    Row description.
+     * @param string $name    Option name.
+     * @param bool   $checked Whether the option is on.
+     * @return void
+     */
+    private static function render_toggle_row( string $label, string $desc, string $name, bool $checked ): void {
+        ?>
+        <div class="pvr-row">
+            <div>
+                <div class="pvr-row-label"><?php echo esc_html( $label ); ?></div>
+                <div class="pvr-row-desc"><?php echo esc_html( $desc ); ?></div>
+            </div>
+            <label class="pvr-toggle">
+                <input type="checkbox" name="<?php echo esc_attr( $name ); ?>" value="yes" <?php checked( $checked ); ?>>
+                <span class="pvr-toggle-slider"></span>
+            </label>
+        </div>
+        <?php
+    }
+
+    /**
+     * Render a select row.
+     *
+     * @param string                $label   Row label.
+     * @param string                $desc    Row description.
+     * @param string                $name    Option name.
+     * @param array<string, string> $choices Value => label.
+     * @param string                $current Current value.
+     * @return void
+     */
+    private static function render_select_row( string $label, string $desc, string $name, array $choices, string $current ): void {
+        ?>
+        <div class="pvr-row">
+            <div>
+                <div class="pvr-row-label"><?php echo esc_html( $label ); ?></div>
+                <div class="pvr-row-desc"><?php echo esc_html( $desc ); ?></div>
+            </div>
+            <select name="<?php echo esc_attr( $name ); ?>" id="<?php echo esc_attr( $name ); ?>">
+                <?php foreach ( $choices as $value => $choice_label ) : ?>
+                    <option value="<?php echo esc_attr( $value ); ?>" <?php selected( $current, $value ); ?>><?php echo esc_html( $choice_label ); ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <?php
+    }
+
+    /**
+     * All options that belong to the Design tab (used by the preset
+     * save / apply / export / reset helpers).
+     *
+     * @return string[]
+     */
+    public static function get_design_options(): array {
+        return [
+            'pvr_front_style_preset',
+            'pvr_front_scheme',
+            'pvr_front_font_size',
+            'pvr_front_radius',
+            'pvr_front_avatar_size',
+            'pvr_front_star_size',
+            'pvr_front_thumb_width',
+            'pvr_front_spacing',
+            'pvr_front_content_width',
+            'pvr_front_card_shadow',
+            'pvr_front_card_hover',
+            'pvr_front_button_style',
+            'pvr_front_separator',
+            'pvr_front_theme_buttons',
+            'pvr_front_show_summary',
+            'pvr_front_show_verified',
+            'pvr_front_show_date',
+            'pvr_front_show_helpful',
+            'pvr_front_show_reply',
+            'pvr_show_avatar',
+            'pvr_show_city',
+            'pvr_show_pros_cons',
+            'pvr_form_show_title',
+            'pvr_front_accent',
+            'pvr_front_star',
+            'pvr_front_card_bg',
+            'pvr_front_card_bg_soft',
+            'pvr_front_surface',
+            'pvr_front_text',
+            'pvr_front_text_muted',
+            'pvr_front_border',
+            'pvr_front_link',
+            'pvr_front_dark_surface',
+            'pvr_front_dark_text',
+            'pvr_front_dark_border',
+        ];
+    }
+
+    /**
+     * Markup of the Design tab live preview.
+     *
+     * Mirrors the real front-end structure (summary + list header + review
+     * card) so the preview reacts to the plugin stylesheet the same way the
+     * front end does.
+     *
+     * @return string
+     */
+    private static function get_design_preview_markup() {
+        $stars = '';
+        for ( $i = 1; $i <= 5; $i++ ) {
+            $class = $i <= 4 ? 'pvr-star pvr-star--full' : 'pvr-star pvr-star--empty';
+            $stars .= '<span class="' . esc_attr( $class ) . '"><svg><use href="#ex-star" xlink:href="#ex-star"></use></svg></span>';
+        }
+
+        $breakdown = '';
+        $distribution = [ 5 => 72, 4 => 18, 3 => 6, 2 => 3, 1 => 1 ];
+        foreach ( $distribution as $star => $percent ) {
+            $breakdown .= '<div class="pvr-breakdown__row">'
+                . '<span class="pvr-breakdown__label">' . esc_html( $star ) . '<svg class="pvr-star-icon"><use href="#ex-star" xlink:href="#ex-star"></use></svg></span>'
+                . '<div class="pvr-breakdown__bar"><div class="pvr-breakdown__fill" style="width: ' . esc_attr( $percent ) . '%"></div></div>'
+                . '<span class="pvr-breakdown__count">' . esc_html( (int) round( $percent * 0.24 ) ) . '</span>'
+                . '</div>';
+        }
+
+        $thumb = 'data:image/svg+xml;base64,' . base64_encode(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320"><rect width="320" height="320" fill="#dbe4ee"/><circle cx="160" cy="132" r="46" fill="#c2d2e2"/><rect x="72" y="200" width="176" height="86" rx="18" fill="#c2d2e2"/></svg>'
+        );
+
+        $review = '<div class="pvr-review-item">'
+            . '<div class="pvr-review__header">'
+            . '<div class="pvr-review__author-info">'
+            . '<div class="pvr-review__avatar pvr-review__avatar--placeholder">A</div>'
+            . '<div class="pvr-review__meta">'
+            . '<div class="pvr-review__meta-top">'
+            . '<span class="pvr-review__author">Alex M.</span>'
+            . '<span class="pvr-verified-badge">&#10003; ' . esc_html__( 'Verified Purchase', 'pvr-media-reviews-for-woocommerce' ) . '</span>'
+            . '<span class="pvr-review__city">Berlin</span>'
+            . '</div>'
+            . '<div class="pvr-review__rating pvr-stars">' . $stars . '</div>'
+            . '</div>'
+            . '</div>'
+            . '<div class="pvr-review__badges"><span class="pvr-review__date">12 March 2026</span></div>'
+            . '</div>'
+            . '<div class="pvr-review__content"><div class="pvr-review__content-inner">'
+            . '<div class="pvr-review__title">' . esc_html__( 'Excellent build quality', 'pvr-media-reviews-for-woocommerce' ) . '</div>'
+            . '<p>' . esc_html__( 'Great quality and fast delivery — the photo review feature convinced me to order.', 'pvr-media-reviews-for-woocommerce' ) . '</p>'
+            . '<div class="pvr-review__extra-fields">'
+            . '<div class="pvr-review__field pvr-review__field--pros"><span class="pvr-review__field-label">' . esc_html__( 'Pros:', 'pvr-media-reviews-for-woocommerce' ) . '</span><span class="pvr-review__field-value">' . esc_html__( 'Solid build, quick shipping', 'pvr-media-reviews-for-woocommerce' ) . '</span></div>'
+            . '<div class="pvr-review__field pvr-review__field--cons"><span class="pvr-review__field-label">' . esc_html__( 'Cons:', 'pvr-media-reviews-for-woocommerce' ) . '</span><span class="pvr-review__field-value">' . esc_html__( 'Packaging could be better', 'pvr-media-reviews-for-woocommerce' ) . '</span></div>'
+            . '</div>'
+            . '</div></div>'
+            . '<div class="pvr-review__media">'
+            . '<div class="pvr-media-item pvr-media-item--photo"><div class="pvr-media-thumb"><img src="' . esc_attr( $thumb ) . '" alt="" loading="lazy"></div></div>'
+            . '<div class="pvr-media-item pvr-media-item--photo"><div class="pvr-media-thumb"><img src="' . esc_attr( $thumb ) . '" alt="" loading="lazy"></div></div>'
+            . '</div>'
+            . '<div class="pvr-review__footer">'
+            . '<div class="pvr-helpful">'
+            . '<span class="pvr-helpful__label">' . esc_html__( 'Was this review helpful?', 'pvr-media-reviews-for-woocommerce' ) . '</span>'
+            . '<div class="pvr-helpful__btns">'
+            . '<button type="button" class="pvr-btn pvr-vote-btn pvr-vote-btn--yes">' . esc_html__( 'Yes', 'pvr-media-reviews-for-woocommerce' ) . '</button>'
+            . '<span class="pvr-helpful__balance pvr-helpful__balance--positive">+7</span>'
+            . '<button type="button" class="pvr-btn pvr-vote-btn pvr-vote-btn--no">' . esc_html__( 'No', 'pvr-media-reviews-for-woocommerce' ) . '</button>'
+            . '</div></div>'
+            . '<button type="button" class="pvr-btn pvr-reply-toggle">' . esc_html__( 'Reply', 'pvr-media-reviews-for-woocommerce' ) . '</button>'
+            . '</div>'
+            . '</div>';
+
+        return '<div class="pvr-reviews-wrapper">'
+            . '<div class="pvr-overview"><div class="pvr-summary">'
+            . '<div class="pvr-summary__average">'
+            . '<span class="pvr-summary__eyebrow">' . esc_html__( 'Overall Rating', 'pvr-media-reviews-for-woocommerce' ) . '</span>'
+            . '<span class="pvr-summary__number">4.8</span>'
+            . '<div class="pvr-stars" data-rating="4.8">' . $stars . '</div>'
+            . '<span class="pvr-summary__count"><strong>24</strong> ' . esc_html__( 'reviews', 'pvr-media-reviews-for-woocommerce' ) . '</span>'
+            . '</div>'
+            . '<div class="pvr-summary__breakdown">' . $breakdown . '</div>'
+            . '</div></div>'
+            . '<div class="pvr-list-header">'
+            . '<div><h3 class="pvr-title">' . esc_html__( 'Customer Reviews', 'pvr-media-reviews-for-woocommerce' ) . '</h3>'
+            . '<p class="pvr-list-subtitle">' . esc_html__( 'Real feedback from customers who purchased this product.', 'pvr-media-reviews-for-woocommerce' ) . '</p></div>'
+            . '<button type="button" class="pvr-btn pvr-write-review-btn">' . esc_html__( 'Write a review', 'pvr-media-reviews-for-woocommerce' ) . '</button>'
+            . '</div>'
+            . '<div class="pvr-reviews-list">' . $review . '</div>'
+            . '</div>';
+    }
+
+    /**
+     * Saved design presets.
+     *
+     * @return array<string, array{name:string,created:string,settings:array}>
+     */
+    public static function get_design_presets(): array {
+        $presets = get_option( 'pvr_design_presets', [] );
+
+        return is_array( $presets ) ? $presets : [];
+    }
+
+    /**
+     * Markup of the saved design presets list.
+     *
+     * @return string
+     */
+    public static function render_design_presets_list(): string {
+        $presets = self::get_design_presets();
+
+        if ( empty( $presets ) ) {
+            return '<p class="pvr-row-desc" style="margin:0;">' . esc_html__( 'No saved design presets yet.', 'pvr-media-reviews-for-woocommerce' ) . '</p>';
+        }
+
+        $html = '<ul class="pvr-design-preset-items">';
+
+        foreach ( $presets as $slug => $preset ) {
+            $name = isset( $preset['name'] ) ? (string) $preset['name'] : (string) $slug;
+            $html .= '<li class="pvr-design-preset-item" data-slug="' . esc_attr( (string) $slug ) . '">'
+                . '<span class="pvr-design-preset-name">' . esc_html( $name ) . '</span>'
+                . '<span class="pvr-design-preset-actions">'
+                . '<button type="button" class="pvr-btn pvr-btn-secondary pvr-design-preset-apply" data-slug="' . esc_attr( (string) $slug ) . '">' . esc_html__( 'Apply', 'pvr-media-reviews-for-woocommerce' ) . '</button>'
+                . '<button type="button" class="pvr-btn pvr-btn-secondary pvr-design-preset-delete" data-slug="' . esc_attr( (string) $slug ) . '">' . esc_html__( 'Delete', 'pvr-media-reviews-for-woocommerce' ) . '</button>'
+                . '</span></li>';
+        }
+
+        return $html . '</ul>';
+    }
+
+    /**
+     * Sanitize one design setting.
+     *
+     * @param string $option Option name.
+     * @param mixed  $value  Raw value.
+     * @return string
+     */
+    private static function sanitize_design_setting( string $option, $value ): string {
+        $value = is_scalar( $value ) ? (string) $value : '';
+
+        $bounds = self::get_option_bounds();
+        if ( isset( $bounds[ $option ] ) ) {
+            return (string) max( $bounds[ $option ][0], min( $bounds[ $option ][1], absint( $value ) ) );
+        }
+
+        if ( in_array( $option, [ 'pvr_front_accent', 'pvr_front_star', 'pvr_front_card_bg', 'pvr_front_card_bg_soft', 'pvr_front_surface', 'pvr_front_text', 'pvr_front_text_muted', 'pvr_front_border', 'pvr_front_link', 'pvr_front_dark_surface', 'pvr_front_dark_text', 'pvr_front_dark_border' ], true ) ) {
+            $color = strtolower( trim( $value ) );
+
+            return preg_match( '/^#([0-9a-f]{3}|[0-9a-f]{6})$/', $color ) ? $color : '';
+        }
+
+        if ( in_array( $option, [ 'pvr_front_card_shadow', 'pvr_front_theme_buttons', 'pvr_front_show_summary', 'pvr_front_show_verified', 'pvr_front_show_date', 'pvr_front_show_helpful', 'pvr_front_show_reply', 'pvr_show_avatar', 'pvr_show_city', 'pvr_show_pros_cons', 'pvr_form_show_title' ], true ) ) {
+            return 'yes' === $value ? 'yes' : 'no';
+        }
+
+        $enums = [
+            'pvr_front_style_preset' => [ 'branded', 'adaptive', 'flat', 'minimal' ],
+            'pvr_front_scheme'       => [ 'auto', 'light', 'dark' ],
+            'pvr_front_card_hover'   => [ 'none', 'lift', 'shadow' ],
+            'pvr_front_button_style' => [ 'gradient', 'solid', 'outline', 'text' ],
+            'pvr_front_separator'    => [ 'none', 'line', 'accent' ],
+        ];
+
+        if ( isset( $enums[ $option ] ) ) {
+            $value = sanitize_key( $value );
+
+            return in_array( $value, $enums[ $option ], true ) ? $value : $enums[ $option ][0];
+        }
+
+        return sanitize_text_field( $value );
+    }
+
+    /**
+     * Capture the design settings from an array of raw values.
+     *
+     * @param array<string, mixed> $source Raw values (POST or preset data).
+     * @return array<string, string>
+     */
+    private static function capture_design_settings( array $source ): array {
+        $settings = [];
+
+        foreach ( self::get_design_options() as $option ) {
+            if ( array_key_exists( $option, $source ) ) {
+                $settings[ $option ] = self::sanitize_design_setting( $option, $source[ $option ] );
+            }
+        }
+
+        return $settings;
+    }
+
+    /**
+     * Write design settings to the options.
+     *
+     * @param array<string, string> $settings Settings.
+     * @return void
+     */
+    private static function apply_design_settings( array $settings ): void {
+        foreach ( $settings as $option => $value ) {
+            update_option( $option, $value );
+        }
+    }
+
+    /**
+     * Design presets: save / apply / delete / reset / import.
+     *
+     * @return void
+     */
+    public static function ajax_design_preset() {
+        check_ajax_referer( 'pvrev_admin', 'nonce' );
+
+        if ( ! current_user_can( 'manage_woocommerce' ) ) {
+            wp_send_json_error( [ 'message' => 'Forbidden' ] );
+        }
+
+        $op = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : '';
+        $presets = self::get_design_presets();
+        $message = '';
+
+        switch ( $op ) {
+            case 'save':
+                $name = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
+                if ( '' === $name ) {
+                    wp_send_json_error( [ 'message' => __( 'Enter a preset name.', 'pvr-media-reviews-for-woocommerce' ) ] );
+                }
+                // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified above.
+                $settings = self::capture_design_settings( wp_unslash( $_POST ) );
+                $slug = sanitize_title( $name );
+                if ( '' === $slug ) {
+                    $slug = 'preset-' . ( count( $presets ) + 1 );
+                }
+                $presets[ $slug ] = [
+                    'name'    => $name,
+                    'created' => current_time( 'mysql' ),
+                    'settings' => $settings,
+                ];
+                update_option( 'pvr_design_presets', $presets );
+                $message = __( 'Design preset saved.', 'pvr-media-reviews-for-woocommerce' );
+                break;
+
+            case 'apply':
+                $slug = isset( $_POST['slug'] ) ? sanitize_key( wp_unslash( $_POST['slug'] ) ) : '';
+                if ( ! isset( $presets[ $slug ]['settings'] ) ) {
+                    wp_send_json_error( [ 'message' => __( 'Preset not found.', 'pvr-media-reviews-for-woocommerce' ) ] );
+                }
+                self::apply_design_settings( (array) $presets[ $slug ]['settings'] );
+                $message = __( 'Design preset applied.', 'pvr-media-reviews-for-woocommerce' );
+                break;
+
+            case 'delete':
+                $slug = isset( $_POST['slug'] ) ? sanitize_key( wp_unslash( $_POST['slug'] ) ) : '';
+                unset( $presets[ $slug ] );
+                update_option( 'pvr_design_presets', $presets );
+                $message = __( 'Design preset deleted.', 'pvr-media-reviews-for-woocommerce' );
+                break;
+
+            case 'reset':
+                $defaults = PVREV_Installer::get_defaults();
+                $settings = [];
+                foreach ( self::get_design_options() as $option ) {
+                    if ( array_key_exists( $option, $defaults ) ) {
+                        $settings[ $option ] = (string) $defaults[ $option ];
+                    }
+                }
+                self::apply_design_settings( $settings );
+                $message = __( 'Design settings reset to the defaults.', 'pvr-media-reviews-for-woocommerce' );
+                break;
+
+            case 'import':
+                $raw = isset( $_POST['payload'] ) ? wp_unslash( $_POST['payload'] ) : '';
+                $data = json_decode( (string) $raw, true );
+                if ( ! is_array( $data ) || ! isset( $data['settings'] ) || ! is_array( $data['settings'] ) ) {
+                    wp_send_json_error( [ 'message' => __( 'Invalid design preset data.', 'pvr-media-reviews-for-woocommerce' ) ] );
+                }
+                $settings = self::capture_design_settings( $data['settings'] );
+                self::apply_design_settings( $settings );
+                $message = __( 'Design preset imported.', 'pvr-media-reviews-for-woocommerce' );
+                break;
+
+            default:
+                wp_send_json_error( [ 'message' => 'Unknown operation' ] );
+        }
+
+        wp_send_json_success( [
+            'presets' => self::render_design_presets_list(),
+            'message' => $message,
+        ] );
+    }
+
+    /**
+     * Export the current design settings as a JSON file.
+     *
+     * @return void
+     */
+    public static function export_design() {
+        if ( ! current_user_can( 'manage_woocommerce' ) ) {
+            wp_die( esc_html__( 'You do not have permission to export the design.', 'pvr-media-reviews-for-woocommerce' ) );
+        }
+
+        check_admin_referer( 'pvr_export_design' );
+
+        $settings = [];
+        foreach ( self::get_design_options() as $option ) {
+            $settings[ $option ] = (string) get_option( $option, '' );
+        }
+
+        $payload = wp_json_encode( [
+            'name'     => get_bloginfo( 'name' ),
+            'exported' => current_time( 'mysql' ),
+            'settings' => $settings,
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+
+        header( 'Content-Type: application/json; charset=utf-8' );
+        header( 'Content-Disposition: attachment; filename="pvr-design-' . gmdate( 'Y-m-d' ) . '.json"' );
+        echo $payload; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON download.
+        exit;
+    }
+
+    /**
+     * Build the srcdoc of the Design tab live preview.
+     *
+     * The preview loads the real front-end stylesheet and the same inline
+     * :root variable block that is printed on the site, so it reflects the
+     * actual module design.
+     *
+     * @return string
+     */
+    private static function get_design_preview_srcdoc() {
+        $css_url = PVREV_PLUGIN_URL . 'frontend/css/pvr-frontend.css';
+        $vars    = PVREV_Frontend_Styles::build_css();
+        $preset  = PVREV_Frontend_Styles::get_preset();
+
+        ob_start();
+        $sprite_file = PVREV_PLUGIN_DIR . 'frontend/templates/review-icons.php';
+        if ( file_exists( $sprite_file ) ) {
+            include $sprite_file;
+        }
+        $sprite = (string) ob_get_clean();
+
+        $page_css = 'html{font-size:16px}'
+            . 'body{margin:0;padding:22px;background:#ffffff;color:#1f2937;'
+            . 'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;'
+            . 'font-size:16px;line-height:1.5}'
+            . '.pvr-preview-page{background:#ffffff;padding:20px;border-radius:12px;'
+            . 'box-shadow:0 1px 3px rgba(15,23,42,.08)}';
+
+        return '<!doctype html><html><head><meta charset="utf-8">'
+            . '<link rel="stylesheet" href="' . esc_url( $css_url ) . '">'
+            . '<style>' . $page_css . '</style>'
+            . '<style id="pvr-design-preview-vars">' . $vars . '</style>'
+            . '</head><body class="pvr-preset-' . esc_attr( $preset ) . '">'
+            . $sprite
+            . '<div class="pvr-preview-page">' . self::get_design_preview_markup() . '</div>'
+            . '</body></html>';
     }
 
     /**

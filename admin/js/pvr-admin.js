@@ -3153,42 +3153,272 @@
 			updateAccentPreview();
 		}
 
-		// Design tab: live preview of the front-end color scheme (Design tab).
-		const designPreview = document.getElementById('pvr-design-preview');
-		if (designPreview && !designPreview.dataset.pvrBound) {
-			designPreview.dataset.pvrBound = '1';
-			const designColorFields = ['pvr_front_accent', 'pvr_front_star', 'pvr_front_card_bg', 'pvr_front_text', 'pvr_front_text_muted', 'pvr_front_border'];
-			const designVarMap = {
-				pvr_front_accent: '--pvr-preview-accent',
-				pvr_front_star: '--pvr-preview-star',
-				pvr_front_card_bg: '--pvr-preview-card-bg',
-				pvr_front_text: '--pvr-preview-text',
-				pvr_front_text_muted: '--pvr-preview-muted',
-				pvr_front_border: '--pvr-preview-border'
-			};
-			const updateDesignPreview = function() {
-				designColorFields.forEach(function(name) {
-					const field = scope.querySelector('[name="' + name + '"]');
-					const custom = scope.querySelector('[name="' + name + '_custom"]');
-					if (!field) return;
-					const inactive = custom && !custom.checked;
-					designPreview.style.setProperty(designVarMap[name], inactive ? field.dataset.default : field.value);
-				});
-				const radiusField = scope.querySelector('[name="pvr_front_radius"]');
-				if (radiusField) {
-					const radius = Math.min(40, Math.max(0, parseInt(radiusField.value, 10) || 0));
-					designPreview.style.setProperty('--pvr-preview-radius', (radius || 12) + 'px');
+		// Design tab: live preview. The preview iframe loads the real
+		// front-end stylesheet, so only the variable block has to be
+		// refreshed — it is built server-side by the same code that prints
+		// it on the site.
+		const designPreviewFrame = document.getElementById('pvr-design-preview-frame');
+		if (designPreviewFrame && !designPreviewFrame.dataset.pvrBound) {
+			designPreviewFrame.dataset.pvrBound = '1';
+			const designColorFields = [
+				'pvr_front_accent',
+				'pvr_front_star',
+				'pvr_front_card_bg',
+				'pvr_front_card_bg_soft',
+				'pvr_front_surface',
+				'pvr_front_text',
+				'pvr_front_text_muted',
+				'pvr_front_border',
+				'pvr_front_link',
+				'pvr_front_dark_surface',
+				'pvr_front_dark_text',
+				'pvr_front_dark_border'
+			];
+			const designOptions = (window.PVREV_Admin && window.PVREV_Admin.design && window.PVREV_Admin.design.options) || [];
+			const designInputNames = designOptions.length ? designOptions : designColorFields.concat([
+				'pvr_front_style_preset',
+				'pvr_front_font_size',
+				'pvr_front_radius'
+			]);
+			let designPreviewTimer = null;
+
+			let pendingPreview = null;
+
+			const applyDesignPreview = function(css, preset) {
+				const doc = designPreviewFrame.contentDocument;
+				if (!doc || !doc.documentElement) {
+					// The iframe (loading="lazy") may not be parsed yet: retry
+					// as soon as it is ready.
+					pendingPreview = { css: css, preset: preset };
+					return;
 				}
+				pendingPreview = null;
+				const style = doc.getElementById('pvr-design-preview-vars');
+				if (style) {
+					style.textContent = css || '';
+				}
+				doc.body.className = 'pvr-preset-' + (preset || 'branded');
 			};
-			designColorFields.forEach(function(name) {
-				const field = scope.querySelector('[name="' + name + '"]');
-				const custom = scope.querySelector('[name="' + name + '_custom"]');
-				if (field) field.addEventListener('input', updateDesignPreview);
-				if (custom) custom.addEventListener('change', updateDesignPreview);
+
+			designPreviewFrame.addEventListener('load', function() {
+				if (!pendingPreview) return;
+				applyDesignPreview(pendingPreview.css, pendingPreview.preset);
 			});
-			const radiusField = scope.querySelector('[name="pvr_front_radius"]');
-			if (radiusField) radiusField.addEventListener('input', updateDesignPreview);
-			updateDesignPreview();
+
+			const requestDesignPreview = function() {
+				if (designPreviewTimer) {
+					clearTimeout(designPreviewTimer);
+				}
+				designPreviewTimer = setTimeout(function() {
+					const data = new FormData();
+					designInputNames.forEach(function(name) {
+						const field = scope.querySelector('[name="' + name + '"]');
+						if (!field) return;
+						if (field.type === 'checkbox') {
+							// Always send the state: an unchecked toggle is
+							// absent from the form and would fall back to the
+							// saved value in the preview.
+							data.append(name, field.checked ? 'yes' : 'no');
+							return;
+						}
+						data.append(name, field.value);
+					});
+					designColorFields.forEach(function(name) {
+						const custom = scope.querySelector('[name="' + name + '_custom"]');
+						if (custom && custom.checked) {
+							data.append(name + '_custom', 'yes');
+						}
+					});
+					data.append('action', 'pvrev_design_preview_css');
+					data.append('nonce', window.PVREV_Admin && window.PVREV_Admin.nonce ? window.PVREV_Admin.nonce : '');
+
+					fetch(window.PVREV_Admin ? window.PVREV_Admin.ajax_url : '', {
+						method: 'POST',
+						credentials: 'same-origin',
+						body: data
+					}).then(function(response) {
+						return response.json();
+					}).then(function(payload) {
+						if (!payload || !payload.success || !payload.data) return;
+						applyDesignPreview(payload.data.css, payload.data.preset);
+					}).catch(function() {
+						// Preview is a helper: keep the last rendered state.
+					});
+				}, 250);
+			};
+
+			designInputNames.forEach(function(name) {
+				const field = scope.querySelector('[name="' + name + '"]');
+				if (!field) return;
+				field.addEventListener('input', requestDesignPreview);
+				field.addEventListener('change', requestDesignPreview);
+			});
+			designColorFields.forEach(function(name) {
+				const custom = scope.querySelector('[name="' + name + '_custom"]');
+				if (custom) custom.addEventListener('change', requestDesignPreview);
+			});
+			requestDesignPreview();
+
+			// --- Preview viewport and theme -----------------------------------
+			const previewStage = scope.querySelector('#pvr-preview-stage');
+			const applyPreviewSize = function(size) {
+				if (!previewStage) return;
+				previewStage.classList.remove('pvr-preview-stage--desktop', 'pvr-preview-stage--tablet', 'pvr-preview-stage--mobile');
+				previewStage.classList.add('pvr-preview-stage--' + size);
+			};
+			const applyPreviewTheme = function(theme) {
+				const doc = designPreviewFrame.contentDocument;
+				if (!doc || !doc.body) return;
+				doc.body.classList.toggle('pvr-scheme-dark', theme === 'dark');
+			};
+			const sizeSwitch = scope.querySelector('#pvr-preview-size-switch');
+			if (sizeSwitch) {
+				sizeSwitch.addEventListener('click', function(e) {
+					const btn = e.target.closest('.pvr-preview-btn');
+					if (!btn) return;
+					sizeSwitch.querySelectorAll('.pvr-preview-btn').forEach(function(b) { b.classList.remove('is-active'); });
+					btn.classList.add('is-active');
+					applyPreviewSize(btn.getAttribute('data-size') || 'desktop');
+				});
+			}
+			const themeSwitch = scope.querySelector('#pvr-preview-theme-switch');
+			if (themeSwitch) {
+				themeSwitch.addEventListener('click', function(e) {
+					const btn = e.target.closest('.pvr-preview-btn');
+					if (!btn) return;
+					themeSwitch.querySelectorAll('.pvr-preview-btn').forEach(function(b) { b.classList.remove('is-active'); });
+					btn.classList.add('is-active');
+					applyPreviewTheme(btn.getAttribute('data-theme') || 'light');
+				});
+			}
+			designPreviewFrame.addEventListener('load', function() {
+				const activeTheme = themeSwitch ? themeSwitch.querySelector('.is-active') : null;
+				applyPreviewTheme(activeTheme ? activeTheme.getAttribute('data-theme') : 'light');
+			});
+
+			// --- Design presets ------------------------------------------------
+			const presetList = scope.querySelector('#pvr-design-presets-list');
+			const presetName = scope.querySelector('#pvr-design-preset-name');
+			const importArea = scope.querySelector('#pvr-design-import-json');
+			const designPost = function(data, done) {
+				data.append('action', 'pvrev_admin_design_preset');
+				data.append('nonce', window.PVREV_Admin && window.PVREV_Admin.nonce ? window.PVREV_Admin.nonce : '');
+				fetch(window.PVREV_Admin ? window.PVREV_Admin.ajax_url : '', {
+					method: 'POST',
+					credentials: 'same-origin',
+					body: data
+				}).then(function(response) {
+					return response.json();
+				}).then(function(payload) {
+					if (!payload || !payload.success) {
+						pvrAdminNotify('error', (payload && payload.data && payload.data.message) || t('save_failed', 'Failed to save settings.'));
+						return;
+					}
+					if (payload.data.presets && presetList) {
+						presetList.innerHTML = payload.data.presets;
+					}
+					if (payload.data.message) {
+						pvrAdminNotify('success', payload.data.message);
+					}
+					if (done) done(payload.data);
+				}).catch(function() {
+					pvrAdminNotify('error', t('save_failed', 'Failed to save settings.'));
+				});
+			};
+			const collectDesignFields = function(data) {
+				designInputNames.forEach(function(name) {
+					const field = scope.querySelector('[name="' + name + '"]');
+					if (!field) return;
+					if (field.type === 'checkbox') {
+						data.append(name, field.checked ? 'yes' : 'no');
+						return;
+					}
+					data.append(name, field.value);
+				});
+				designColorFields.forEach(function(name) {
+					const custom = scope.querySelector('[name="' + name + '_custom"]');
+					if (custom && custom.checked) {
+						data.append(name + '_custom', 'yes');
+					}
+				});
+			};
+			const savePresetBtn = scope.querySelector('#pvr-design-preset-save');
+			if (savePresetBtn) {
+				savePresetBtn.addEventListener('click', function() {
+					const data = new FormData();
+					data.append('op', 'save');
+					data.append('name', presetName ? presetName.value : '');
+					collectDesignFields(data);
+					designPost(data);
+				});
+			}
+			if (presetList) {
+				presetList.addEventListener('click', function(e) {
+					const applyBtn = e.target.closest('.pvr-design-preset-apply');
+					const deleteBtn = e.target.closest('.pvr-design-preset-delete');
+					if (!applyBtn && !deleteBtn) return;
+					const slug = (applyBtn || deleteBtn).getAttribute('data-slug') || '';
+					const data = new FormData();
+					data.append('op', applyBtn ? 'apply' : 'delete');
+					data.append('slug', slug);
+					designPost(data, function() {
+						if (applyBtn) {
+							window.location.reload();
+						}
+					});
+				});
+			}
+			const exportBtn = scope.querySelector('#pvr-design-export');
+			if (exportBtn) {
+				exportBtn.addEventListener('click', function() {
+					const url = window.PVREV_Admin && window.PVREV_Admin.design ? window.PVREV_Admin.design.export_url : '';
+					if (url) {
+						window.location.href = url;
+					}
+				});
+			}
+			const importBtn = scope.querySelector('#pvr-design-import');
+			const importActions = scope.querySelector('#pvr-design-import-actions');
+			if (importBtn && importArea) {
+				importBtn.addEventListener('click', function() {
+					importArea.hidden = !importArea.hidden;
+					if (importActions) {
+						importActions.hidden = importArea.hidden;
+					}
+					if (!importArea.hidden) {
+						importArea.focus();
+					}
+				});
+			}
+			const importApplyBtn = scope.querySelector('#pvr-design-import-apply');
+			if (importApplyBtn && importArea) {
+				importApplyBtn.addEventListener('click', function() {
+					const payload = importArea.value.trim();
+					if (!payload) {
+						pvrAdminNotify('error', t('design_import_empty', 'Paste the exported design first.'));
+						return;
+					}
+					const data = new FormData();
+					data.append('op', 'import');
+					data.append('payload', payload);
+					designPost(data, function() {
+						window.location.reload();
+					});
+				});
+			}
+			const resetBtn = scope.querySelector('#pvr-design-reset');
+			if (resetBtn) {
+				resetBtn.addEventListener('click', function() {
+					if (!window.confirm(t('design_reset_confirm', 'Reset all design settings to the plugin defaults?'))) {
+						return;
+					}
+					const data = new FormData();
+					data.append('op', 'reset');
+					designPost(data, function() {
+						window.location.reload();
+					});
+				});
+			}
 		}
 
 		// Coupon Rewards (Pro): send a preview of the reward email

@@ -4388,74 +4388,149 @@ select.pvr-landing-toolbar__status:focus:not(:focus-visible),
 	border-radius: 3px;
 }
 
-.pvr-design-preview {
+/* Design tab: live preview (the real front-end stylesheet in an iframe). */
+.pvr-design-preview-frame {
+	display: block;
+	width: 100%;
+	height: 640px;
 	border: 1px solid #e2e8f0;
-	border-radius: 12px;
-	padding: 18px;
-	background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+	border-radius: 10px;
+	background: #f8fafc;
 }
 
-.pvr-design-preview__card {
-	background: var(--pvr-preview-card-bg, #fff);
-	border: 1px solid var(--pvr-preview-border, #e5e7eb);
-	border-radius: var(--pvr-preview-radius, 12px);
-	padding: 16px;
-	max-width: 420px;
-	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
-}
-
-.pvr-design-preview__stars {
-	color: var(--pvr-preview-star, #f59e0b);
-	font-size: 17px;
-	letter-spacing: 2px;
-	margin-bottom: 8px;
-}
-
-.pvr-design-preview__title {
-	color: var(--pvr-preview-text, #111827);
-	font-weight: 600;
-	font-size: 14px;
-	margin-bottom: 6px;
-}
-
-.pvr-design-preview__badge {
-	display: inline-block;
-	font-size: 11px;
-	font-weight: 500;
-	color: var(--pvr-preview-accent, #2563eb);
-	background: rgba(37, 99, 235, 0.08);
-	border-radius: 4px;
-	padding: 2px 7px;
-	margin-left: 6px;
-	vertical-align: middle;
-}
-
-.pvr-design-preview__text {
-	color: var(--pvr-preview-muted, #6b7280);
+/* Custom CSS / JS editors. */
+.pvr-code-editor {
+	display: block;
+	width: 100%;
+	min-height: 220px;
+	padding: 12px 14px;
+	border: 1px solid #d1d5db;
+	border-radius: 8px;
+	background: #0f172a;
+	color: #e2e8f0;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 	font-size: 13px;
-	line-height: 1.55;
+	line-height: 1.6;
+	resize: vertical;
+	tab-size: 2;
+}
+
+.pvr-code-editor:focus {
+	outline: 2px solid #2563eb;
+	outline-offset: 1px;
+	border-color: #2563eb;
+}
+
+.pvr-code-vars {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.pvr-code-vars code {
+	padding: 4px 8px;
+	border-radius: 6px;
+	background: #f1f5f9;
+	color: #0f172a;
+	font-size: 12px;
+}
+
+/* Preview toolbar: viewport + light/dark switch. */
+.pvr-preview-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: center;
+	justify-content: space-between;
 	margin-bottom: 12px;
 }
 
-.pvr-design-preview__actions {
-	display: flex;
-	align-items: center;
-	gap: 12px;
+.pvr-preview-switch {
+	display: inline-flex;
+	gap: 4px;
+	padding: 3px;
+	border: 1px solid #e2e8f0;
+	border-radius: 999px;
+	background: #f8fafc;
 }
 
-.pvr-design-preview__btn {
-	background: var(--pvr-preview-accent, #2563eb);
-	color: #fff;
+.pvr-preview-btn {
+	border: 0;
+	background: transparent;
+	padding: 5px 12px;
+	border-radius: 999px;
 	font-size: 12px;
 	font-weight: 600;
-	padding: 7px 14px;
-	border-radius: calc(var(--pvr-preview-radius, 12px) * 0.5);
+	color: #475569;
+	cursor: pointer;
 }
 
-.pvr-design-preview__thumbs {
-	color: var(--pvr-preview-muted, #6b7280);
+.pvr-preview-btn.is-active {
+	background: #ffffff;
+	color: #0f172a;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+}
+
+.pvr-preview-btn:focus:not(:focus-visible) {
+	outline: none;
+	box-shadow: none;
+}
+
+/* Preview stage: the frame is centered and can be narrowed. */
+.pvr-preview-stage {
+	display: flex;
+	justify-content: center;
+	transition: padding 0.15s ease-in-out;
+}
+
+.pvr-preview-stage--desktop .pvr-design-preview-frame {
+	max-width: 100%;
+}
+
+.pvr-preview-stage--tablet .pvr-design-preview-frame {
+	max-width: 768px;
+}
+
+.pvr-preview-stage--mobile .pvr-design-preview-frame {
+	max-width: 390px;
+}
+
+/* Saved design presets. */
+.pvr-design-preset-items {
+	list-style: none;
+	margin: 0 0 15px;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.pvr-design-preset-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 10px 12px;
+	border: 1px solid #e2e8f0;
+	border-radius: 8px;
+	background: #f8fafc;
+}
+
+.pvr-design-preset-name {
+	font-weight: 600;
+	color: #0f172a;
+}
+
+.pvr-design-preset-actions {
 	display: inline-flex;
-	gap: 10px;
+	gap: 6px;
+}
+
+.pvr-row-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 12px;
 }
 
 /* ============================================================

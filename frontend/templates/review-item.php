@@ -173,7 +173,7 @@ $review_data = apply_filters( 'pvrev_review_item_data', $review_data );
             <div class="pvr-review__meta">
                 <div class="pvr-review__meta-top">
                     <span class="pvr-review__author"><?php echo esc_html( $author ); ?></span>
-                    <?php if ( $is_verified ) : ?>
+                    <?php if ( $is_verified && 'yes' === get_option( 'pvr_front_show_verified', 'yes' ) ) : ?>
                         <span class="pvr-verified-badge">
                             ✓ <?php esc_html_e( 'Verified Purchase', 'pvr-media-reviews-for-woocommerce' ); ?>
                         </span>
@@ -190,7 +190,7 @@ $review_data = apply_filters( 'pvrev_review_item_data', $review_data );
                 <div class="pvr-review__rating pvr-stars">
                     <?php // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable. ?>
                     <?php for ( $i = 1; $i <= 5; $i++ ) : ?>
-                        <svg class="pvr-star <?php echo $i <= $rating ? 'pvr-star--full' : 'pvr-star--empty'; ?>" aria-hidden="true" style="width:14px; height:14px; fill:currentColor;">
+                        <svg class="pvr-star <?php echo $i <= $rating ? 'pvr-star--full' : 'pvr-star--empty'; ?>" aria-hidden="true">
                             <use href="#ex-star" xlink:href="#ex-star"></use>
                         </svg>
                     <?php endfor; ?>
@@ -198,7 +198,7 @@ $review_data = apply_filters( 'pvrev_review_item_data', $review_data );
             </div>
         </div>
 
-        <?php if ( ! $is_widget ) : ?>
+        <?php if ( ! $is_widget && 'yes' === get_option( 'pvr_front_show_date', 'yes' ) ) : ?>
         <div class="pvr-review__badges">
             <span class="pvr-review__date">
                 <?php echo esc_html( date_i18n( get_option( 'date_format' ), strtotime( $date ) ) ); ?>
@@ -324,7 +324,8 @@ $review_data = apply_filters( 'pvrev_review_item_data', $review_data );
         // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
         $can_vote = PVREV_Hooks::check_permission( 'vote', (int) $review->comment_post_ID );
         ?>
-        <div class="pvr-helpful" <?php if ( ! $can_vote && ! $is_widget ) echo 'style="display:none;"'; ?>>
+        <?php $show_helpful = 'yes' === get_option( 'pvr_front_show_helpful', 'yes' ); ?>
+        <div class="pvr-helpful" <?php if ( ( ! $can_vote && ! $is_widget ) || ! $show_helpful ) echo 'style="display:none;"'; ?>>
             <?php if ( $can_vote ) : ?>
             <span class="pvr-helpful__label">
                 <?php esc_html_e( 'Was this review helpful?', 'pvr-media-reviews-for-woocommerce' ); ?>
@@ -332,7 +333,7 @@ $review_data = apply_filters( 'pvrev_review_item_data', $review_data );
             <?php endif; ?>
             <div class="pvr-helpful__btns">
                 <?php if ( $can_vote ) : ?>
-                <button class="pvr-btn pvr-vote-btn pvr-vote-btn--yes"
+                <button class="pvr-btn pvr-vote-btn pvr-vote-btn--yes<?php echo ( 'yes' === get_option( 'pvr_front_theme_buttons', 'no' ) ) ? ' button wp-block-button__link' : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed class list. ?>"
                         data-comment-id="<?php echo esc_attr( $comment_id ); ?>"
                         data-vote="yes">
                     <?php esc_html_e( 'Yes', 'pvr-media-reviews-for-woocommerce' ); ?>
@@ -352,7 +353,7 @@ $review_data = apply_filters( 'pvrev_review_item_data', $review_data );
                     <?php echo esc_html( $display_balance ); ?>
                 </span>
 
-                <button class="pvr-btn pvr-vote-btn pvr-vote-btn--no"
+                <button class="pvr-btn pvr-vote-btn pvr-vote-btn--no<?php echo ( 'yes' === get_option( 'pvr_front_theme_buttons', 'no' ) ) ? ' button wp-block-button__link' : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed class list. ?>"
                         data-comment-id="<?php echo esc_attr( $comment_id ); ?>"
                         data-vote="no">
                     <?php esc_html_e( 'No', 'pvr-media-reviews-for-woocommerce' ); ?>
@@ -382,8 +383,8 @@ $review_data = apply_filters( 'pvrev_review_item_data', $review_data );
             </div>
         </div>
 
-        <?php if ( ! $is_widget ) : ?>
-        <button class="pvr-btn pvr-reply-toggle"
+        <?php if ( ! $is_widget && 'yes' === get_option( 'pvr_front_show_reply', 'yes' ) ) : ?>
+        <button class="pvr-btn pvr-reply-toggle<?php echo ( 'yes' === get_option( 'pvr_front_theme_buttons', 'no' ) ) ? ' button wp-block-button__link' : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed class list. ?>"
                 data-comment-id="<?php echo esc_attr( $comment_id ); ?>"
                 <?php // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable. ?>
                 <?php if ( ! PVREV_Hooks::check_permission( 'reply', (int) $review->comment_post_ID ) ) echo 'style="display:none;"'; ?>>
