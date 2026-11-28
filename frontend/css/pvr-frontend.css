@@ -572,6 +572,9 @@
   cursor: grabbing;
 }
 
+/* Customer Media strip tiles — same feedback as the review-card media
+   triggers (.pvr-review-media-trigger): no own hover border, a small zoom
+   on the media instead. */
 .pvr-product-media-item {
   padding: 0;
   border: 2px solid transparent;
@@ -583,7 +586,12 @@
   width: var(--pvr-thumb-w);
   height: var(--pvr-thumb-h);
   position: relative;
-  transition: border-color 0.2s;
+  outline: 0 !important;
+}
+
+.pvr-product-media-item:focus-visible {
+  outline: 2px solid var(--pvr-accent-color);
+  outline-offset: 4px;
 }
 
 .pvr-product-media-item img{
@@ -594,10 +602,6 @@
   -ms-user-select: none;
 }
 
-.pvr-product-media-item:hover {
-  border-color: var(--pvr-accent-color);
-}
-
 .pvr-product-media-item .pvr-review-media-image,
 .pvr-product-media-item .pvr-media-video {
   width: 100%;
@@ -605,6 +609,14 @@
   object-fit: cover;
   display: block;
   border: 1px solid var(--pvr-border-color);
+  transition: transform 0.2s ease;
+}
+
+.pvr-product-media-item:hover .pvr-review-media-image,
+.pvr-product-media-item:hover .pvr-media-video,
+.pvr-product-media-item:focus-visible .pvr-review-media-image,
+.pvr-product-media-item:focus-visible .pvr-media-video {
+  transform: scale(1.04);
 }
 
 .pvr-review-media-play {

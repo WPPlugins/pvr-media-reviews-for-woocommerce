@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.1
-Stable tag: 1.3.5
+Stable tag: 1.3.6
 WC requires at least: 7.0
 WC tested up to: 11.3
 License: GPLv2 or later
@@ -174,6 +174,9 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.3.6 =
+* Fix: the Customer Media tiles no longer show an accent border on hover — they now use the same feedback as the review-card media triggers (a small zoom of the media)
 
 = 1.3.5 =
 * Fix: the rating stars in the review cards were filled with the default black — the sprite symbols carry no fill of their own, so the colour now reaches them through fill (review card, rating summary, Pro card and social proof popup)
