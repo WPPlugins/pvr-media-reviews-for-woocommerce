@@ -359,7 +359,7 @@
   border: 1px solid var(--pvr-btn-accent-border);
   background: var(--pvr-btn-accent-bg);
   color: var(--pvr-btn-accent-color);
-  border-radius: var(--pvr-btn-radius);
+  border-radius: var(--pvr-btn-corner, var(--pvr-btn-radius));
   padding: var(--pvr-btn-cta-padding-y) var(--pvr-btn-cta-padding-x);
   font-size: var(--pvr-btn-font-size);
   font-weight: 700;
@@ -535,7 +535,7 @@
   border: 1px solid rgba(37, 99, 235, 0.2);
   background: rgba(37, 99, 235, 0.08);
   color: var(--pvr-accent-color);
-  border-radius: 999px;
+  border-radius: var(--pvr-btn-corner, 999px);
   cursor: pointer;
   font-weight: 600;
 }
@@ -576,8 +576,14 @@
    triggers (.pvr-review-media-trigger): no own hover border, a small zoom
    on the media instead. */
 .pvr-product-media-item {
+  /* No border of its own: themes (Astra and others) recolour every button
+     on hover, which would draw a frame around the tile. Padding is 0: the
+     tile is border-box, so the media fills it edge to edge and the corner
+     silhouette is always the tile's own border-radius — with a padding gap
+     the resting frame and the hover zoom were clipped at different offsets
+     and the corners read as a radius change. */
   padding: 0;
-  border: 2px solid transparent;
+  border: 0;
   border-radius: var(--pvr-radius-md);
   background: transparent !important;
   cursor: pointer;
@@ -587,6 +593,16 @@
   height: var(--pvr-thumb-h);
   position: relative;
   outline: 0 !important;
+}
+
+.pvr-product-media-item:hover,
+.pvr-product-media-item:focus,
+.pvr-product-media-item:focus-visible {
+  border: 0;
+  /* Themes also restyle button corners on hover — the radius drives the
+     overflow clip of the zooming media, so pin it here (0,2,0 beats a
+     `button:hover` theme rule) to keep the corner shape identical. */
+  border-radius: var(--pvr-radius-md);
 }
 
 .pvr-product-media-item:focus-visible {
@@ -609,6 +625,9 @@
   object-fit: cover;
   display: block;
   border: 1px solid var(--pvr-border-color);
+  /* Same corner as the tile clip: at rest the frame rounds exactly along
+     the tile radius, so the hover zoom cannot make the corner look different. */
+  border-radius: inherit;
   transition: transform 0.2s ease;
 }
 
@@ -1567,7 +1586,7 @@ svg.pvr-star {
 .pvr-vote-btn {
   appearance: none;
   border: 1px solid var(--pvr-btn-border-color);
-  border-radius: var(--pvr-btn-radius);
+  border-radius: var(--pvr-btn-corner, var(--pvr-btn-radius));
   background: var(--pvr-btn-bg);
   color: var(--pvr-btn-color);
   padding: var(--pvr-btn-padding-y) var(--pvr-btn-padding-x);
@@ -1625,7 +1644,7 @@ svg.pvr-star {
   font-size: var(--pvr-btn-font-size);
   cursor: pointer;
   padding: var(--pvr-btn-padding-y) var(--pvr-btn-padding-x);
-  border-radius: var(--pvr-btn-radius);
+  border-radius: var(--pvr-btn-corner, var(--pvr-btn-radius));
   font-weight: var(--pvr-btn-font-weight);
   box-shadow: none;
   transition: filter 0.2s ease, transform 0.2s ease;
@@ -2031,7 +2050,7 @@ svg.pvr-star {
 
 .pvr-avatar-crop-modal__btn {
   border: 1px solid var(--pvr-border-color);
-  border-radius: 8px;
+  border-radius: var(--pvr-btn-corner, 8px);
   font-size: var(--pvr-meta-font-size);
   line-height: 1;
   padding: 10px 14px;
@@ -2154,7 +2173,7 @@ svg.pvr-star {
   box-sizing: border-box;
   min-width: 0;
   border: 1px solid var(--pvr-border-color);
-  border-radius: 16px;
+  border-radius: var(--pvr-input-radius, 16px);
   background: var(--pvr-card-bg);
   color: var(--pvr-text-color);
   padding: var(--pvr-space-3) 14px;
@@ -2261,7 +2280,7 @@ svg.pvr-star {
 .pvr-reply-form input,
 .pvr-reply-form textarea {
   border: 1px solid var(--pvr-border-color);
-  border-radius: 16px;
+  border-radius: var(--pvr-input-radius, 16px);
   background: var(--pvr-card-bg);
   color: var(--pvr-text-color);
   padding: var(--pvr-space-3) 14px;
@@ -2295,7 +2314,7 @@ svg.pvr-star {
 .pvr-form .pvr-form__input,
 .pvr-reply-form .pvr-form__input {
   border: 1px solid rgba(203, 213, 225, 0.9);
-  border-radius: 16px;
+  border-radius: var(--pvr-input-radius, 16px);
   background: var(--pvr-card-bg);
   color: var(--pvr-text-color);
   padding: 12px 14px;
@@ -2462,7 +2481,7 @@ svg.pvr-star {
 .pvr-upload-zone {
   position: relative;
   border: 2px dashed rgba(100, 116, 139, 0.35);
-  border-radius: 16px;
+  border-radius: var(--pvr-input-radius, 16px);
   background: var(--pvr-card-bg-soft);
   padding: 18px 14px;
   text-align: center;
@@ -2560,7 +2579,7 @@ svg.pvr-star {
 .pvr-submit-btn {
   appearance: none;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--pvr-btn-corner, 999px);
   background: var(--pvr-gradient-accent);
   color: #ffffff;
   padding: 13px 22px;
@@ -2818,7 +2837,7 @@ svg.pvr-star {
 .pvr-upload-view__cancel-btn {
   appearance: none;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--pvr-btn-corner, 8px);
   background: #ff5b60;
   color: #ffffff;
   padding: 9px 28px;
@@ -2944,7 +2963,7 @@ svg.pvr-star {
 
 .pvr-thankyou__retry {
   padding: var(--pvr-space-2) 22px;
-  border-radius: 999px;
+  border-radius: var(--pvr-btn-corner, 999px);
   border: none;
   background: var(--pvr-accent-color, #2563eb);
   color: #fff;
@@ -3084,7 +3103,7 @@ body.pvr-modal-open {
   z-index: 3;
   height: 44px;
   border: none;
-  border-radius: 999px;
+  border-radius: var(--pvr-btn-corner, 999px);
   background: rgba(15, 23, 42, 0.78);
   color: #ffffff;
   display: inline-flex;
@@ -4216,7 +4235,7 @@ body.pvr-modal-open {
     border: 1px solid var(--pvr-btn-border-color);
     color: var(--pvr-btn-color);
     padding: var(--pvr-btn-padding-y) var(--pvr-btn-padding-x);
-    border-radius: var(--pvr-btn-radius);
+    border-radius: var(--pvr-btn-corner, var(--pvr-btn-radius));
     font-size: var(--pvr-btn-font-size);
     cursor: pointer;
     transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
@@ -4366,7 +4385,7 @@ body.pvr-modal-open {
 }
 .pvr-my-reviews__pagination .pvr-btn {
     border: 1px solid var(--pvr-border-color);
-    border-radius: 8px;
+    border-radius: var(--pvr-btn-corner, 8px);
     background: var(--pvr-card-bg);
     color: var(--pvr-text-color);
     min-width: 40px;
@@ -4780,7 +4799,7 @@ body.pvr-modal-open {
 	height: 36px;
 	padding: 0 10px;
 	border: 1px solid var(--pvr-border-color);
-	border-radius: 8px;
+	border-radius: var(--pvr-btn-corner, 8px);
 	background: var(--pvr-card-bg);
 	color: var(--pvr-text-color);
 	font-size: var(--pvr-content-font-size);

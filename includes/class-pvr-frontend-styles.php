@@ -207,6 +207,22 @@ class PVREV_Frontend_Styles {
             $values['--pvr-radius'] = $radius . 'px';
         }
 
+        // --- Button corner radius ---------------------------------------------
+        // The option is empty until the store owner switches the "custom
+        // radius" toggle on: an empty value keeps every button on its own
+        // plugin default, a number overrides all of them at once.
+        $btn_radius = self::get_radius_option( 'pvr_front_btn_radius', $overrides );
+        if ( null !== $btn_radius ) {
+            $values['--pvr-btn-corner'] = $btn_radius . 'px';
+        }
+
+        // --- Input field radius -----------------------------------------------
+        // 16 px is the plugin default, so only a different value is printed.
+        $input_radius = self::get_radius_option( 'pvr_front_input_radius', $overrides );
+        if ( null !== $input_radius && 16 !== $input_radius ) {
+            $values['--pvr-input-radius'] = $input_radius . 'px';
+        }
+
         // --- Layout sizes -----------------------------------------------------
         $avatar = self::get_int_option( 'pvr_front_avatar_size', 70, $overrides );
         if ( $avatar > 0 && 70 !== $avatar ) {
@@ -299,11 +315,41 @@ class PVREV_Frontend_Styles {
      * @return int
      */
     public static function get_int_option( string $option, int $default, array $overrides = [] ): int {
-        $value = array_key_exists( $option, $overrides )
-            ? absint( $overrides[ $option ] )
-            : absint( get_option( $option, $default ) );
+        if ( array_key_exists( $option, $overrides ) ) {
+            $raw = $overrides[ $option ];
+        } else {
+            $raw = get_option( $option, null );
+        }
 
-        return $value > 0 ? $value : $default;
+        // An unset option falls back to the default; a stored 0 is a real
+        // value (square corners) and must survive.
+        if ( null === $raw || false === $raw || '' === $raw ) {
+            return $default;
+        }
+
+        return absint( $raw );
+    }
+
+    /**
+     * Read a radius option: null when it is not customized, the clamped
+     * pixel value otherwise (0 is valid — square corners).
+     *
+     * @param string               $option    Option name.
+     * @param array<string, mixed> $overrides Option overrides.
+     * @return int|null
+     */
+    public static function get_radius_option( string $option, array $overrides = [] ): ?int {
+        if ( array_key_exists( $option, $overrides ) ) {
+            $raw = $overrides[ $option ];
+        } else {
+            $raw = get_option( $option, null );
+        }
+
+        if ( null === $raw || false === $raw || '' === $raw ) {
+            return null;
+        }
+
+        return max( 0, min( 40, absint( $raw ) ) );
     }
 
     /**

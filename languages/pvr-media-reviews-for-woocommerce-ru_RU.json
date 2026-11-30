@@ -1496,5 +1496,9 @@
   "You do not have permission to export the design.": "У вас нет прав на экспорт дизайна.",
   "Reset all design settings to the plugin defaults?": "Сбросить все настройки дизайна к значениям плагина?",
   "Paste the exported design first.": "Сначала вставьте экспортированный дизайн.",
-  "Theme-adaptive — no own backgrounds, theme fonts, theme-relative spacing and neutral outlined buttons. Flat — the same, plus square corners and text-style buttons. Minimal — the branded type scale without own surfaces and shadows.": "Адаптивный к теме — без собственных фонов, шрифты темы, относительные теме отступы и нейтральные кнопки с обводкой. Плоский — то же плюс прямые углы и текстовые кнопки. Минимальный — шкала шрифтов бренда без собственных поверхностей и теней."
+  "Theme-adaptive — no own backgrounds, theme fonts, theme-relative spacing and neutral outlined buttons. Flat — the same, plus square corners and text-style buttons. Minimal — the branded type scale without own surfaces and shadows.": "Адаптивный к теме — без собственных фонов, шрифты темы, относительные теме отступы и нейтральные кнопки с обводкой. Плоский — то же плюс прямые углы и текстовые кнопки. Минимальный — шкала шрифтов бренда без собственных поверхностей и теней.",
+  "Input field radius": "Радиус скругления полей ввода",
+  "In pixels. Set to 16 to keep the plugin default, 0 for square fields.": "В пикселях. 16 — значение плагина по умолчанию, 0 — прямые углы.",
+  "Button corner radius": "Радиус скругления кнопок",
+  "Check to give every button the same corner radius. Round icon buttons stay round.": "Отметьте, чтобы задать всем кнопкам одинаковый радиус скругления. Круглые кнопки-иконки остаются круглыми."
 }

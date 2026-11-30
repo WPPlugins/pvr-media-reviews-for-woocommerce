@@ -1500,5 +1500,9 @@
   "You do not have permission to export the design.": "You do not have permission to export the design.",
   "Reset all design settings to the plugin defaults?": "Reset all design settings to the plugin defaults?",
   "Paste the exported design first.": "Paste the exported design first.",
-  "Theme-adaptive — no own backgrounds, theme fonts, theme-relative spacing and neutral outlined buttons. Flat — the same, plus square corners and text-style buttons. Minimal — the branded type scale without own surfaces and shadows.": "Theme-adaptive — no own backgrounds, theme fonts, theme-relative spacing and neutral outlined buttons. Flat — the same, plus square corners and text-style buttons. Minimal — the branded type scale without own surfaces and shadows."
+  "Theme-adaptive — no own backgrounds, theme fonts, theme-relative spacing and neutral outlined buttons. Flat — the same, plus square corners and text-style buttons. Minimal — the branded type scale without own surfaces and shadows.": "Theme-adaptive — no own backgrounds, theme fonts, theme-relative spacing and neutral outlined buttons. Flat — the same, plus square corners and text-style buttons. Minimal — the branded type scale without own surfaces and shadows.",
+  "Input field radius": "Input field radius",
+  "In pixels. Set to 16 to keep the plugin default, 0 for square fields.": "In pixels. Set to 16 to keep the plugin default, 0 for square fields.",
+  "Button corner radius": "Button corner radius",
+  "Check to give every button the same corner radius. Round icon buttons stay round.": "Check to give every button the same corner radius. Round icon buttons stay round."
 }

@@ -39,6 +39,7 @@ class PVREV_Settings {
         add_action( 'pvrev_settings_tab_content_notifications', [ self::class, 'render_tab_notifications' ] );
         add_action( 'pvrev_settings_tab_content_design', [ self::class, 'render_tab_design' ] );
         add_action( 'pvrev_save_settings_design', [ self::class, 'handle_design_custom_colors' ] );
+        add_action( 'pvrev_save_settings_design', [ self::class, 'handle_design_button_radius' ] );
 		add_action( 'pvrev_settings_tab_content_import_export', [ self::class, 'render_tab_import_export' ] );
 		add_action( 'pvrev_settings_tab_content_system', [ self::class, 'render_tab_system' ] );
 
@@ -265,6 +266,8 @@ class PVREV_Settings {
             $overrides[ $option ] = wp_unslash( $_POST[ $option ] );
         }
 
+        // Options that only apply when their "custom" checkbox is checked:
+        // the colors and the button corner radius.
         $color_options = [
             'pvr_front_accent',
             'pvr_front_star',
@@ -278,6 +281,7 @@ class PVREV_Settings {
             'pvr_front_dark_surface',
             'pvr_front_dark_text',
             'pvr_front_dark_border',
+            'pvr_front_btn_radius',
         ];
 
         foreach ( $color_options as $option ) {
@@ -306,6 +310,8 @@ class PVREV_Settings {
     private static function get_option_bounds(): array {
         return [
             'pvr_front_radius'        => [ 0, 40 ],
+            'pvr_front_btn_radius'    => [ 0, 40 ],
+            'pvr_front_input_radius'  => [ 0, 40 ],
             'pvr_front_avatar_size'   => [ 40, 90 ],
             'pvr_front_star_size'     => [ 10, 24 ],
             'pvr_front_thumb_width'   => [ 80, 200 ],
@@ -1227,6 +1233,8 @@ class PVREV_Settings {
             'pvr_front_border'                  => 'color',
             'pvr_front_link'                    => 'color',
             'pvr_front_radius'                  => 'int',
+            'pvr_front_btn_radius'              => 'int',
+            'pvr_front_input_radius'            => 'int',
 
             // Programmatic/system option, not shown in UI and not exported:
             'pvr_thumbnails_config_version'     => 'programmatic',
@@ -1488,6 +1496,8 @@ class PVREV_Settings {
                 'pvr_front_border',
                 'pvr_front_link',
                 'pvr_front_radius',
+                'pvr_front_btn_radius',
+                'pvr_front_input_radius',
             ],
         ];
 
@@ -2708,6 +2718,11 @@ class PVREV_Settings {
         $scheme       = get_option( 'pvr_front_scheme', 'auto' );
         $preset       = (string) get_option( 'pvr_front_style_preset', 'branded' );
         $radius       = (int) get_option( 'pvr_front_radius', 12 );
+        // The button radius is empty until the "custom" toggle is switched
+        // on — then every button gets the same radius.
+        $btn_radius   = get_option( 'pvr_front_btn_radius', '' );
+        $btn_radius   = ( is_numeric( $btn_radius ) && '' !== (string) $btn_radius ) ? (int) $btn_radius : '';
+        $input_radius = (int) get_option( 'pvr_front_input_radius', 16 );
         $font_size    = PVREV_Frontend_Styles::get_base_font_size();
         $avatar_size  = (int) get_option( 'pvr_front_avatar_size', 70 );
         $star_size    = (int) get_option( 'pvr_front_star_size', 14 );
@@ -2801,6 +2816,14 @@ class PVREV_Settings {
                 $radius
             );
             self::render_slider_row(
+                __( 'Input field radius', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'In pixels. Set to 16 to keep the plugin default, 0 for square fields.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_front_input_radius',
+                0,
+                40,
+                $input_radius
+            );
+            self::render_slider_row(
                 __( 'Avatar size', 'pvr-media-reviews-for-woocommerce' ),
                 __( 'Diameter of the reviewer avatar in pixels.', 'pvr-media-reviews-for-woocommerce' ),
                 'pvr_front_avatar_size',
@@ -2864,6 +2887,17 @@ class PVREV_Settings {
                     'shadow' => __( 'Shadow', 'pvr-media-reviews-for-woocommerce' ),
                 ],
                 $card_hover
+            );
+            self::render_slider_row(
+                __( 'Button corner radius', 'pvr-media-reviews-for-woocommerce' ),
+                __( 'Check to give every button the same corner radius. Round icon buttons stay round.', 'pvr-media-reviews-for-woocommerce' ),
+                'pvr_front_btn_radius',
+                0,
+                40,
+                '' !== $btn_radius ? $btn_radius : 12,
+                'px',
+                'pvr_front_btn_radius_custom',
+                '' !== $btn_radius
             );
             self::render_select_row(
                 __( 'Accent button style', 'pvr-media-reviews-for-woocommerce' ),
@@ -3135,9 +3169,12 @@ class PVREV_Settings {
      * @param int    $max     Maximum value.
      * @param int    $value   Current value.
      * @param string $unit    Unit shown next to the value.
+     * @param string $toggle_name  Optional toggle that enables the slider.
+     * @param bool   $toggle_checked Whether that toggle is on.
      * @return void
      */
-    private static function render_slider_row( string $label, string $desc, string $name, int $min, int $max, int $value, string $unit = 'px' ): void {
+    private static function render_slider_row( string $label, string $desc, string $name, int $min, int $max, int $value, string $unit = 'px', string $toggle_name = '', bool $toggle_checked = false ): void {
+        $has_toggle = '' !== $toggle_name;
         ?>
         <div class="pvr-row">
             <div>
@@ -3145,7 +3182,13 @@ class PVREV_Settings {
                 <div class="pvr-row-desc"><?php echo esc_html( $desc ); ?></div>
             </div>
             <div class="pvr-range">
-                <input type="range" min="<?php echo esc_attr( $min ); ?>" max="<?php echo esc_attr( $max ); ?>" step="1" class="pvr-range-with-output" data-output-id="<?php echo esc_attr( $name ); ?>-output" name="<?php echo esc_attr( $name ); ?>" id="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $value ); ?>">
+                <?php if ( $has_toggle ) : ?>
+                    <label class="pvr-toggle">
+                        <input type="checkbox" name="<?php echo esc_attr( $toggle_name ); ?>" value="yes" <?php checked( $toggle_checked ); ?>>
+                        <span class="pvr-toggle-slider"></span>
+                    </label>
+                <?php endif; ?>
+                <input type="range" min="<?php echo esc_attr( $min ); ?>" max="<?php echo esc_attr( $max ); ?>" step="1" class="pvr-range-with-output" data-output-id="<?php echo esc_attr( $name ); ?>-output" name="<?php echo esc_attr( $name ); ?>" id="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $value ); ?>" <?php disabled( $has_toggle && ! $toggle_checked ); ?>>
                 <span class="pvr-range-unit"><strong><span id="<?php echo esc_attr( $name ); ?>-output"><?php echo esc_html( $value ); ?></span><?php echo esc_html( $unit ); ?></strong></span>
             </div>
         </div>
@@ -3214,6 +3257,8 @@ class PVREV_Settings {
             'pvr_front_scheme',
             'pvr_front_font_size',
             'pvr_front_radius',
+            'pvr_front_btn_radius',
+            'pvr_front_input_radius',
             'pvr_front_avatar_size',
             'pvr_front_star_size',
             'pvr_front_thumb_width',
@@ -3384,6 +3429,12 @@ class PVREV_Settings {
     private static function sanitize_design_setting( string $option, $value ): string {
         $value = is_scalar( $value ) ? (string) $value : '';
 
+        // The button radius is empty until the store owner switches its
+        // "custom" toggle on — an empty value must survive the clamping.
+        if ( 'pvr_front_btn_radius' === $option && '' === $value ) {
+            return '';
+        }
+
         $bounds = self::get_option_bounds();
         if ( isset( $bounds[ $option ] ) ) {
             return (string) max( $bounds[ $option ][0], min( $bounds[ $option ][1], absint( $value ) ) );
@@ -3422,10 +3473,24 @@ class PVREV_Settings {
      * @param array<string, mixed> $source Raw values (POST or preset data).
      * @return array<string, string>
      */
-    private static function capture_design_settings( array $source ): array {
+    private static function capture_design_settings( array $source, bool $is_form = false ): array {
         $settings = [];
 
         foreach ( self::get_design_options() as $option ) {
+            if ( 'pvr_front_btn_radius' === $option ) {
+                // Gated by its "custom" toggle in the form: without the
+                // toggle the radius is not customized, so the preset has to
+                // clear it when it is applied.
+                if ( $is_form && ! array_key_exists( 'pvr_front_btn_radius_custom', $source ) ) {
+                    $settings[ $option ] = '';
+                    continue;
+                }
+                $settings[ $option ] = array_key_exists( $option, $source )
+                    ? self::sanitize_design_setting( $option, $source[ $option ] )
+                    : '';
+                continue;
+            }
+
             if ( array_key_exists( $option, $source ) ) {
                 $settings[ $option ] = self::sanitize_design_setting( $option, $source[ $option ] );
             }
@@ -3469,7 +3534,7 @@ class PVREV_Settings {
                     wp_send_json_error( [ 'message' => __( 'Enter a preset name.', 'pvr-media-reviews-for-woocommerce' ) ] );
                 }
                 // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified above.
-                $settings = self::capture_design_settings( wp_unslash( $_POST ) );
+                $settings = self::capture_design_settings( wp_unslash( $_POST ), true );
                 $slug = sanitize_title( $name );
                 if ( '' === $slug ) {
                     $slug = 'preset-' . ( count( $presets ) + 1 );
@@ -3628,6 +3693,22 @@ class PVREV_Settings {
             if ( ! isset( $post_options[ $option . '_custom' ] ) ) {
                 update_option( $option, '' );
             }
+        }
+    }
+
+    /**
+     * Clear the button corner radius when its "custom" toggle is unchecked.
+     *
+     * The slider itself is disabled while the toggle is off, so it is not
+     * posted at all — an empty option keeps every button on its own plugin
+     * default radius.
+     *
+     * @return void
+     */
+    public static function handle_design_button_radius() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified via check_admin_referer in process_save().
+        if ( ! isset( $_POST['pvr_front_btn_radius_custom'] ) ) {
+            update_option( 'pvr_front_btn_radius', '' );
         }
     }
 

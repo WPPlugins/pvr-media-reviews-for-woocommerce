@@ -2,9 +2,9 @@
 Contributors: lebedgor
 Tags: woocommerce, photo reviews, video reviews, product reviews, customer reviews
 Requires at least: 6.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.1
-Stable tag: 1.3.6
+Stable tag: 1.3.7
 WC requires at least: 7.0
 WC tested up to: 11.3
 License: GPLv2 or later
@@ -174,6 +174,14 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.3.7 =
+* New: button corner radius in the Design tab — one radius for every rectangular button (the round icon buttons stay round), off by default so each button keeps its own look
+* New: input field radius in the Design tab — the border radius of the review form fields, 16 px by default
+* Fix: the Customer Media tiles keep the same corner shape on hover — the padding gap made the resting and the zoomed tile clip at different offsets
+* Fix: the corner radius slider at 0 now really gives square corners — the value no longer falls back to the default
+* Fix: the thank-you screen is no longer closed automatically when some media files failed to upload — the retry button stays reachable
+* Improvement: tested up to WordPress 7.2
 
 = 1.3.6 =
 * Fix: the Customer Media tiles no longer show an accent border on hover — they now use the same feedback as the review-card media triggers (a small zoom of the media)

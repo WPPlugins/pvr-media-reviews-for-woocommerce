@@ -2223,6 +2223,12 @@ body.woocommerce_page_pvr-review-edit .media-modal .attachment.selected .attachm
 	color: #646970;
 }
 
+/* A slider that waits for its "custom" toggle (Design tab). */
+.pvr-range input[type="range"]:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
 /* Review editor: native iOS refinements */
 body.woocommerce_page_pvr-review-edit .pvr-editor-page {
 	border-radius: 32px;

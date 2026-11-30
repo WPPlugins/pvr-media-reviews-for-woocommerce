@@ -4200,7 +4200,10 @@
             }
 
             reviewSubmitClean = failedUploads === 0;
-            if (!isStandaloneForm) {
+            // The auto-close is suppressed while files failed to upload: the
+            // thank-you screen holds the retry button, so it must stay until
+            // the visitor acts (or closes the dialog).
+            if (!isStandaloneForm && failedUploads === 0) {
                 // Auto-close delay is filterable (pvrev_thankyou_auto_close,
                 // seconds; 0 disables) and is cancelled by any manual
                 // dismissal — a stale timer can never hide a reopened modal.

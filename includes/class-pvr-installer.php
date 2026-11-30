@@ -544,6 +544,11 @@ class PVREV_Installer {
  			'pvr_front_border'               => '',
  			'pvr_front_link'                 => '',
   			'pvr_front_radius'               => 12,
+  			// Button corner radius: '' = the plugin defaults (each button keeps
+  			// its own radius); a number overrides them all with one radius.
+  			'pvr_front_btn_radius'           => '',
+  			// Input field radius: 16 px is the plugin default (not printed).
+  			'pvr_front_input_radius'         => 16,
   			'pvr_front_font_size'            => 14,
   			'pvr_front_avatar_size'          => 70,
   			'pvr_front_star_size'            => 14,

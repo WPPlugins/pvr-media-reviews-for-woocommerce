@@ -3153,6 +3153,21 @@
 			updateAccentPreview();
 		}
 
+		// Design tab: the button corner radius slider only applies when its
+		// "custom" toggle is switched on — keep the slider in sync with it.
+		const btnRadiusToggle = scope.querySelector('[name="pvr_front_btn_radius_custom"]');
+		if (btnRadiusToggle && !btnRadiusToggle.dataset.pvrBound) {
+			btnRadiusToggle.dataset.pvrBound = '1';
+			const btnRadiusSlider = scope.querySelector('[name="pvr_front_btn_radius"]');
+			const syncBtnRadiusSlider = function() {
+				if (btnRadiusSlider) {
+					btnRadiusSlider.disabled = !btnRadiusToggle.checked;
+				}
+			};
+			btnRadiusToggle.addEventListener('change', syncBtnRadiusSlider);
+			syncBtnRadiusSlider();
+		}
+
 		// Design tab: live preview. The preview iframe loads the real
 		// front-end stylesheet, so only the variable block has to be
 		// refreshed — it is built server-side by the same code that prints
@@ -3172,13 +3187,15 @@
 				'pvr_front_link',
 				'pvr_front_dark_surface',
 				'pvr_front_dark_text',
-				'pvr_front_dark_border'
+				'pvr_front_dark_border',
+				'pvr_front_btn_radius'
 			];
 			const designOptions = (window.PVREV_Admin && window.PVREV_Admin.design && window.PVREV_Admin.design.options) || [];
 			const designInputNames = designOptions.length ? designOptions : designColorFields.concat([
 				'pvr_front_style_preset',
 				'pvr_front_font_size',
-				'pvr_front_radius'
+				'pvr_front_radius',
+				'pvr_front_input_radius'
 			]);
 			let designPreviewTimer = null;
 

@@ -1482,5 +1482,9 @@
   "You do not have permission to export the design.": "No tienes permiso para exportar el diseño.",
   "Reset all design settings to the plugin defaults?": "¿Restablecer todos los ajustes de diseño a los valores del plugin?",
   "Paste the exported design first.": "Primero pega el diseño exportado.",
-  "Theme-adaptive — no own backgrounds, theme fonts, theme-relative spacing and neutral outlined buttons. Flat — the same, plus square corners and text-style buttons. Minimal — the branded type scale without own surfaces and shadows.": "Adaptativo al tema: sin fondos propios, fuentes del tema, espaciado relativo al tema y botones neutros con borde. Plano: lo mismo, además de esquinas rectas y botones de texto. Minimal: la escala tipográfica de marca sin superficies ni sombras propias."
+  "Theme-adaptive — no own backgrounds, theme fonts, theme-relative spacing and neutral outlined buttons. Flat — the same, plus square corners and text-style buttons. Minimal — the branded type scale without own surfaces and shadows.": "Adaptativo al tema: sin fondos propios, fuentes del tema, espaciado relativo al tema y botones neutros con borde. Plano: lo mismo, además de esquinas rectas y botones de texto. Minimal: la escala tipográfica de marca sin superficies ni sombras propias.",
+  "Input field radius": "Radio de los campos de entrada",
+  "In pixels. Set to 16 to keep the plugin default, 0 for square fields.": "En píxeles. 16 mantiene el valor predeterminado del plugin, 0 para campos rectos.",
+  "Button corner radius": "Radio de las esquinas de los botones",
+  "Check to give every button the same corner radius. Round icon buttons stay round.": "Marque para dar a todos los botones el mismo radio de esquinas. Los botones circulares siguen siendo redondos."
 }
