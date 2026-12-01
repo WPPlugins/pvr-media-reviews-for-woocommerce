@@ -687,6 +687,7 @@ class PVREV_Admin {
 				wp_send_json_error( [ 'message' => __( 'Forbidden', 'pvr-media-reviews-for-woocommerce' ) ], 403 );
 			}
 
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by pvrev_ids_list() right below.
 			$attachment_ids_raw = isset( $_POST['attachment_ids'] ) ? wp_unslash( $_POST['attachment_ids'] ) : '';
 			$decoded_ids        = pvrev_ids_list( $attachment_ids_raw );
 			$attachment_ids     = $decoded_ids;

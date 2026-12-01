@@ -55,8 +55,8 @@ $show_more  = isset( $pvr_show_more ) && '' !== (string) $pvr_show_more
 $use_pagination = isset( $pvr_pagination ) && '' !== (string) $pvr_pagination
     ? 'yes' === (string) $pvr_pagination
     : 'yes' === (string) get_option( 'pvr_reviews_pagination', 'yes' );
-// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound, WordPress.Security.NonceVerification.Recommended -- Read-only URL parameter.
-$cpage  = max( 1, (int) ( $_GET['cpage'] ?? 1 ) );
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound, WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only URL parameter, cast to an integer.
+$cpage  = max( 1, (int) ( wp_unslash( $_GET['cpage'] ?? 1 ) ) );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.
 $total_reviews  = count( $reviews );
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Template variable.

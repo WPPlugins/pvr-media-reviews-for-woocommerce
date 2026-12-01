@@ -3577,6 +3577,7 @@ class PVREV_Settings {
                 break;
 
             case 'import':
+                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Decoded as JSON and filtered by capture_design_settings().
                 $raw = isset( $_POST['payload'] ) ? wp_unslash( $_POST['payload'] ) : '';
                 $data = json_decode( (string) $raw, true );
                 if ( ! is_array( $data ) || ! isset( $data['settings'] ) || ! is_array( $data['settings'] ) ) {

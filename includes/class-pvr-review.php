@@ -148,6 +148,7 @@ class PVREV_Review {
 				wp_send_json_error( [ 'message' => __( 'Invalid product', 'pvr-media-reviews-for-woocommerce' ) ], 400 );
 			}
 
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Every value is cast to an integer right below.
 			$criteria_raw = isset( $_POST['pvr_criteria'] ) && is_array( $_POST['pvr_criteria'] ) ? wp_unslash( $_POST['pvr_criteria'] ) : [];
 			$criteria_sanitized = [];
 			foreach ( $criteria_raw as $cid => $cval ) {
@@ -158,7 +159,8 @@ class PVREV_Review {
 			}
 
 			// Respect the form's actual criteria mode so server validation matches what the user saw.
-			$use_criteria = isset( $_POST['pvr_use_criteria'] ) ? ( '1' === (string) wp_unslash( $_POST['pvr_use_criteria'] ) ) : false;
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compared against a fixed string.
+			$use_criteria = isset( $_POST['pvr_use_criteria'] ) ? ( '1' === sanitize_text_field( wp_unslash( $_POST['pvr_use_criteria'] ) ) ) : false;
 
 			// Parsed before the rating filter, so its payload matches the POST.
 			$media_ids_raw = '';

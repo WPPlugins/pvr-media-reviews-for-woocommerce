@@ -212,6 +212,255 @@ class PVREV_Media {
 	}
 
 	/**
+	 * Decide whether an uploaded file may be stored, and with which
+	 * extension.
+	 *
+	 * Both the name and the content have to match an allowed type: a GIF
+	 * header with a .php name (or a PHP payload with a .jpg name) used to
+	 * pass the check and was stored with the executable extension, which
+	 * gave anonymous visitors remote code execution. The returned extension
+	 * always belongs to the validated MIME type, the client never decides it.
+	 *
+	 * @param string   $original_name  File name sent by the client.
+	 * @param string   $tmp_path       Absolute path of the uploaded temp file.
+	 * @param string[] $allowed_photos Allowed photo MIME types.
+	 * @param string[] $allowed_videos Allowed video MIME types.
+	 * @return array{type:string,mime:string,mime_by_name:string,extension:string}
+	 */
+	public static function validate_upload_type( $original_name, $tmp_path, array $allowed_photos, array $allowed_videos ) {
+		$original_name = (string) $original_name;
+		$mime_by_name  = wp_check_filetype( $original_name );
+		$mime_by_name  = isset( $mime_by_name['type'] ) ? (string) $mime_by_name['type'] : '';
+		$ext_by_name   = strtolower( (string) pathinfo( $original_name, PATHINFO_EXTENSION ) );
+		$mime          = self::detect_mime_type( $tmp_path );
+
+		$photo_ext_ok     = in_array( $mime_by_name, $allowed_photos, true );
+		$video_ext_ok     = in_array( $mime_by_name, $allowed_videos, true );
+		$photo_content_ok = in_array( $mime, $allowed_photos, true );
+		$video_content_ok = in_array( $mime, $allowed_videos, true );
+
+		// Some containers (MKV, some MOV variants) have no reliable
+		// signature — for those the name check carries the type, and the
+		// extension itself is still restricted to an allowed one.
+		$content_unknown = ( '' === $mime || in_array( $mime, array( 'application/octet-stream', 'binary/octet-stream', 'text/plain' ), true ) );
+
+		$is_photo = $photo_ext_ok && ( $photo_content_ok || $content_unknown );
+		$is_video = $video_ext_ok && ( $video_content_ok || $content_unknown );
+
+		// Executable extensions never reach the uploads folder, whatever the
+		// allowed type lists contain — and not in any part of the name.
+		if ( self::is_blocked_extension( $ext_by_name ) || self::has_blocked_extension( $original_name ) ) {
+			$is_photo = false;
+			$is_video = false;
+		}
+
+		$type = '';
+		if ( $is_photo ) {
+			$type = 'photo';
+		} elseif ( $is_video ) {
+			$type = 'video';
+		}
+
+		$extension = self::extension_for_mime( $mime );
+		if ( '' === $extension ) {
+			$extension = self::extension_for_mime( $mime_by_name );
+		}
+		if ( '' === $extension || self::is_blocked_extension( $extension ) ) {
+			$extension = $is_video ? 'mp4' : 'jpg';
+		}
+
+		return array(
+			'type'         => $type,
+			'mime'         => $mime,
+			'mime_by_name' => $mime_by_name,
+			'extension'    => $extension,
+		);
+	}
+
+	/**
+	 * Detect the real MIME type of a file by its content.
+	 *
+	 * @param string $path Absolute path to a local file.
+	 * @return string MIME type or an empty string when it cannot be detected.
+	 */
+	public static function detect_mime_type( $path ) {
+		$path = (string) $path;
+		if ( '' === $path || ! file_exists( $path ) ) {
+			return '';
+		}
+
+		if ( class_exists( 'finfo' ) ) {
+			$finfo = new finfo( FILEINFO_MIME_TYPE );
+			$mime  = $finfo->file( $path );
+			return is_string( $mime ) ? strtolower( $mime ) : '';
+		}
+
+		if ( function_exists( 'mime_content_type' ) ) {
+			$mime = mime_content_type( $path );
+			return is_string( $mime ) ? strtolower( $mime ) : '';
+		}
+
+		return '';
+	}
+
+	/**
+	 * Canonical file extension for a validated MIME type.
+	 *
+	 * The extension of a stored upload is always taken from this map — never
+	 * from the name the client sent.
+	 *
+	 * @param string $mime MIME type.
+	 * @return string Extension without a dot, or an empty string.
+	 */
+	public static function extension_for_mime( $mime ) {
+		$map = array(
+			'image/jpeg'       => 'jpg',
+			'image/pjpeg'      => 'jpg',
+			'image/png'        => 'png',
+			'image/gif'        => 'gif',
+			'image/webp'       => 'webp',
+			'image/avif'       => 'avif',
+			'video/mp4'        => 'mp4',
+			'video/mpeg'       => 'mpeg',
+			'video/webm'       => 'webm',
+			'video/x-matroska' => 'webm',
+			'video/quicktime'  => 'mov',
+		);
+
+		$mime = strtolower( (string) $mime );
+		return isset( $map[ $mime ] ) ? $map[ $mime ] : '';
+	}
+
+	/**
+	 * Extensions that must never reach the uploads folder.
+	 *
+	 * Besides the executable ones this also covers the types the server
+	 * would render in the browser (HTML, SVG, XML, JS): a file served from
+	 * the uploads folder runs on the site origin.
+	 *
+	 * @param string $extension Extension without a dot.
+	 * @return bool True when the extension is blocked.
+	 */
+	public static function is_blocked_extension( $extension ) {
+		$blocked = array(
+			'php', 'php2', 'php3', 'php4', 'php5', 'php6', 'php7', 'php8',
+			'phtml', 'pht', 'phar', 'phps', 'phtm', 'inc',
+			'shtml', 'shtm', 'cgi', 'pl', 'py', 'rb', 'sh', 'bash',
+			'exe', 'dll', 'so', 'jsp', 'jspx', 'asp', 'aspx', 'cer',
+			'htaccess', 'htpasswd', 'ini', 'user', 'conf',
+			'html', 'htm', 'xhtml', 'shtml', 'svg', 'svgz', 'xml', 'xsl',
+			'js', 'mjs', 'mhtml', 'swf', 'hta',
+		);
+
+		$extension = strtolower( (string) $extension );
+
+		// WordPress neutralizes an intermediate extension by appending an
+		// underscore ("shell.php.jpg" becomes "shell.php_.jpg"), so the
+		// underscore has to go before the comparison.
+		$normalized = rtrim( $extension, '_' );
+
+		return in_array( $extension, $blocked, true ) || in_array( $normalized, $blocked, true );
+	}
+
+	/**
+	 * Whether a file name carries a blocked extension in any of its parts.
+	 *
+	 * "shell.php.jpg" must not pass just because the last extension is an
+	 * image type.
+	 *
+	 * @param string $filename File name.
+	 * @return bool True when a blocked extension is found.
+	 */
+	public static function has_blocked_extension( $filename ) {
+		$parts = explode( '.', (string) $filename );
+		array_shift( $parts );
+
+		foreach ( $parts as $part ) {
+			if ( self::is_blocked_extension( $part ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Build a safe file name for a stored upload.
+	 *
+	 * The base name comes from the client but is stripped of every dot, so
+	 * no double extension ("shell.php.jpg") can survive, and the extension
+	 * is the one that belongs to the validated MIME type.
+	 *
+	 * @param string $original_name Original file name.
+	 * @param string $extension     Extension to use (without a dot).
+	 * @return string Safe file name.
+	 */
+	public static function build_safe_filename( $original_name, $extension ) {
+		$base = sanitize_file_name( (string) $original_name );
+		$base = (string) pathinfo( $base, PATHINFO_FILENAME );
+		$base = preg_replace( '/[^A-Za-z0-9_-]+/', '-', $base );
+		$base = trim( (string) $base, '-_' );
+
+		if ( '' === $base ) {
+			$base = 'media';
+		}
+
+		$base = substr( $base, 0, 60 );
+
+		return $base . '.' . ltrim( (string) $extension, '.' );
+	}
+
+	/**
+	 * Protect the plugin's uploads folder from server-side execution.
+	 *
+	 * The upload handler never stores an executable extension, this is the
+	 * second layer: Apache and LiteSpeed deny script execution inside the
+	 * folder, and directory listing is switched off.
+	 *
+	 * @param string $basedir Absolute uploads base directory.
+	 * @return void
+	 */
+	public static function ensure_upload_dir_protection( $basedir ) {
+		$basedir = (string) $basedir;
+		if ( '' === $basedir ) {
+			return;
+		}
+
+		$dir = trailingslashit( $basedir ) . 'pvr-reviews';
+		if ( ! is_dir( $dir ) ) {
+			return;
+		}
+
+		if ( ! function_exists( 'WP_Filesystem' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+		WP_Filesystem();
+		global $wp_filesystem;
+
+		$htaccess = trailingslashit( $dir ) . '.htaccess';
+		if ( ! $wp_filesystem->exists( $htaccess ) ) {
+			$rules = "# PVR reviews media: this folder must never execute scripts.\n"
+				. "<IfModule mod_authz_core.c>\n"
+				. "\t<FilesMatch \"\\.(?i:php[0-9]?|phtml|pht|phar|phps|inc|shtml|cgi|pl|py|rb|sh|htaccess|ini)$\">\n"
+				. "\t\tRequire all denied\n"
+				. "\t</FilesMatch>\n"
+				. "</IfModule>\n"
+				. "<IfModule !mod_authz_core.c>\n"
+				. "\t<FilesMatch \"\\.(?i:php[0-9]?|phtml|pht|phar|phps|inc|shtml|cgi|pl|py|rb|sh|htaccess|ini)$\">\n"
+				. "\t\tOrder allow,deny\n"
+				. "\t\tDeny from all\n"
+				. "\t</FilesMatch>\n"
+				. "</IfModule>\n";
+			$wp_filesystem->put_contents( $htaccess, $rules, FS_CHMOD_FILE );
+		}
+
+		$index = trailingslashit( $dir ) . 'index.php';
+		if ( ! $wp_filesystem->exists( $index ) ) {
+			$wp_filesystem->put_contents( $index, "<?php\n// Silence is golden.\n", FS_CHMOD_FILE );
+		}
+	}
+
+	/**
 	 * Normalize path to be relative to uploads directory.
 	 *
 	 * @param string $path Full or relative path.
@@ -339,27 +588,18 @@ class PVREV_Media {
 				wp_send_json_error( [ 'message' => __( 'File upload failed. The file may be too large for the server.', 'pvr-media-reviews-for-woocommerce' ) ], 400 );
 			}
 
-			$mime_by_wp    = wp_check_filetype( $original_name );
-			$mime_by_wp    = isset( $mime_by_wp['type'] ) ? $mime_by_wp['type'] : '';
+			$validation = self::validate_upload_type( $original_name, $tmp_name, $allowed_photos, $allowed_videos );
 
-            $real_mime = '';
-            if ( class_exists( 'finfo' ) ) {
-                $finfo     = new finfo( FILEINFO_MIME_TYPE );
-                $real_mime = $finfo->file( $tmp_name );
-            } elseif ( function_exists( 'mime_content_type' ) ) {
-                $real_mime = mime_content_type( $tmp_name );
-            }
+			if ( '' === $validation['type'] ) {
+				$upload_ip = class_exists( 'PVREV_Hooks' ) ? PVREV_Hooks::get_client_ip() : '';
+				// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Genuine error tracking.
+				error_log( '[PVR] Rejected upload: mime_by_wp=' . $validation['mime_by_name'] . ' real_mime=' . $validation['mime'] . ' filename=' . $original_name . ' ip=' . $upload_ip );
+				wp_send_json_error( [ 'message' => __( 'File type not allowed', 'pvr-media-reviews-for-woocommerce' ) ], 400 );
+			}
 
-            // Проверяем как расширение файла по версии WP, так и реальное содержимое на сервере
-            $is_photo = in_array( $mime_by_wp, $allowed_photos, true ) || ( $real_mime && in_array( $real_mime, $allowed_photos, true ) );
-            $is_video = in_array( $mime_by_wp, $allowed_videos, true ) || ( $real_mime && in_array( $real_mime, $allowed_videos, true ) );
-
-		if ( ! $is_photo && ! $is_video ) {
-			$upload_ip = class_exists( 'PVREV_Hooks' ) ? PVREV_Hooks::get_client_ip() : '';
-			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Genuine error tracking.
-			error_log( '[PVR] Rejected upload: mime_by_wp=' . $mime_by_wp . ' real_mime=' . $real_mime . ' filename=' . $original_name . ' ip=' . $upload_ip );
-			wp_send_json_error( [ 'message' => __( 'File type not allowed', 'pvr-media-reviews-for-woocommerce' ) ], 400 );
-		}
+			$is_photo       = 'photo' === $validation['type'];
+			$is_video       = 'video' === $validation['type'];
+			$safe_extension = $validation['extension'];
 
 			// --- IP Weight Check ---
 			$user_ip = class_exists( 'PVREV_Hooks' ) ? PVREV_Hooks::get_client_ip() : sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
@@ -415,12 +655,14 @@ class PVREV_Media {
 				wp_send_json_error( [ 'message' => __( 'Failed to save file', 'pvr-media-reviews-for-woocommerce' ) ], 500 );
 			}
 
+			// The stored extension always belongs to the validated MIME type —
+			// the name the client sent never decides the extension.
 			$product_id   = self::resolve_product_id_from_request();
 			$product_dir  = self::build_product_upload_dir_name( $product_id );
 			$sub_dir      = 'pvr-reviews/' . gmdate( 'Y/m' ) . '/' . $product_dir;
 			$target_dir   = trailingslashit( $upload['basedir'] ) . $sub_dir;
 			$target_url   = trailingslashit( $upload['baseurl'] ) . $sub_dir;
-			$filename     = wp_unique_filename( $target_dir, $original_name );
+			$filename     = wp_unique_filename( $target_dir, self::build_safe_filename( $original_name, $safe_extension ) );
 			$target_path  = trailingslashit( $target_dir ) . $filename;
 			$file_url     = trailingslashit( $target_url ) . $filename;
 			$type         = $is_video ? 'video' : 'photo';
@@ -430,6 +672,10 @@ class PVREV_Media {
 			if ( ! file_exists( $target_dir ) && ! wp_mkdir_p( $target_dir ) ) {
 				wp_send_json_error( [ 'message' => __( 'Failed to save file', 'pvr-media-reviews-for-woocommerce' ) ], 500 );
 			}
+
+			// Second layer of protection: the uploads folder never executes
+			// scripts, even if a future code path writes a file there.
+			self::ensure_upload_dir_protection( $upload['basedir'] );
 
 		if ( ! is_uploaded_file( $tmp_name ) ) {
 			wp_send_json_error( [ 'message' => __( 'Failed to save file', 'pvr-media-reviews-for-woocommerce' ) ], 500 );
@@ -669,14 +915,32 @@ class PVREV_Media {
 
 		$thumb_type = wp_check_filetype( $thumb_name );
 		$thumb_mime = isset( $thumb_type['type'] ) ? (string) $thumb_type['type'] : '';
-		if ( ! in_array( $thumb_mime, [ 'image/jpeg', 'image/png', 'image/webp' ], true ) ) {
+		$thumb_ext  = strtolower( (string) pathinfo( $thumb_name, PATHINFO_EXTENSION ) );
+
+		// The content must be a real image and the extension must belong to
+		// an allowed image type — the stored extension comes from the
+		// detected content, never from the client.
+		$allowed_thumb_mimes = array(
+			'image/jpeg'  => 'jpg',
+			'image/pjpeg' => 'jpg',
+			'image/png'   => 'png',
+			'image/webp'  => 'webp',
+		);
+
+		if ( ! isset( $allowed_thumb_mimes[ $thumb_mime ] ) ) {
+			return null;
+		}
+		if ( self::is_blocked_extension( $thumb_ext ) ) {
+			return null;
+		}
+
+		$real_thumb_mime = self::detect_mime_type( $thumb_tmp );
+		if ( ! isset( $allowed_thumb_mimes[ $real_thumb_mime ] ) ) {
 			return null;
 		}
 
 		$video_base    = (string) pathinfo( $video_filename, PATHINFO_FILENAME );
-		$thumb_ext     = (string) pathinfo( $thumb_name, PATHINFO_EXTENSION );
-		$thumb_ext     = $thumb_ext ? $thumb_ext : 'jpg';
-		$thumb_target  = wp_unique_filename( $target_dir, $video_base . '-thumb.' . $thumb_ext );
+		$thumb_target  = wp_unique_filename( $target_dir, $video_base . '-thumb.' . $allowed_thumb_mimes[ $real_thumb_mime ] );
 		$thumb_path    = trailingslashit( $target_dir ) . $thumb_target;
 
 	if ( ! function_exists( 'WP_Filesystem' ) ) {
@@ -1097,7 +1361,13 @@ class PVREV_Media {
 			}
 
 			$source_name = sanitize_file_name( wp_basename( $source_path ) );
-			$target_name = wp_unique_filename( $target_dir, $source_name );
+			// The stored name is rebuilt from the attachment MIME type — the
+			// extension of the imported file is never taken as-is.
+			$safe_ext = self::extension_for_mime( $mime );
+			if ( '' === $safe_ext || self::is_blocked_extension( $safe_ext ) ) {
+				continue;
+			}
+			$target_name = wp_unique_filename( $target_dir, self::build_safe_filename( $source_name, $safe_ext ) );
 			$target_path = trailingslashit( $target_dir ) . $target_name;
 	if ( ! @copy( $source_path, $target_path ) ) {
 			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Genuine error tracking.
@@ -1209,7 +1479,7 @@ class PVREV_Media {
 			return $tmp;
 		}
 
-		$source_name = sanitize_file_name( (string) wp_basename( (string) parse_url( $url, PHP_URL_PATH ) ) );
+		$source_name = sanitize_file_name( (string) wp_basename( (string) wp_parse_url( $url, PHP_URL_PATH ) ) );
 		if ( '' === $source_name ) {
 			$source_name = 'imported-image';
 		}
@@ -1220,6 +1490,16 @@ class PVREV_Media {
 			wp_delete_file( $tmp );
 			/* translators: %s: file extension */
 			return new WP_Error( 'pvr_import_unsupported', sprintf( __( 'Unsupported file type: %s', 'pvr-media-reviews-for-woocommerce' ), $ext ) );
+		}
+
+		// The downloaded content must really be an image, and the stored
+		// extension comes from the detected type.
+		$real_mime = self::detect_mime_type( $tmp );
+		$safe_ext  = self::extension_for_mime( $real_mime );
+		$allowed_image_mimes = array( 'image/jpeg', 'image/pjpeg', 'image/png', 'image/gif', 'image/webp' );
+		if ( ! in_array( $real_mime, $allowed_image_mimes, true ) || '' === $safe_ext ) {
+			wp_delete_file( $tmp );
+			return new WP_Error( 'pvr_import_unsupported', __( 'Unsupported file type', 'pvr-media-reviews-for-woocommerce' ) );
 		}
 
 		$upload = wp_upload_dir();
@@ -1235,7 +1515,7 @@ class PVREV_Media {
 			return new WP_Error( 'pvr_import_dir_failed', __( 'Failed to create the media directory', 'pvr-media-reviews-for-woocommerce' ) );
 		}
 
-		$target_name = wp_unique_filename( $target_dir, $source_name );
+		$target_name = wp_unique_filename( $target_dir, self::build_safe_filename( $source_name, $safe_ext ) );
 		$target_path = trailingslashit( $target_dir ) . $target_name;
 		if ( ! @copy( $tmp, $target_path ) ) {
 			wp_delete_file( $tmp );

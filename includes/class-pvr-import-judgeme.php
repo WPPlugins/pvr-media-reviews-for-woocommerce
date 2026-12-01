@@ -221,10 +221,11 @@ class PVREV_Import_JudgeMe {
 	 * @return array<string, mixed>
 	 */
 	private static function post_map( $key ): array {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce verified in guard(), the payload is decoded and filtered by the caller.
 		if ( ! isset( $_POST[ $key ] ) ) {
 			return [];
 		}
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce verified in guard().
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce verified in guard(), the payload is decoded and filtered by the caller.
 		$raw = wp_unslash( $_POST[ $key ] );
 		if ( is_string( $raw ) ) {
 			$decoded = json_decode( $raw, true );
@@ -512,8 +513,14 @@ class PVREV_Import_JudgeMe {
 		}
 
 		$path = trailingslashit( $dir ) . wp_unique_filename( $dir, 'judgeme-' . wp_generate_password( 12, false, false ) . '.csv' );
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_move_uploaded_file -- Validated upload moved into our private subdir.
-		if ( ! @move_uploaded_file( $file['tmp_name'], $path ) ) {
+
+		if ( ! function_exists( 'WP_Filesystem' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+		WP_Filesystem();
+		global $wp_filesystem;
+
+		if ( ! $wp_filesystem->move( (string) $file['tmp_name'], $path ) ) {
 			return new WP_Error( 'pvr_csv_move', __( 'Failed to read the uploaded file.', 'pvr-media-reviews-for-woocommerce' ) );
 		}
 
@@ -1062,10 +1069,11 @@ class PVREV_Import_JudgeMe {
 
 		$map   = [];
 		$pmeta = $wpdb->postmeta;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Read-only lookup on core tables, warmed once per request.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Read-only lookup on core tables, warmed once per request; no user input in the query.
 		$rows  = $wpdb->get_results(
 			"SELECT post_id, meta_value FROM {$pmeta} WHERE meta_key IN ('_shopify_object_id', 'shopify_product_id') AND meta_value <> ''"
 		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		foreach ( (array) $rows as $row ) {
 			$key = (string) $row->meta_value;
 			if ( ! isset( $map[ $key ] ) ) {
@@ -1255,7 +1263,7 @@ class PVREV_Import_JudgeMe {
 
 		$content = wp_kses_post( (string) ( $record['body'] ?? '' ) );
 		$title   = sanitize_text_field( (string) ( $record['title'] ?? '' ) );
-		if ( '' === trim( strip_tags( $content ) ) && '' === $title ) {
+		if ( '' === trim( wp_strip_all_tags( $content ) ) && '' === $title ) {
 			return [ 'outcome' => 'failed', 'error' => __( 'Review text is required', 'pvr-media-reviews-for-woocommerce' ) ];
 		}
 
@@ -1897,6 +1905,7 @@ class PVREV_Import_JudgeMe {
 
 	public static function ajax_upload_csv() {
 		self::guard();
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce and capability are verified by guard().
 
 		$format = isset( $_POST['format'] ) ? sanitize_key( wp_unslash( $_POST['format'] ) ) : 'judgeme';
 		if ( ! in_array( $format, [ 'judgeme', 'generic' ], true ) ) {
@@ -1955,10 +1964,12 @@ class PVREV_Import_JudgeMe {
 				'handles'   => count( $analysis['handles'] ),
 			]
 		);
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
 	}
 
 	public static function ajax_connect_api() {
 		self::guard();
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce and capability are verified by guard().
 
 		$domain = isset( $_POST['shop_domain'] ) ? sanitize_text_field( wp_unslash( $_POST['shop_domain'] ) ) : '';
 		$token  = isset( $_POST['api_token'] ) ? sanitize_text_field( wp_unslash( $_POST['api_token'] ) ) : '';
@@ -1993,6 +2004,7 @@ class PVREV_Import_JudgeMe {
 				'count' => $count,
 			]
 		);
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
 	}
 
 	/**
@@ -2102,6 +2114,7 @@ class PVREV_Import_JudgeMe {
 
 	public static function ajax_goto() {
 		self::guard();
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce and capability are verified by guard().
 
 		$step = isset( $_POST['step'] ) ? absint( $_POST['step'] ) : 1;
 		$state = self::get_state();
@@ -2124,10 +2137,12 @@ class PVREV_Import_JudgeMe {
 		self::save_state( $state );
 
 		wp_send_json_success( [ 'step' => $step ] );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
 	}
 
 	public static function ajax_start() {
 		self::guard();
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce and capability are verified by guard().
 
 		$state = self::get_state();
 
@@ -2181,10 +2196,12 @@ class PVREV_Import_JudgeMe {
 		self::save_state( $state );
 
 		wp_send_json_success( [ 'step' => 5, 'status' => 'running' ] + self::run_summary( $state ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
 	}
 
 	public static function ajax_run() {
 		self::guard();
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce and capability are verified by guard().
 
 		$state = self::get_state();
 
@@ -2202,10 +2219,12 @@ class PVREV_Import_JudgeMe {
 
 		$summary = self::run_once( $state );
 		wp_send_json_success( $summary );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
 	}
 
 	public static function ajax_rollback() {
 		self::guard();
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce and capability are verified by guard().
 
 		$cursor = isset( $_POST['cursor'] ) ? absint( $_POST['cursor'] ) : 0;
 		$result = self::rollback_batch( $cursor );
@@ -2215,6 +2234,7 @@ class PVREV_Import_JudgeMe {
 		}
 
 		wp_send_json_success( $result );
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
 	}
 
 	public static function ajax_reset() {

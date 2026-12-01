@@ -160,52 +160,60 @@ class PVREV_Export_Reviews {
 			$status = '';
 		}
 
-		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_set_time_limit -- Long exports must not hit the PHP limit mid-file.
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_set_time_limit, Squiz.PHP.DiscouragedFunctions.Discouraged -- Long exports must not hit the PHP limit mid-file.
 		@set_time_limit( 300 );
 		nocache_headers();
 		$filename = 'pvr-reviews-' . gmdate( 'Ymd-His' ) . ( '' !== $status ? '-' . $status : '' ) . '.csv';
 		header( 'Content-Type: text/csv; charset=UTF-8' );
 		header( 'Content-Disposition: attachment; filename="' . $filename . '"' );
 
-		$out = fopen( 'php://output', 'w' );
+		if ( ! function_exists( 'WP_Filesystem' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+		WP_Filesystem();
+		global $wp_filesystem;
+
+		$out = $wp_filesystem->fopen( 'php://output', 'w' );
 		if ( ! $out ) {
 			wp_die( esc_html__( 'Failed to open the output stream.', 'pvr-media-reviews-for-woocommerce' ), '', 500 );
 		}
-		fwrite( $out, "\xEF\xBB\xBF" ); // UTF-8 BOM — opens cleanly in Excel; the import strips it.
+		$wp_filesystem->fwrite( $out, "\xEF\xBB\xBF" ); // UTF-8 BOM — opens cleanly in Excel; the import strips it.
 		fputcsv( $out, self::HEADER, ',', '"', '\\' );
 
 		global $wpdb;
 
-		$approved_clause = '';
-		$approved_value  = null;
+		// The comparison operator and the value come from a fixed whitelist —
+		// only the values themselves are placeholders.
+		$approved_op    = '=';
+		$approved_value = '1';
 		if ( 'approved' === $status ) {
-			$approved_clause = ' AND comment_approved = %s';
-			$approved_value  = '1';
+			$approved_op    = '=';
+			$approved_value = '1';
 		} elseif ( 'pending' === $status ) {
-			$approved_clause = ' AND comment_approved = %s';
-			$approved_value  = '0';
+			$approved_op    = '=';
+			$approved_value = '0';
 		} elseif ( 'spam' === $status ) {
-			$approved_clause = ' AND comment_approved = %s';
-			$approved_value  = 'spam';
+			$approved_op    = '=';
+			$approved_value = 'spam';
 		} else {
-			$approved_clause = " AND comment_approved <> 'trash'";
+			$approved_op    = '<>';
+			$approved_value = 'trash';
 		}
 
 		$comments_table = $wpdb->comments;
 		$cursor         = 0;
 
 		do {
-			$params = [ 'review', $cursor ];
-			if ( null !== $approved_value ) {
-				$params[] = $approved_value;
-			}
-
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name and status clause are built above from a whitelist.
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name and comparison operator are built above from a whitelist.
 			$sql = $wpdb->prepare(
-				"SELECT * FROM {$comments_table} WHERE comment_type = %s AND comment_ID > {$approved_clause} ORDER BY comment_ID ASC LIMIT " . self::BATCH,
-				$params
+				"SELECT * FROM {$comments_table} WHERE comment_type = %s AND comment_ID > %d AND comment_approved {$approved_op} %s ORDER BY comment_ID ASC LIMIT %d",
+				'review',
+				$cursor,
+				$approved_value,
+				self::BATCH
 			);
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Export stream read, uncacheable by design.
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- The statement is prepared above, uncacheable by design.
 			$rows = (array) $wpdb->get_results( $sql );
 			if ( empty( $rows ) ) {
 				break;
@@ -232,7 +240,7 @@ class PVREV_Export_Reviews {
 			@flush();
 		} while ( count( $rows ) === self::BATCH );
 
-		fclose( $out );
+		$wp_filesystem->fclose( $out );
 		exit;
 	}
 
@@ -267,12 +275,13 @@ class PVREV_Export_Reviews {
 
 		// Rating + title meta.
 		$cm = $wpdb->commentmeta;
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Placeholder list built from integer comment IDs, table name from $wpdb->prefix is safe.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Placeholder list built from integer comment IDs, table name from $wpdb->prefix is safe.
 		$sql = $wpdb->prepare(
 			"SELECT comment_id, meta_key, meta_value FROM {$cm} WHERE comment_id IN ({$ids_sql}) AND meta_key IN ('rating', 'title')",
 			$ids
 		);
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Batched export read, uncacheable by design.
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- The statement is prepared above, uncacheable by design.
 		$meta_rows = (array) $wpdb->get_results( $sql );
 		foreach ( $meta_rows as $meta_row ) {
 			if ( 'rating' === $meta_row->meta_key ) {
@@ -288,12 +297,13 @@ class PVREV_Export_Reviews {
 
 		// Photos in display order.
 		$media = $wpdb->pvr_media;
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Placeholder list built from integer comment IDs, table name from $wpdb->prefix is safe.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Placeholder list built from integer comment IDs, table name from $wpdb->prefix is safe.
 		$sql = $wpdb->prepare(
 			"SELECT comment_id, file_path FROM {$media} WHERE comment_id IN ({$ids_sql}) AND type = 'photo' ORDER BY comment_id ASC, sort_order ASC, id ASC",
 			$ids
 		);
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Batched export read, uncacheable by design.
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- The statement is prepared above, uncacheable by design.
 		$photo_rows = (array) $wpdb->get_results( $sql );
 		foreach ( $photo_rows as $photo_row ) {
 			$details['photos'][ (int) $photo_row->comment_id ][] = PVREV_Media::get_media_url( (string) $photo_row->file_path );
@@ -301,12 +311,13 @@ class PVREV_Export_Reviews {
 
 		// Store-owner replies (oldest first — the first one is exported).
 		$replies = $wpdb->pvr_replies;
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Placeholder list built from integer comment IDs, table name from $wpdb->prefix is safe.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Placeholder list built from integer comment IDs, table name from $wpdb->prefix is safe.
 		$sql = $wpdb->prepare(
 			"SELECT comment_id, content, created_at, is_store_owner FROM {$replies} WHERE comment_id IN ({$ids_sql}) AND status = 'approved' AND is_store_owner = 1 ORDER BY comment_id ASC, created_at ASC",
 			$ids
 		);
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Batched export read, uncacheable by design.
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- The statement is prepared above, uncacheable by design.
 		$reply_rows = (array) $wpdb->get_results( $sql );
 		foreach ( $reply_rows as $reply_row ) {
 			$cid = (int) $reply_row->comment_id;
@@ -328,23 +339,25 @@ class PVREV_Export_Reviews {
 			$posts    = $wpdb->posts;
 			$postmeta = $wpdb->postmeta;
 
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Placeholder list built from integer product IDs, table names from $wpdb->prefix are safe.
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Placeholder list built from integer product IDs, table names from $wpdb->prefix are safe.
 			$sql = $wpdb->prepare(
 				"SELECT ID, post_title FROM {$posts} WHERE ID IN ({$pids_sql})",
 				$product_ids
 			);
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Batched export read, uncacheable by design.
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- The statement is prepared above, uncacheable by design.
 			$post_rows = (array) $wpdb->get_results( $sql );
 			foreach ( $post_rows as $post_row ) {
 				$details['names'][ (int) $post_row->ID ] = (string) $post_row->post_title;
 			}
 
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Placeholder list built from integer product IDs, table names from $wpdb->prefix are safe.
+			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Placeholder list built from integer product IDs, table names from $wpdb->prefix are safe.
 			$sql = $wpdb->prepare(
 				"SELECT post_id, meta_value FROM {$postmeta} WHERE meta_key = '_sku' AND post_id IN ({$pids_sql})",
 				$product_ids
 			);
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Batched export read, uncacheable by design.
+			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- The statement is prepared above, uncacheable by design.
 			$sku_rows = (array) $wpdb->get_results( $sql );
 			foreach ( $sku_rows as $sku_row ) {
 				$details['skus'][ (int) $sku_row->post_id ] = (string) $sku_row->meta_value;

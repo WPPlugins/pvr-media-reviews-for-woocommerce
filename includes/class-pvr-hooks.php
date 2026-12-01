@@ -1277,16 +1277,24 @@ class PVREV_Hooks {
             }
         }
 
+        // The upload nonce and the guest upload token are only handed out
+        // when media uploads are actually possible — a page that cannot
+        // accept an upload does not publish its upload credentials.
+        $media_upload_allowed = (
+            self::gate_photo_limit( max( 0, min( 10, absint( get_option( 'pvr_max_photos', 5 ) ) ) ) ) > 0
+            || self::gate_video_limit( max( 0, min( 10, absint( get_option( 'pvr_max_videos', 3 ) ) ) ) ) > 0
+        );
+
         $frontend_data = [
             'ajax_url'        => admin_url( 'admin-ajax.php' ),
             'nonce'           => wp_create_nonce( 'pvrev_nonce' ),
             'nonces'          => [
                 'submit_review' => wp_create_nonce( 'pvrev_submit_review' ),
-                'upload_media'  => wp_create_nonce( 'pvrev_upload_media' ),
+                'upload_media'  => $media_upload_allowed ? wp_create_nonce( 'pvrev_upload_media' ) : '',
                 'vote'          => wp_create_nonce( 'pvrev_vote' ),
                 'add_reply'     => wp_create_nonce( 'pvrev_add_reply' ),
             ],
-            'upload_token'    => class_exists( 'PVREV_Media' ) ? PVREV_Media::create_upload_token() : '',
+            'upload_token'    => ( $media_upload_allowed && class_exists( 'PVREV_Media' ) ) ? PVREV_Media::create_upload_token() : '',
             'recaptcha_enabled'  => get_option( 'pvr_captcha_enabled' ) === 'yes',
             'recaptcha_site_key' => get_option( 'pvr_recaptcha_site_key', '' ),
             'honeypot_enabled'   => 'yes' === get_option( 'pvr_honeypot_enabled', 'yes' ),
@@ -2048,7 +2056,7 @@ class PVREV_Hooks {
         $ids         = pvrev_ids_list( $ids_raw );
         $exclude     = pvrev_ids_list( $exclude_raw );
         $sort        = isset( $_POST['sort'] ) ? sanitize_key( wp_unslash( $_POST['sort'] ) ) : 'title';
-        $with_counts = isset( $_POST['counts'] ) && '1' === (string) wp_unslash( $_POST['counts'] );
+        $with_counts = isset( $_POST['counts'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['counts'] ) );
 
         if ( mb_strlen( $query ) < 2 ) {
             // Focus / cleared field: the full shortcode-sorted list. Shares
@@ -2307,7 +2315,7 @@ class PVREV_Hooks {
         $params       = $product_ids;
         array_unshift( $params, 'review' );
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Standard tables, ID list built with placeholders.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Standard tables, ID list built with placeholders.
         $rows = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT comment_post_ID AS product_id, COUNT(1) AS total
@@ -2319,6 +2327,7 @@ class PVREV_Hooks {
                 $params
             )
         );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
         $counts = [];
         foreach ( (array) $rows as $row ) {
@@ -2633,13 +2642,12 @@ class PVREV_Hooks {
             LEFT JOIN {$wpdb->commentmeta} cm ON cm.comment_id = c.comment_ID AND cm.meta_key = 'rating'
             LEFT JOIN {$wpdb->pvr_review_meta} rm ON rm.comment_id = c.comment_ID";
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table names from $wpdb prefix.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table names from $wpdb prefix and the ORDER BY column from a whitelist map; every value is passed through $wpdb->prepare().
         $count_sql = "SELECT COUNT(DISTINCT m.id) {$base_join} WHERE {$where}";
         $total     = ! empty( $params )
             ? (int) $wpdb->get_var( $wpdb->prepare( $count_sql, ...$params ) )
             : (int) $wpdb->get_var( $count_sql );
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table names and ORDER BY column from $wpdb prefix and whitelist map.
         $data_sql = "SELECT m.*, c.comment_post_ID AS pvr_product_id {$base_join}
             WHERE {$where}
             ORDER BY {$orderby_col} {$order_dir}, c.comment_date_gmt DESC, c.comment_ID DESC, m.sort_order ASC, m.id ASC
@@ -2649,8 +2657,8 @@ class PVREV_Hooks {
         $query_params[] = $per_page;
         $query_params[] = $offset;
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Media grid data.
         $items = $wpdb->get_results( $wpdb->prepare( $data_sql, ...$query_params ) );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
         require_once PVREV_PLUGIN_DIR . 'includes/class-pvr-media.php';
 
@@ -2726,7 +2734,7 @@ class PVREV_Hooks {
         $order_dir   = ( 'asc' === $order ) ? 'ASC' : 'DESC';
 
         // Canonical order of all media-bearing review IDs in the current scope.
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table names and ORDER BY column from $wpdb prefix and whitelist map.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- Table names and ORDER BY column from $wpdb prefix and whitelist map; every value is passed through $wpdb->prepare().
         $id_sql = "SELECT c.comment_ID
             FROM {$wpdb->comments} c
             INNER JOIN {$wpdb->pvr_media} m ON m.comment_id = c.comment_ID
@@ -2739,7 +2747,7 @@ class PVREV_Hooks {
         $ordered_ids = empty( $params )
             ? array_map( 'absint', (array) $wpdb->get_col( $id_sql ) )
             : array_map( 'absint', (array) $wpdb->get_col( $wpdb->prepare( $id_sql, ...$params ) ) );
-        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders
 
         // Split the canonical list by the anchors already known to the modal.
         $positions = [];

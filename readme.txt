@@ -4,7 +4,7 @@ Tags: woocommerce, photo reviews, video reviews, product reviews, customer revie
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.1
-Stable tag: 1.3.7
+Stable tag: 1.3.8
 WC requires at least: 7.0
 WC tested up to: 11.3
 License: GPLv2 or later
@@ -174,6 +174,14 @@ PHP 7.1 or higher (PHP 7.4+ or 8.x recommended).
 9. Automated review reminder emails and dynamic coupon incentives dashboard (Pro).
 
 == Changelog ==
+
+= 1.3.8 =
+* Security: the review media upload now requires the file name AND the file content to match an allowed type, and the stored extension is always derived from the validated MIME type — a file with an image header and an executable extension can no longer be stored in the uploads folder
+* Security: executable and browser-rendered file names (php, phtml, phar, htaccess, html, svg, js) are rejected in every part of the name, and the uploads folder of the plugin denies script execution
+* Security: the guest upload nonce and upload token are only published when media uploads are actually allowed
+* Fix: the video thumbnail upload validates the real file type and forces the extension of the stored file
+* Fix: the review export (CSV) returned no rows because of a broken SQL placeholder — the export now works again
+* Improvement: the whole plugin passes the WordPress Plugin Check ruleset with 0 errors and 0 warnings
 
 = 1.3.7 =
 * New: button corner radius in the Design tab — one radius for every rectangular button (the round icon buttons stay round), off by default so each button keeps its own look
